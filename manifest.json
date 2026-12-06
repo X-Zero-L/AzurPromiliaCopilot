@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "channel": "X-Zero-L_AzurPromiliaCopilot_release",
+  "version": "18520e81d651d9ddfcfb4b6b2ebc32a95b8bd2ee",
+  "checksum": "f225f4aeeae02a921d0bbcd2942275e9a0b40dd1",
+  "generated_at": 1796573245,
+  "files": [
+    "packdep/alasio/2.0.7/full.pack",
+    "packdep/msgspecerror/0.22.0.1/full.pack",
+    "packrepo/18520e81d651d9ddfcfb4b6b2ebc32a95b8bd2ee/full.pack",
+    "packrepo/18520e81d651d9ddfcfb4b6b2ebc32a95b8bd2ee/update_37f4899783d9a74cf6b893ec83d1017ad0358359.pack",
+    "packrepo/18520e81d651d9ddfcfb4b6b2ebc32a95b8bd2ee/update_76f95c7702d1fc7153cf1b72af3a7e9f8e263c53.pack",
+    "packrepo/18520e81d651d9ddfcfb4b6b2ebc32a95b8bd2ee/update_8e76ce68ffbe38e348b570de9c4973dbccad25d9.pack",
+    "packrepo/18520e81d651d9ddfcfb4b6b2ebc32a95b8bd2ee/update_a5ac23e4c25871858ea2bc28b79d05c72b1e1a09.pack",
+    "packrepo/18520e81d651d9ddfcfb4b6b2ebc32a95b8bd2ee/update_b63bc26cf5ffb204a01914d762e99fa48411f5ec.pack",
+    "packrepo/18520e81d651d9ddfcfb4b6b2ebc32a95b8bd2ee/update_bc7fa023cdb1eefd8e0a1a8751b2ad48e64c08f7.pack",
+    "packrepo/18520e81d651d9ddfcfb4b6b2ebc32a95b8bd2ee/update_cc6594253de45511ff659b88340e2ed8b62d9c7f.pack",
+    "packrepo/18520e81d651d9ddfcfb4b6b2ebc32a95b8bd2ee/update_df226195bb710b299c615b8723f946c04edba215.pack",
+    "packrepo/18520e81d651d9ddfcfb4b6b2ebc32a95b8bd2ee/update_e54df4179b04269b934196c0edaa47539df8f281.pack",
+    "packrepo/latest.pack"
+  ]
+}
