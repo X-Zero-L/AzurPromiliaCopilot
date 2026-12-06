@@ -146,6 +146,7 @@ class StuckAndClickMixin:
 
 class Device(StuckAndClickMixin, Screenshot, Control, AppControl):
     is_cloud_web = False
+    is_win_pc = False
 
     def __init__(self, config):
         super().__init__(config)
@@ -186,9 +187,16 @@ def create_device(config):
     """
     Instantiate the configured device backend:
     - `Game.Platform == 'cloud_web'` -> CloudWebDevice (browser CDP, no ADB required)
+    - `Game.Platform in ('win_pc', 'windows_pc', 'pc')` or `Emulator.Serial` prefixed
+      with `pc:` / `win:` -> WindowsPCDevice (native Win32 background driver)
     - `Game.Platform == 'android'` (default) -> Device (direct TCP ADB + MaaTouch)
     """
-    if getattr(config, 'Game_Platform', 'android') == 'cloud_web':
+    platform = str(getattr(config, 'Game_Platform', 'android') or 'android').strip().lower()
+    if platform == 'cloud_web':
         from module.device.cloud_web import CloudWebDevice
         return CloudWebDevice(config)
+    serial = str(getattr(config, 'Emulator_Serial', '') or '').strip().lower()
+    if platform in ('win_pc', 'windows_pc', 'pc') or serial.startswith(('pc:', 'win:')):
+        from module.device.win_pc import WindowsPCDevice
+        return WindowsPCDevice(config)
     return Device(config)

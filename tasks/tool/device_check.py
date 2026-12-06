@@ -52,6 +52,10 @@ class DeviceCheck(UI):
     def _is_cloud_web(self) -> bool:
         return bool(getattr(self.device, 'is_cloud_web', False))
 
+    @property
+    def _is_win_pc(self) -> bool:
+        return bool(getattr(self.device, 'is_win_pc', False))
+
     def getprop(self, name):
         return self.device.adb_shell(['getprop', name]).strip()
 
@@ -61,6 +65,13 @@ class DeviceCheck(UI):
             list[str]: Problems found
         """
         logger.hr('Device', level=2)
+        if self._is_win_pc:
+            logger.attr('Platform', 'win_pc (Windows PC Native Background Driver)')
+            logger.attr('Serial', getattr(self.device, 'serial', 'pc:auto'))
+            hwnd = getattr(self.device, 'hwnd', None)
+            if hwnd:
+                logger.attr('WindowHandle', hex(hwnd))
+            return []
         if self._is_cloud_web:
             logger.attr('Platform', 'cloud_web (Web Cloud Game, no ADB required)')
             logger.attr('Browser', self.device.browser_path)
@@ -91,7 +102,9 @@ class DeviceCheck(UI):
         """
         logger.hr('Display', level=2)
         problems = []
-        if self._is_cloud_web:
+        if self._is_win_pc:
+            logger.attr('TargetSize', f'{SCREEN_SIZE[0]}x{SCREEN_SIZE[1]} (scaled from PC client area)')
+        elif self._is_cloud_web:
             logger.attr('TargetSize', f'{SCREEN_SIZE[0]}x{SCREEN_SIZE[1]} (safeArea=0,0,1,1)')
         else:
             output = self.device.adb_shell('wm size; wm density')
@@ -123,6 +136,13 @@ class DeviceCheck(UI):
             list[str]: Problems found
         """
         logger.hr('Game', level=2)
+        if self._is_win_pc:
+            logger.attr('Package', getattr(self.device, 'package', 'win_pc'))
+            if self.device.app_is_running():
+                logger.info('The Windows PC client window is running')
+            else:
+                return ['Windows PC client window not found; start the game in Windowed or Borderless mode']
+            return []
         if self._is_cloud_web:
             st = self.device.get_cloud_status()
             logger.attr('Package', self.device.package)
@@ -159,7 +179,9 @@ class DeviceCheck(UI):
             list[str]: Problems found
         """
         logger.hr('Screenshot', level=2)
-        if self._is_cloud_web:
+        if self._is_win_pc:
+            logger.attr('ScreenshotMethod', 'WinPC (PrintWindow / WGC background capture)')
+        elif self._is_cloud_web:
             logger.attr('ScreenshotMethod', 'CloudWeb (<video> canvas via CDP)')
         else:
             logger.attr('ScreenshotMethod', self.config.Emulator.ScreenshotMethod)
