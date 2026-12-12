@@ -50,3 +50,12 @@ def test_cut_egg_labels_name_every_language():
     assert {'普通奇波蛋·火', '普通奇波蛋·水'} <= names
     assert [egg.cn for egg in egg_candidates('ホークルの…')] == ['柔风鹰蛋']
     assert 'HomeHatch' in HomeHatch.__name__
+
+
+class TestHatchReadyJP:
+    @image('home/jp_hatch_ready.webp')
+    def test_four_rows_ready_and_the_collect_button(self, main: HomeHatchTask):
+        from assets.home.hatch.asset import HATCH_COLLECT, HATCH_READY
+        assert len(main.match_multi(HATCH_READY, search=None)) == 4
+        assert main.appear(HATCH_COLLECT) is True
+        assert main.appear(HATCH_START) is False
