@@ -15,6 +15,10 @@ ITEM_USE = Asset(
             area=(1069, 623, 1103, 642), color=(122, 123, 125)
             # source='~detail_expiring.webp'
         ),
+        Template(
+            lang='jp', area=(1065, 619, 1107, 647), color=(95, 97, 99)
+            # source='~jp_item_panel.webp'
+        ),
     )
 )
 # Use dialog of an item: the MIN pill of the quantity bar
@@ -47,6 +51,10 @@ USE_CONFIRM = Asset(
         Template(
             area=(960, 471, 996, 490), color=(126, 127, 128)
             # source='~use_dialog.webp'
+        ),
+        Template(
+            lang='jp', area=(938, 466, 1017, 494), color=(96, 97, 99)
+            # source='~jp_item_use.webp'
         ),
     )
 )

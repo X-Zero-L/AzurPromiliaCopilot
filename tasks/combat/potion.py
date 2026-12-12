@@ -5,6 +5,7 @@ from alasio.logger import logger
 
 from assets.combat.potion.asset import ITEM_USE, USE_CHECK, USE_CLOSE, USE_CONFIRM
 from module.base.button import ClickButton
+from module.ocr.keyword import names_of, normalize
 from module.ocr.ocr import Digit, DigitCounter, Ocr
 from tasks.base.page import page_bag
 from tasks.base.ui import UI
@@ -147,7 +148,7 @@ class StaminaPotion(UI):
             bool: If the item panel of the bag shows this potion
         """
         name = OCR_PANEL_NAME.ocr_single_line(self.device.image)
-        return name.replace(' ', '') == icon.item.cn
+        return normalize(name) in names_of(icon.item.cn)
 
     def potion_use_enter(self, icon):
         """
@@ -173,7 +174,7 @@ class StaminaPotion(UI):
                 if not settle.reached():
                     continue
                 name = OCR_USE_NAME.ocr_single_line(self.device.image).replace(' ', '')
-                if name == icon.item.cn:
+                if normalize(name) in names_of(icon.item.cn):
                     return True
                 # The dialog of another item, never use what was not asked for
                 logger.warning(f'Use dialog of {name!r}, close it')
