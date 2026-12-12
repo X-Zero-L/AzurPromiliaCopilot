@@ -103,3 +103,17 @@ def test_parse_progress():
     assert parse_progress('10110', 10) == (10, 10)
     # Unknown quest, no repair
     assert parse_progress('213', 0) == (0, 0)
+
+
+class TestRowsJP:
+    @image('daily/jp_rows.webp')
+    def test_row_buttons(self, main: DailyQuest):
+        from assets.daily.asset import ROW_CLAIM, ROW_CLAIMED, ROW_GOTO
+        from module.base.lang import set_game_lang
+        set_game_lang('jp')
+        try:
+            assert len(main.match_multi(ROW_CLAIM, search=None)) == 1
+            assert len(main.match_multi(ROW_GOTO, search=None)) == 1
+            assert len(main.match_multi(ROW_CLAIMED, search=None)) == 1
+        finally:
+            set_game_lang('cn')

@@ -15,6 +15,10 @@ GEAR_ENHANCE_CHECK = Asset(
             area=(76, 27, 163, 52), color=(162, 163, 165)
             # source='~v43_armor_enhance.webp'
         ),
+        Template(
+            lang='jp', area=(71, 22, 168, 54), color=(165, 168, 169)
+            # source='~jp_gear_enhance.webp'
+        ),
     )
 )
 # 装备强化: the text 强化 on the yellow button
@@ -37,6 +41,10 @@ GEAR_ONE_KEY = Asset(
             area=(1076, 543, 1134, 563), color=(226, 197, 102)
             # source='~v28_moyin_before.webp'
         ),
+        Template(
+            lang='jp', area=(1094, 541, 1159, 564), color=(216, 186, 96)
+            # source='~jp_gear_tab.webp'
+        ),
     )
 )
 # 装备强化: 快速强化 not ticked (an empty circle)
@@ -57,6 +65,10 @@ GEAR_QUICK_ON = Asset(
             area=(1124, 447, 1218, 469), color=(245, 229, 207)
             # source='~v44_quick_enhance.webp'
         ),
+        Template(
+            lang='jp', area=(1090, 446, 1114, 468), color=(247, 236, 221)
+            # source='~jp_gear_quick_on.webp'
+        ),
     )
 )
 # The confirm of 一键赐予: 取消
@@ -67,6 +79,10 @@ STAR_CANCEL = Asset(
         Template(
             area=(804, 610, 836, 629), color=(107, 108, 109)
             # source='~r01_after_error.webp'
+        ),
+        Template(
+            lang='jp', area=(749, 607, 859, 632), color=(83, 83, 84)
+            # source='~jp_star_confirm.webp'
         ),
     )
 )
@@ -79,6 +95,10 @@ STAR_CONFIRM = Asset(
             area=(1030, 609, 1092, 629), color=(95, 97, 96)
             # source='~r01_after_error.webp'
         ),
+        Template(
+            lang='jp', area=(1028, 605, 1093, 630), color=(88, 90, 89)
+            # source='~jp_star_confirm.webp'
+        ),
     )
 )
 # The confirm of 一键赐予: 完成星赐将消耗以下道具，是否进行一键星赐 (the runes, their effect and the cost)
@@ -88,6 +108,10 @@ STAR_CONFIRM_CHECK = Asset(
         Template(
             area=(505, 184, 700, 202), color=(203, 204, 205)
             # source='~r01_after_error.webp'
+        ),
+        Template(
+            lang='jp', area=(500, 173, 761, 195), color=(216, 217, 217)
+            # source='~jp_star_confirm.webp'
         ),
     )
 )
@@ -100,6 +124,10 @@ STAR_ONE_KEY = Asset(
             area=(1082, 593, 1160, 614), color=(211, 182, 94)
             # source='~v50_star_current.webp'
         ),
+        Template(
+            lang='jp', area=(1078, 590, 1158, 616), color=(215, 186, 96)
+            # source='~jp_star_char2.webp'
+        ),
     )
 )
 # The result of 一键赐予: LEVEL UP of the rune, 技能提升 / 属性提升, closed by a tap below
@@ -109,6 +137,10 @@ STAR_RESULT = Asset(
         Template(
             area=(606, 300, 674, 320), color=(188, 189, 192)
             # source='~r04_stuck3.webp'
+        ),
+        Template(
+            lang='jp', area=(596, 186, 684, 206), color=(81, 158, 183)
+            # source='~jp_star_result.webp'
         ),
     )
 )

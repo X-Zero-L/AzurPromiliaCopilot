@@ -1,7 +1,13 @@
 {"n":"~detail_emulator.webp","h":"11eb42660d8ae472accd37baa52fcb02bbd60faa","s":1056832,"p":[1280,720,3]}
 {"n":"~fris_zoom15.webp","h":"d34977936d0ac4d4af786b9198ce6c08a7466f3f","s":813422,"p":[1280,720,3]}
 {"n":"~home.webp","h":"bed05ac6d15948822386d236eee0b52f46ea63ee","s":1076122,"p":[1280,720,3]}
+{"n":"~jp_bigmap_100000.webp","h":"0cdc64799fcaf785368f44054a812366acb6d6c0","s":1158054,"p":[1280,720,3]}
+{"n":"~jp_bigmap_101000.webp","h":"f7128b3e1ff2fce9b0f269c4bf6abb5403af63aa","s":1360466,"p":[1280,720,3]}
+{"n":"~jp_bigmap_200000.webp","h":"7d30af3047f25a16fa7eca1e6fef6e122c8af508","s":883002,"p":[1280,720,3]}
+{"n":"~jp_bigmap_marker.webp","h":"149f447b4841b4ccca594dd702635d6bc0140dc2","s":952216,"p":[1280,720,3]}
 {"n":"~jp_bm.webp","h":"5741056b9b5d61829ae877c7b4764aa99a5b7964","s":985540,"p":[1280,720,3]}
+{"n":"~jp_marker_tracked.webp","h":"bf83c3da170cd8f265dbc5a61556d1189ff99e1c","s":947432,"p":[1280,720,3]}
+{"n":"~jp_marker_untracked.webp","h":"544cfa1a5371a150d3e8d84094fc307331fb4db1","s":947812,"p":[1280,720,3]}
 {"n":"~open.webp","h":"b141c126010d4dd78a1450886cdb66feae204384","s":1196440,"p":[1280,720,3]}
 {"n":"~page_bigmap.webp","h":"a32aee9c8c7700513cea53d2f3f4a0065fcc22a4","s":1080702,"p":[1280,720,3]}
 {"n":"~s1_node_locked.webp","h":"9d4f64eeedec5bea79d1a5427b2e7ecf3066c618","s":450654,"p":[1280,720,3]}

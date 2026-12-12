@@ -18,7 +18,7 @@ ADVENTURE_MAP_CHECK = Asset(
             # source='~c1_explore.webp'
         ),
         Template(
-            lang='jp', area=(73, 23, 188, 54), color=(107, 134, 107)
+            lang='jp', area=(73, 23, 188, 54), search=(61, 11, 200, 66), color=(107, 134, 107)
             # source='~page_bigmap.webp'
         ),
     )

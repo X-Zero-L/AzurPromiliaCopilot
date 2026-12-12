@@ -136,3 +136,26 @@ class TestDialog:
         text = OCR_LABOUR_DIALOG.ocr_single_line(main.device.image)
         assert '编队' in text and any(w in text for w in SQUAD_DIALOG_WORDS)
         assert not labour_dialog_safe(text)
+
+
+class TestFilterJP:
+    @image('home/jp_labour_filter.webp')
+    def test_filter_popup(self, main: Home):
+        from assets.home.labour.asset import LABOUR_FILTER_CHECK, LABOUR_FILTER_CONFIRM
+        from module.base.lang import set_game_lang
+        set_game_lang('jp')
+        try:
+            assert main.appear(LABOUR_FILTER_CHECK) is True
+            assert main.appear(LABOUR_FILTER_CONFIRM) is True
+        finally:
+            set_game_lang('cn')
+
+    @image('home/jp_labour_filtered.webp')
+    def test_filtered_grid(self, main: Home):
+        from assets.home.labour.asset import LABOUR_FILTERED
+        from module.base.lang import set_game_lang
+        set_game_lang('jp')
+        try:
+            assert main.appear(LABOUR_FILTERED) is True
+        finally:
+            set_game_lang('cn')

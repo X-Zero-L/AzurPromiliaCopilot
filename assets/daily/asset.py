@@ -74,6 +74,10 @@ ROW_CLAIM = Asset(
             area=(1164, 174, 1197, 190), color=(155, 189, 239)
             # source='~menu_activity.webp'
         ),
+        Template(
+            lang='jp', area=(1143, 174, 1215, 199), color=(239, 185, 125)
+            # source='~jp_daily_rows.webp'
+        ),
     )
 )
 # Activity quest row: grey 已领取, reward claimed
@@ -90,6 +94,10 @@ ROW_CLAIMED = Asset(
             frame=2, area=(1157, 150, 1204, 166), color=(155, 146, 136)
             # source='~activity_weekly_scrolled_2.webp'
         ),
+        Template(
+            lang='jp', area=(1142, 514, 1216, 540), color=(162, 156, 147)
+            # source='~jp_daily_rows.webp'
+        ),
     )
 )
 # Activity quest row: 前往> button, in progress with a shortcut
@@ -105,6 +113,10 @@ ROW_GOTO = Asset(
         Template(
             frame=2, area=(1161, 288, 1207, 305), color=(232, 207, 163)
             # source='~activity_weekly.webp'
+        ),
+        Template(
+            lang='jp', area=(1149, 401, 1219, 427), color=(238, 210, 162)
+            # source='~jp_daily_rows.webp'
         ),
     )
 )

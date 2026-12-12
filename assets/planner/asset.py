@@ -60,6 +60,10 @@ REPLACE_EQUIP = Asset(
             area=(968, 659, 1014, 685), color=(111, 112, 113)
             # source='~11_soul_replace_check.webp'
         ),
+        Template(
+            lang='jp', area=(946, 658, 1036, 687), search=(934, 646, 1048, 699), color=(96, 97, 99)
+            # source='~jp_replace_swap.webp'
+        ),
     )
 )
 # 装备替换 left-panel active slot title: 下装
@@ -70,6 +74,10 @@ REPLACE_TAB_BOTTOM = Asset(
         Template(
             area=(103, 75, 148, 102), color=(211, 217, 213)
             # source='~14_gear_slot_1_replace.webp'
+        ),
+        Template(
+            lang='jp', area=(100, 71, 185, 101), search=(88, 59, 197, 113), color=(224, 224, 222)
+            # source='~jp_replace_tab_BOTTOM.webp'
         ),
     )
 )
@@ -82,6 +90,10 @@ REPLACE_TAB_HAND = Asset(
             area=(103, 74, 148, 101), color=(223, 220, 215)
             # source='~gear_replace.webp'
         ),
+        Template(
+            lang='jp', area=(100, 72, 164, 101), search=(88, 60, 176, 113), color=(214, 215, 212)
+            # source='~jp_replace_tab_HAND.webp'
+        ),
     )
 )
 # 装备替换 left-panel active slot title: 头饰
@@ -92,6 +104,10 @@ REPLACE_TAB_HEAD = Asset(
         Template(
             area=(103, 75, 148, 103), color=(212, 212, 210)
             # source='~14_gear_slot_0_replace.webp'
+        ),
+        Template(
+            lang='jp', area=(104, 74, 236, 100), search=(92, 62, 248, 112), color=(224, 224, 222)
+            # source='~jp_replace_tab_HEAD.webp'
         ),
     )
 )
@@ -104,6 +120,10 @@ REPLACE_TAB_SOUL = Asset(
             area=(103, 75, 148, 101), color=(223, 220, 215)
             # source='~soul_replace.webp'
         ),
+        Template(
+            lang='jp', area=(100, 73, 169, 101), search=(88, 61, 181, 113), color=(224, 225, 222)
+            # source='~jp_replace_tab_SOUL.webp'
+        ),
     )
 )
 # 装备替换 left-panel active slot title: 上装
@@ -114,6 +134,10 @@ REPLACE_TAB_TOP = Asset(
         Template(
             area=(103, 73, 148, 101), color=(213, 218, 215)
             # source='~14_gear_slot_3_replace.webp'
+        ),
+        Template(
+            lang='jp', area=(103, 72, 185, 101), search=(91, 60, 197, 113), color=(225, 225, 224)
+            # source='~jp_replace_tab_TOP.webp'
         ),
     )
 )
@@ -126,6 +150,10 @@ REPLACE_TAB_WEAPON = Asset(
             area=(103, 75, 148, 103), color=(205, 210, 207)
             # source='~14_gear_slot_2_replace.webp'
         ),
+        Template(
+            lang='jp', area=(100, 72, 148, 101), color=(215, 216, 213)
+            # source='~jp_replace_tab_WEAPON.webp'
+        ),
     )
 )
 # 装备替换 bottom-right 卸下 button (currently equipped on character)
@@ -137,6 +165,10 @@ REPLACE_UNEQUIP = Asset(
         Template(
             area=(968, 660, 1014, 685), color=(98, 100, 102)
             # source='~soul_replace.webp'
+        ),
+        Template(
+            lang='jp', area=(964, 656, 1016, 688), color=(86, 88, 90)
+            # source='~jp_replace_equipped.webp'
         ),
     )
 )

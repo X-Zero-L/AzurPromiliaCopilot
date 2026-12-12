@@ -199,3 +199,14 @@ class TestLive:
         assert main.iter_order_submit() == []
         assert ocr(main, OCR_ORDER_COIN) == 81090
         assert ocr(main, OCR_ORDER_COUNT)[::2] == (7, 15)
+
+
+class TestHubJP:
+    @image('home/jp_hub.webp')
+    def test_chips(self, main: Home):
+        from module.base.lang import set_game_lang
+        set_game_lang('jp')
+        try:
+            assert main.get_hub_chips()['workers'] == 13
+        finally:
+            set_game_lang('cn')

@@ -43,8 +43,9 @@ SHOP_GRID_TIMER = ClickButton(SHOP_GRID, name='SHOP_GRID')
 SHOP_LIST = DragList('SHOP_LIST', SHOP_GRID, drag_vector=(0.6, 0.7), drag_area=(358, 240, 372, 560))
 # - of the panel; "本日限购: 5", what is left to buy today
 PACK_MINUS = ClickButton((888, 568, 930, 600), name='PACK_MINUS')
-OCR_PACK_LIMIT = Digit((1150, 437, 1238, 459), name='OCR_PACK_LIMIT')
-OCR_PACK_LIMIT_TEXT = Ocr((1150, 437, 1238, 459), name='OCR_PACK_LIMIT')
+# (the JP badge 本日の購入制限：N is wider, it starts at x=1115)
+OCR_PACK_LIMIT = Digit((1100, 435, 1245, 461), name='OCR_PACK_LIMIT')
+OCR_PACK_LIMIT_TEXT = Ocr((1100, 435, 1245, 461), name='OCR_PACK_LIMIT')
 
 SEED_SHOP = 200001
 SHOP_CURRENCY = ('currency', 103)

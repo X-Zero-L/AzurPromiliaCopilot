@@ -56,6 +56,10 @@ MOUNT_ROULETTE_CHECK = Asset(
             area=(595, 330, 685, 380), color=(38, 58, 70)
             # source='~mount_roulette.webp'
         ),
+        Template(
+            lang='jp', area=(574, 341, 704, 359), search=(562, 329, 716, 371), color=(54, 82, 94)
+            # source='~jp_mount_roulette.webp'
+        ),
     )
 )
 # Mount roulette 零食袋 entry button
@@ -70,6 +74,10 @@ MOUNT_ROULETTE_SNACK = Asset(
             area=(350, 460, 396, 480), color=(67, 74, 66)
             # source='~mount_roulette.webp'
         ),
+        Template(
+            lang='jp', area=(349, 462, 404, 482), color=(72, 68, 65)
+            # source='~jp_mount_roulette.webp'
+        ),
     )
 )
 # PageMountSnackBag header bar (坐骑饱腹值自动回复设置)
@@ -82,6 +90,10 @@ SNACK_BAG_CHECK = Asset(
         Template(
             area=(478, 449, 643, 474), color=(91, 92, 94)
             # source='~mount_snack_bag.webp'
+        ),
+        Template(
+            lang='jp', area=(432, 451, 643, 472), search=(420, 439, 655, 484), color=(89, 89, 87)
+            # source='~jp_snack_bag.webp'
         ),
     )
 )
@@ -110,6 +122,10 @@ SNACK_BAG_ONEKEY = Asset(
         Template(
             area=(1132, 605, 1188, 661), color=(222, 194, 108)
             # source='~mount_snack_bag.webp'
+        ),
+        Template(
+            lang='jp', area=(1132, 605, 1188, 661), color=(215, 187, 101)
+            # source='~jp_snack_bag.webp'
         ),
     )
 )

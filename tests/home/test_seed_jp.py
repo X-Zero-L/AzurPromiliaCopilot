@@ -55,3 +55,12 @@ class TestSeedStarsJP:
             button = main.seed_stack(HomeSeed.find(seed_id))
             assert button is not None and abs((button.area[0] + button.area[2]) // 2 - x) < 20, seed_id
         assert main.seed_stack(HomeSeed.find(3)) is None
+
+
+class TestSeedShopSoldOutJP:
+    @image('home/jp_seed_soldout.webp')
+    def test_limit_badge_is_read_in_full(self, main: Home):
+        # 本日の購入制限：0 is wider than the CN badge: read in full, nothing is left to buy today
+        from tasks.home.seed_shop import OCR_PACK_LIMIT_TEXT
+        text = OCR_PACK_LIMIT_TEXT.ocr_single_line(main.device.image)
+        assert text.replace('：', ':').split(':')[-1].strip() == '0', text
