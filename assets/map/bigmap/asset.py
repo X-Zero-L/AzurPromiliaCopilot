@@ -56,6 +56,10 @@ BIGMAP_MARK_CHECK = Asset(
             area=(903, 44, 976, 70), color=(195, 187, 172)
             # source='~s2_mark_panel.webp'
         ),
+        Template(
+            lang='jp', area=(902, 40, 1002, 68), color=(215, 210, 198)
+            # source='~jp_bigmap_marker.webp'
+        ),
     )
 )
 # Big map top-center plane header: 新芽山谷
@@ -67,6 +71,10 @@ BIGMAP_PLANE_100000 = Asset(
         Template(
             area=(586, 32, 690, 58), color=(114, 123, 91)
             # source='~open.webp'
+        ),
+        Template(
+            lang='jp', area=(590, 32, 692, 58), color=(94, 111, 79)
+            # source='~jp_bigmap_100000.webp'
         ),
     )
 )
@@ -80,6 +88,10 @@ BIGMAP_PLANE_101000 = Asset(
             area=(576, 32, 704, 58), color=(190, 183, 164)
             # source='~fris_zoom15.webp'
         ),
+        Template(
+            lang='jp', area=(550, 29, 727, 61), search=(538, 17, 739, 73), color=(115, 129, 92)
+            # source='~jp_bigmap_101000.webp'
+        ),
     )
 )
 # Big map top-center plane header: 夏露露村
@@ -91,6 +103,10 @@ BIGMAP_PLANE_200000 = Asset(
         Template(
             area=(586, 32, 690, 58), color=(177, 173, 155)
             # source='~village.webp'
+        ),
+        Template(
+            lang='jp', area=(561, 28, 704, 62), search=(549, 16, 716, 74), color=(152, 151, 132)
+            # source='~jp_bigmap_200000.webp'
         ),
     )
 )
