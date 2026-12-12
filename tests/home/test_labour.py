@@ -149,3 +149,13 @@ class TestFilterJP:
             assert main.appear(LABOUR_FILTER_CONFIRM) is True
         finally:
             set_game_lang('cn')
+
+    @image('home/jp_labour_filtered.webp')
+    def test_filtered_grid(self, main: Home):
+        from assets.home.labour.asset import LABOUR_FILTERED
+        from module.base.lang import set_game_lang
+        set_game_lang('jp')
+        try:
+            assert main.appear(LABOUR_FILTERED) is True
+        finally:
+            set_game_lang('cn')

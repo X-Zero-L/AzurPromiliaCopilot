@@ -65,6 +65,10 @@ LABOUR_FILTERED = Asset(
             area=(75, 660, 192, 686), color=(130, 142, 116)
             # source='~labour_f_element.webp'
         ),
+        Template(
+            lang='jp', area=(82, 658, 239, 686), color=(140, 150, 120)
+            # source='~jp_labour_filtered.webp'
+        ),
     )
 )
 # 筛选, the title of the filter popup
