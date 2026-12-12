@@ -30,7 +30,7 @@ from tasks.map.control.state import MOUNT_BUTTON, NavState
 from tasks.map.control.waypoint import DeadReckoning, FlyMotion, GotoController, MotionModel, Waypoint, ensure_waypoints
 from tasks.map.keywords import MapRegion, WorldGate, closed_gates
 from tasks.map.minimap.minimap import MinimapTracker, annulus_corr
-from tasks.map.resource.resource import angle_diff, bearing, distance
+from tasks.map.resource.resource import angle_diff, bearing, distance, plane_id
 from tasks.map.route.roads import load_roads
 from tasks.map.route.walk import (
     BLOCKED,
@@ -889,7 +889,7 @@ class MapControl(MountSnackMixin, NavState):
 
     def _fly_plane_key(self, plane=None):
         p = self.minimap.plane if plane is None else plane
-        return int(p) if p else 0
+        return plane_id(p) if p else 0
 
     def _fly_plane_fails_map(self):
         if self._nav_fly_plane_fails is None:
