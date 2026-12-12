@@ -917,3 +917,16 @@ class TestStarlinkCardScrollAndBoxFull:
         assert selected_indices == [0, 1, 2, 3, 4]
         assert stub.last_card_min_index == 4
         assert len(stub.throws_log) == 1 and stub.throws_log[0]['rate'] == 100.0
+
+
+class TestCatchJP:
+    @image('kibo/jp_starlink_success.webp')
+    def test_starlink_banner(self, main: KiboCatchUI):
+        # the banner is mostly a picture (STARLINK ribbon), it matches on the JP client as is
+        from assets.kibo.catch.asset import STARLINK_SUCCESS
+        from module.base.lang import set_game_lang
+        set_game_lang('jp')
+        try:
+            assert main.appear(STARLINK_SUCCESS) is True
+        finally:
+            set_game_lang('cn')
