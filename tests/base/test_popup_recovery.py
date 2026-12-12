@@ -70,6 +70,15 @@ class TestMainPageAndRecovery:
         assert main.handle_click_blank() is True
         assert clicks == ['CLICK_BLANK_CONTINUE']
 
+    @image('base/jp_egg_obtained.webp')
+    def test_handle_click_blank_dismisses_the_jp_egg_splash(self, main: UI, monkeypatch):
+        # JP: the splash says GET! on a light starburst (the title patch is calmer than the CN one)
+        clicks = []
+        monkeypatch.setattr(main.device, 'click', lambda btn: clicks.append(btn.name))
+        main.click_blank_timer.clear()
+        assert main.handle_click_blank() is True
+        assert clicks == ['CLICK_BLANK_CONTINUE']
+
     @image('base/world_day.webp')
     def test_handle_click_blank_dismisses_minigame_intro_drawer(self, main: UI, monkeypatch):
         clicks = []

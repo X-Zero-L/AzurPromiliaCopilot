@@ -341,7 +341,7 @@ class PopupHandler(ModuleBase):
             mg_mocked = 'ocr_single_line' in OCR_MINIGAME_REWARD.__dict__
             top_patch = img[110:180, 570:720]
             btn_patch = img[642:695, 940:1070]
-            can_check_egg = egg_mocked or (int(top_patch.max()) >= 195 and float(top_patch.std()) >= 22.0)
+            can_check_egg = egg_mocked or (int(top_patch.max()) >= 195 and float(top_patch.std()) >= 18.0)
             can_check_mg = mg_mocked or (int(btn_patch.max()) >= 175 and float(btn_patch.std()) >= 16.0)
         else:
             can_check_egg = True
@@ -349,9 +349,10 @@ class PopupHandler(ModuleBase):
         # Wild Kibo Egg obtained starburst splash (获得! + 稀有的...奇波蛋)
         if can_check_egg:
             egg_title = OCR_EGG_OBTAINED_TITLE.ocr_single_line(img).replace(' ', '')
-            if '获得' in egg_title:
+            # JP: the splash says GET! and names the egg ...のタマゴ (普通のキボのタマゴ・闇)
+            if '获得' in egg_title or '獲得' in egg_title or 'GET' in egg_title.upper():
                 egg_name = OCR_EGG_OBTAINED_NAME.ocr_single_line(img).replace(' ', '')
-                if '蛋' in egg_name or '奇波' in egg_name:
+                if any(tok in egg_name for tok in ('蛋', '奇波', 'タマゴ', 'キボ')):
                     if self.click_interval(CLICK_BLANK_CONTINUE, interval=interval):
                         logger.info(f'Dismiss wild Kibo egg obtained splash: {egg_name}')
                         return True
