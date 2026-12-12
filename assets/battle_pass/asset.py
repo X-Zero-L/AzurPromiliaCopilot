@@ -65,6 +65,10 @@ CLAIM_ALL = Asset(
             area=(1087, 565, 1166, 584), color=(144, 152, 165)
             # source='~R2_pass_open.webp'
         ),
+        Template(
+            lang='jp', area=(1066, 562, 1190, 590), color=(131, 143, 160)
+            # source='~jp_bp_page.webp'
+        ),
     )
 )
 # Battle pass level up popup 游记等级提升, closed by clicking anywhere

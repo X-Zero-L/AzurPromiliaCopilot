@@ -54,3 +54,15 @@ class TestBattlePass:
         assert not main.ui_page_appear(page_battle_pass)
         assert main.handle_weekly_cap()
         assert str(main.device.clicks[-1]) == 'POPUP_CONFIRM'
+
+
+class TestBattlePassJP:
+    @image('battle_pass/jp_page.webp')
+    def test_claim_all(self, main: BattlePass):
+        from assets.battle_pass.asset import CLAIM_ALL
+        from module.base.lang import set_game_lang
+        set_game_lang('jp')
+        try:
+            assert main.appear(CLAIM_ALL) is True
+        finally:
+            set_game_lang('cn')
