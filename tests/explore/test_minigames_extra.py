@@ -133,7 +133,15 @@ def test_mg_open_chest_at_never_falsely_marks_done_when_indicator_present(monkey
     assert delegated == [spec.pos[2]]
 
     wm.chest_open = lambda stop: DONE
+    assert wm._mg_open_chest_at(spec, spec.pos) == FAILED
+
+    def verified_open(stop):
+        wm.chest_count += 1
+        return DONE
+
+    wm.chest_open = verified_open
     assert wm._mg_open_chest_at(spec, spec.pos) == DONE
+    assert wm.chest_count == 1
 
     # Zero chest indicator and zero chest prompt at spot (unspawned reward chest!) -> MUST return FAILED, never DONE
     monkeypatch.setattr('tasks.chest.indicator.chest_indicators', lambda _: [])
@@ -314,13 +322,16 @@ def test_collect_minigame_verifies_chestless_minimap_icon_and_suppresses_fly_sho
     wm.is_in_main = lambda: True
     wm.solver_for_type = lambda _t: (lambda _sp: DONE)
 
-    # 1. Exact 1-arg signature `(stop)`: False -> FAILED, True/None -> DONE (no unexpected `wait_s` kwarg!).
+    # With no reward, an unreadable marker cannot prove a clear. Stats must follow the final outcome.
+    outcomes = []
+    wm._mg_stats_record = lambda spec, res: outcomes.append(res)
     wm._verify_minimap_icon_cleared = lambda s: (s is stop) and False
     assert wm.collect_minigame(stop) == FAILED
     wm._verify_minimap_icon_cleared = lambda s: True if s is stop else False
     assert wm.collect_minigame(stop) == DONE
     wm._verify_minimap_icon_cleared = lambda s: None
-    assert wm.collect_minigame(stop) == DONE
+    assert wm.collect_minigame(stop) == FAILED
+    assert outcomes == [FAILED, DONE, FAILED]
 
     # 2. `_mg_move_to(..., allow_fly=False, speed='run')` disables `NAV_FLY` during `goto_no_chest_detour`
     #    and bypasses slow `speed='walk'` `_nudge_goto` on 4..8m flower-trail sprints.
@@ -444,6 +455,7 @@ def test_t21_scenic_challenge_cycles_to_valid_18064_camera_and_verifies_close(mo
             state['viewfinder'] = False
 
     wm.device.click = _on_click
+    wm.appear = lambda asset: asset is runner_mod.MG_PHOTO_FOUND and state['view'] == 3
     monkeypatch.setattr(runner_mod, 'is_scenic_camera_shutter', lambda _img: state['viewfinder'])
     monkeypatch.setattr(
         runner_mod.OCR_SCENIC_VIEW,
@@ -678,7 +690,7 @@ def test_t06_ignores_off_trail_6021400_and_locked_energy_door_fast_skips(monkeyp
     wm._mg_move_to = lambda *_a, **_kw: True
     wm._mg_trigger_prompt = lambda *_a, **_kw: '调查'
     wm._mg_target_above_ground = lambda *_a: 0.0
-    wm._mg_sprint_batch = lambda _pl, batch, **_kw: sprinted.extend(pos[:2] for pos, _th in batch)
+    wm._mg_sprint_batch = lambda _pl, batch, **_kw: sprinted.extend(pos[:2] for pos, _th in batch) or True
     wm._mg_claim_all_rewards = lambda _sp, require_chest=False: DONE
     assert wm.solve_t06_wind_chime(spec_10114) == DONE
     assert len(sprinted) == 15
@@ -721,32 +733,33 @@ def test_t06_ignores_off_trail_6021400_and_locked_energy_door_fast_skips(monkeyp
 
 
 
-def test_t31_shell_game_opens_each_crate_slot_in_turn_and_restarts_on_a_miss():
-    """T31 `深藏器中·乌咪`: five crates on a slot line; a wrong crate restarts the round, the right one claims."""
-    spec = minigame_specs(types=[31])[0]
-    crates = spec.objects_by_spawner(30050)
-    assert len(crates) == 5
+def test_t31_shell_game_checks_the_tracked_crate_without_opening_the_abandon_dialog():
+    """The actual 重新挑战 control opens 放弃挑战, so it must never be used to enumerate crates."""
+    from types import SimpleNamespace
+    from tasks.explore.minigames.wumi_shuffle import ordered_crates
 
+    spec = minigame_specs(types=[31])[0]
     wm = WorldMinigames.__new__(WorldMinigames)
     opened = []
-    restarts = []
+    intervals = []
+    wm.device = SimpleNamespace(screenshot_interval_set=lambda *args: intervals.append(args))
     wm._mg_dismount = lambda: None
     wm._mg_trigger_prompt = lambda *a, **k: '深藏器中·乌咪'
-    wm._t31_is_active = lambda: True
     wm.is_in_main = lambda: True
     wm._t31_wait_shuffle_end = lambda *a, **k: True
-    wm._mg_claim_all_rewards = lambda *a, **k: 'done'
     wm._mg_settle = lambda *a, **k: None
-    wm._mg_safe_exit = lambda: None
-    wm.appear_then_click = lambda asset: restarts.append(asset.name) or True
-    wm._t31_try_crate = lambda sp, pos: opened.append(pos) or len(opened) == 3
-
+    wm._t31_slot = 1
+    wm._t31_try_crate = lambda sp, pos: opened.append(pos) or False
+    assert wm.solve_t31_hidden_wumi_photo(spec) == 'failed'
+    assert opened == [ordered_crates(spec)[1]]
+    assert intervals == [(0.1,), ()]
+    wm._t31_slot = None
+    assert wm.solve_t31_hidden_wumi_photo(spec) == 'failed'
+    assert len(opened) == 1
+    wm._t31_slot = 3
+    wm._t31_try_crate = lambda sp, pos: opened.append(pos) or True
     assert wm.solve_t31_hidden_wumi_photo(spec) == 'done'
-    assert len(opened) == 3
-    assert len(restarts) == 2
-    # The middle slot goes first, then its neighbours; no slot repeats.
-    assert opened[0] == spec.object_world_pos(crates[2])
-    assert len(set(opened)) == 3
+    assert opened[1] == ordered_crates(spec)[3]
 
 
 def test_t31_wait_shuffle_end_bails_the_moment_the_hud_drops_instead_of_waiting_for_the_deadline():
@@ -836,6 +849,17 @@ def test_mg_safe_exit_never_confirms_a_return_to_login_dialog_only_cancels_it(mo
     assert ('click', cancel_btn) in clicked
     assert ('click', confirm_btn) not in clicked
     assert not any(kind == 'template' for kind, _ in clicked)
+
+
+def test_mg_safe_exit_requires_positive_challenge_evidence(monkeypatch):
+    from types import SimpleNamespace
+
+    for body in ('', '确认', '是否继续', '退出登录', '退出挑战并购买体力'):
+        clicked = []
+        rows = [SimpleNamespace(ocr_text=body, button=object())] if body else []
+        wm = _stub_safe_exit_device(monkeypatch, rows, clicked)
+        assert wm._mg_safe_exit() is False
+        assert clicked == []
 
 
 def test_mg_safe_exit_still_confirms_an_ordinary_exit_challenge_dialog(monkeypatch):

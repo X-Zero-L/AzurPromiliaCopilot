@@ -62,6 +62,20 @@ def angle_to_point(angle, radius, center=JOYSTICK_CENTER):
     return int(round(center[0] + radius * math.sin(rad))), int(round(center[1] - radius * math.cos(rad)))
 
 
+def walk_pulse(device, heading, duration_ms, *, hop=False):
+    """Take a short step at a screen angle. Queue release before waiting for a slow video frame."""
+    touch = TouchBuilder(device, contact=CONTACT_JOYSTICK)
+    if hop:
+        # Start vertically at a raised entrance. A running jump would overshoot several tiles.
+        touch.down(*JUMP_BUTTON, contact=CONTACT_CAMERA).commit().wait(45)
+        touch.up(contact=CONTACT_CAMERA).commit().wait(150)
+    touch.down(*JOYSTICK_CENTER).commit().wait(30)
+    for scale in (0.35, 0.7, 1.0):
+        touch.move(*angle_to_point(heading, scale * RADIUS_WALK)).commit().wait(15)
+    touch.wait(duration_ms).up().commit().send()
+    device.stuck_record_clear()
+
+
 class Joystick:
     def __init__(self, device):
         """

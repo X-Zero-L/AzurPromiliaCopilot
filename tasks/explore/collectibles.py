@@ -2662,6 +2662,7 @@ class WorldCollectibles(BossCatchMixin, FieldWorldGuard, FieldCombat, ChestOpen,
                     threshold=eff_req,
                     speed='walk',
                     timeout=min(float(getattr(waypoint, 'timeout', 6.0) or 6.0), 9.5),
+                    precise=getattr(waypoint, 'precise', False),
                 )
                 return self._goto(step_wp, end=True)
             return self.goto(waypoint)
@@ -3880,7 +3881,15 @@ class WorldCollectibles(BossCatchMixin, FieldWorldGuard, FieldCombat, ChestOpen,
             if not self.is_in_main():
                 break
             upd = self.minimap.update(self.device.image) if hasattr(self.minimap, 'update') else None
-            p_now = getattr(upd, 'position', None) or getattr(self.minimap, 'position', None)
+            p_now = getattr(upd, 'position', None)
+            if stop_kind == 'minigame':
+                # The tracker retains its previous position through missing frames. A blank patch
+                # projected from that stale position does not show that the challenge marker cleared.
+                if p_now is None or upd.similarity < 0.68 or upd.inlier < 0.42:
+                    absent_hits = 0
+                    continue
+            else:
+                p_now = p_now or getattr(self.minimap, 'position', None)
             verdict = minimap_check_target_icon(
                 self.device.image, int(plane), p_now, tuple(stop.position), stop_kind
             )
@@ -3889,12 +3898,16 @@ class WorldCollectibles(BossCatchMixin, FieldWorldGuard, FieldCombat, ChestOpen,
                 if absent_hits >= 2:
                     return True
             elif verdict is True:
+                if stop_kind == 'minigame':
+                    absent_hits = 0
                 present_hits += 1
                 if present_hits >= 2:
                     return False
+            elif stop_kind == 'minigame':
+                absent_hits = 0
             if sample_t.reached():
                 break
-        if absent_hits > 0 and present_hits == 0:
+        if stop_kind != 'minigame' and absent_hits > 0 and present_hits == 0:
             return True
         if present_hits > 0 and absent_hits == 0:
             return False

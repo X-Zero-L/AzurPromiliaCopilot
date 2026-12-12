@@ -313,6 +313,22 @@ def test_record_learns(tmp_path, monkeypatch):
     assert record.entries[fresh.key]['status'] == 'unreachable'
 
 
+def test_minigame_solver_failure_clears_failed_walk_days_but_keeps_backoff(tmp_path):
+    record = RouteRecord(ConfigFile('apc', 'route', folder=str(tmp_path)))
+    stop = target(45, 10, 20, kind='minigame', reborn='')
+    now = unix(2026, 12, 2, 10, 0)
+    record.failed(stop, now)
+    record.failed(stop, now + 86400, reached=True)
+    assert record.entries[stop.key]['status'] == 'failed' and 'days' not in record.entries[stop.key]
+    assert not record.available(stop, now + 86400 + 3599)
+    record.failed(stop, now + 2 * 86400, reached=True)
+    assert not record.available(stop, now + 3 * 86400 - 1)
+    assert record.available(stop, now + 3 * 86400)
+    record.failed(stop, now + 3 * 86400)
+    record.failed(stop, now + 4 * 86400)
+    assert record.entries[stop.key]['status'] == 'unreachable'
+
+
 def test_record_skipped_cooldown_never_unreachable(tmp_path):
     from tasks.map.route.record import SKIPPED_RETRY
     record = RouteRecord(ConfigFile('apc', 'route', folder=str(tmp_path)))

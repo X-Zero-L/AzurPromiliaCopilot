@@ -825,6 +825,9 @@ class World(MapControl, BigmapScan):
             waypoints.append(Waypoint(tuple(stop.position), threshold=threshold,
                                       blocked_threshold=max(self.STOP_BLOCKED, threshold + 1.),
                                       expected_end=checks, height=height))
+        if stop_kind == 'minigame':
+            for waypoint in waypoints:
+                waypoint.precise = True
         # goto() ends with the name of the check that fired
         handlers = {check.__name__: handler for check, handler in self.world_interrupts() + self.world_hud_interrupts()}
         detours = list(self.DETOUR_SIDES)

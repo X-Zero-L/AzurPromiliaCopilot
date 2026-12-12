@@ -49,6 +49,11 @@ from tasks.story.progress import story_condition
 FIGHT_LOCKON = ClickButton((819, 519, 843, 543), name='FIGHT_LOCKON')
 
 
+class LandingMotion(MotionModel):
+    """A final correction after overshooting a challenge on foot must not vault across it again."""
+    JUMP = False
+
+
 class MountMotion(MotionModel):
     """
     Ground mount motion model: varies widely by player kibo species, speed IV (`mount_speed.json`: 0.92-1.10x)
@@ -1655,6 +1660,26 @@ class MapControl(MountSnackMixin, NavState):
         self.nav_flying = False
         self._nav_sync_speed_max(MountMotion if self.nav_riding else MotionModel)
 
+    def _landing_step_clear(self, target, height, mesh):
+        """A short, unambiguous walk back after the first on-foot approach overshot the trigger."""
+        if mesh is None or height is None or self.nav_riding or self.nav_flying:
+            return False
+        now = self.map_screenshot()
+        if not self.is_in_main() or self.is_flying() or self.is_mounted() or self.is_field_combat():
+            return False
+        fix = self.minimap.update(self.device.image, now=now, rotation=False)
+        here = fix.position
+        if here is None or fix.similarity < 0.68 or fix.inlier < 0.42 or distance(here, target) > 5.:
+            return False
+        # T28 PL11006 stopped 0.12 m outside a mesh cutout. Allow the rim, but reject missing
+        # ground and ambiguous layers anywhere on the way back.
+        for t in (0., 0.25, 0.5, 0.75, 1.):
+            pt = (here[0] + (target[0] - here[0]) * t, here[1] + (target[1] - here[1]) * t)
+            ys = [mesh.height(tr, pt) for d, tr in mesh._candidates(pt, 0.45) if d <= 0.45]
+            if not ys or any(y is None or abs(y - height) > 2.5 for y in ys):
+                return False
+        return self._chord_clear_on_layer(here, target)
+
     def _goto_fly(self, waypoint: Waypoint, climb_s=None, end=True):
         """
         Closed-loop 3D aerial navigation to `waypoint` using universal HUD flight controls, adaptive
@@ -1732,6 +1757,7 @@ class MapControl(MountSnackMixin, NavState):
         # and whether the 3D NavMesh has an explicit upper-surface polygon at `waypoint.position`.
         target_has_drop = False
         target_has_upper_poly = False
+        target_on_upper_poly = False
         mesh_g = None
         if end_y is not None and self.minimap.plane:
             walk_g = self.nav_walk()
@@ -1747,7 +1773,8 @@ class MapControl(MountSnackMixin, NavState):
                     for tr in mesh_g.candidates(waypoint.position, radius=0.8)
                     if mesh_g.contains(tr, waypoint.position)
                 ]
-                target_has_upper_poly = any(abs(y - end_y) <= 3.5 for y in upper_ys)
+                target_on_upper_poly = any(abs(y - end_y) <= 3.5 for y in upper_ys)
+                target_has_upper_poly = target_on_upper_poly
                 if not target_has_upper_poly and target_has_drop:
                     # Chest/mechanism box colliders (e.g. T17 PL=62061 Sacred Chest at y=161.5m) carve a ~1.4m hole
                     # right under `waypoint.position` even when surrounded by an upper NavMesh platform within 2.2m.
@@ -1803,7 +1830,9 @@ class MapControl(MountSnackMixin, NavState):
         # 2.7..4.3m off-center over empty canyon air!
         cliff_tol = 1.15 if (target_has_drop and not target_has_upper_poly) else 1.4
         fly_threshold = max(waypoint.get_threshold(end), cliff_tol if target_has_drop else 3.0)
-        fly_wp = replace(waypoint, threshold=fly_threshold, speed='run')
+        # A horizontal arrival over the edge must still pass the drop/landing checks below.
+        steer_threshold = min(fly_threshold, 1.1) if waypoint.precise else fly_threshold
+        fly_wp = replace(waypoint, threshold=steer_threshold, speed='run')
         logger.info(f'GotoFly {fly_wp}, end={end}, true_flyer={true_flyer}, '
                     f'climb_need={climb_need_m:.1f}m, budget={climb_budget_s:.1f}s')
         # Pass end=False to GotoController so auto-gliding mounts never enter `settling` (release+wait)
@@ -2007,6 +2036,27 @@ class MapControl(MountSnackMixin, NavState):
                         drop_radius = min(fly_threshold, 1.35)
                 else:
                     drop_radius = fly_threshold
+                # T08 PL20082: 5.45 -> 3.75 -> 6.16 m in two slow frames. By the time the
+                # orbit turns away, the safety ring is already off the platform. Use the same
+                # ring twice while closing, also checking where the dismount carry will end.
+                if (
+                    waypoint.precise and end and target_has_drop and target_on_upper_poly
+                    and not orbit_break and local and 2.4 < remain <= 4.5 and len(fly_pos_hist) >= 2
+                ):
+                    prev_time, prev_pos = fly_pos_hist[-2]
+                    gap = now - prev_time
+                    if (
+                        0.65 <= gap <= 1.5 and remain < distance(prev_pos, waypoint.position)
+                        and _safe_upper_plateau_drop(prev_pos) and _safe_upper_plateau_drop(position)
+                    ):
+                        lead = tuning['spire_lead_s'] / gap
+                        projected = tuple(p + (p - q) * lead for p, q in zip(position, prev_pos))
+                        if distance(projected, waypoint.position) <= remain and any(
+                            mesh_g.contains(tr, projected) and abs(mesh_g.height(tr, projected) - end_y) <= 3.5
+                            for tr in mesh_g.candidates(projected, radius=0.5)
+                        ):
+                            orbit_break = True
+                            logger.info(f'GotoFly {fly_wp}: confirmed upper platform at {remain:.1f}m, land and walk')
                 can_drop_here = (
                     _over_upper_platform(position)
                     or remain <= 1.1
@@ -2087,6 +2137,15 @@ class MapControl(MountSnackMixin, NavState):
                         target_pos=waypoint.position if end else None,
                     )
                     landed = self.minimap.position
+                    if waypoint.precise and end:
+                        # The tracker keeps the last known position through missing frames. Require a fresh
+                        # ground fix, since a cloud frame of drift can carry us across the entire platform.
+                        now_fix = self.map_screenshot()
+                        if self.is_flying() or self.is_mounted():
+                            return ['stuck']
+                        landed = self.minimap.update(self.device.image, now=now_fix, rotation=False).position
+                        if landed is None:
+                            return ['lost']
                     req_tol = waypoint.get_threshold(end)
                     fallback_tol = max(req_tol, waypoint.blocked_threshold, 2.5)
                     if end and landed is not None:
@@ -2098,6 +2157,15 @@ class MapControl(MountSnackMixin, NavState):
                                 for tr in mesh_g.candidates(landed, radius=0.8)
                                 if mesh_g.contains(tr, landed)
                             ]
+                            # T17 (601.2, 8.8): only 1.4 m off horizontally can be 46 m below the ledge.
+                            # A roof/ledge missed on descent needs a new route, even inside the trigger radius.
+                            if (
+                                waypoint.precise and target_has_drop and target_on_upper_poly
+                                and landed_dist <= 3.5 and landed_in_ys and max(landed_in_ys) < end_y - 4.0
+                            ):
+                                logger.warning(f'GotoFly {fly_wp}: landed below target layer at {landed}, '
+                                               f'highest floor {max(landed_in_ys):.1f}m vs {end_y:.1f}m')
+                                return ['unreachable']
                             roof_ys = [
                                 y for y in landed_in_ys
                                 if cur_est_y is not None and end_y + 5.0 < y <= cur_est_y + 4.0
@@ -2119,7 +2187,8 @@ class MapControl(MountSnackMixin, NavState):
                                 self.nav_height_set(roof_h, landed)
                                 return ['stuck']
                         if landed_dist <= req_tol or (
-                            target_has_drop and not target_has_upper_poly and landed_dist <= 1.1
+                            not waypoint.precise and target_has_drop
+                            and not target_has_upper_poly and landed_dist <= 1.1
                         ):
                             _mark_fly_landed_height(landed)
                             self._nav_count('fly_arrive')
@@ -2183,13 +2252,20 @@ class MapControl(MountSnackMixin, NavState):
                                     f'on spire (likely fell off), reporting stuck'
                                 )
                                 return ['stuck']
+                            if (
+                                waypoint.precise and not target_has_drop and touch_res in (['timeout'], ['stuck'])
+                                and self._landing_step_clear(waypoint.position, end_y, mesh_g)
+                            ):
+                                logger.info(f'GotoFly {fly_wp}: one final walk from {self.minimap.position}')
+                                touch_res = self._goto(replace(waypoint, speed='walk', timeout=7.),
+                                                       end=True, motion=LandingMotion)
                             if touch_res == ['arrive']:
                                 _mark_fly_landed_height(self.minimap.position or landed)
                                 self._nav_count('fly_arrive')
                                 return ['arrive']
                             after = self.minimap.position
                             if (
-                                not target_has_drop
+                                not waypoint.precise and not target_has_drop
                                 and after is not None
                                 and distance(after, waypoint.position) <= fallback_tol
                             ):
@@ -2205,9 +2281,10 @@ class MapControl(MountSnackMixin, NavState):
 
                 if command.action == 'steer':
                     joystick.camera = command.camera
-                    slow_mode = not target_has_upper_poly or fly_threshold <= 1.35 or orbit_escapes >= 1
+                    slow_mode = (waypoint.precise or not target_has_upper_poly
+                                 or fly_threshold <= 1.35 or orbit_escapes >= 1)
                     slow_drop_radius = (
-                        16.0 if orbit_escapes >= 1 else (
+                        16.0 if waypoint.precise or orbit_escapes >= 1 else (
                             13.0 if (not target_has_upper_poly and fly_threshold <= 1.35) else 7.0
                         )
                     )
@@ -2269,6 +2346,9 @@ class MapControl(MountSnackMixin, NavState):
                         and now - dashed >= 1.2
                     ):
                         dash_min = max(16.0, self.FLY_DASH_REMAIN) if target_has_drop else self.FLY_DASH_REMAIN
+                        if waypoint.precise and target_has_drop:
+                            # Leave a full turn before the slow approach. T11 overshot on a dash from 19 m.
+                            dash_min = max(dash_min, 32.0)
                         if remain > max(dash_min, 2.2 * v_eff) and self.mount_can_dash():
                             joystick.dash()
                             dashed = now
@@ -2576,6 +2656,12 @@ class MapControl(MountSnackMixin, NavState):
         self._nav_sync_speed_max(motion)
         controller = GotoController(waypoint, end=end, camera=self.map_camera, motion=motion)
         joystick = self.joystick
+        if waypoint.precise and end and joystick.is_down:
+            # A via point leaves the stick down. The new controller otherwise treats a first
+            # fix inside the radius as stationary (PL11006 drifted another 6 m past the cage).
+            controller.down = True
+            controller.down_time = time.time()
+            controller.run = joystick.run
         combat = dict(hp=0., hurt=0, quiet=0.)
         dismounted = 0
         reckon = None
@@ -2970,7 +3056,8 @@ class MapControl(MountSnackMixin, NavState):
                 # ETA-based aerial shortcut over long cliff/water detours (only on terminal waypoints; multi-waypoint
                 # ground routes already evaluated whole-route & hybrid fly-to-entrance in goto()).
                 if end and _can_try_fly(here) and self._should_fly_shortcut(
-                        here, waypoint.position, path, walk=walk, height=waypoint.height):
+                        here, waypoint.position, path, walk=walk, height=waypoint.height,
+                        allow_narrow_lip=waypoint.precise and waypoint.fly_lip):
                     fly_tried_at = here
                     fly_attempts += 1
                     logger.info(f'Goto {waypoint}: flying shortcut ({distance(here, waypoint.position):.0f}m air)')
@@ -2981,6 +3068,13 @@ class MapControl(MountSnackMixin, NavState):
                     if fly_res == ['stuck']:
                         # Re-plan from our new landed position instead of walking back along the stale pre-flight path
                         continue
+            # The caller owns an explicit drop. A local plan to the rim can itself include that
+            # drop and a turn back to the rim on the lower layer (T13 PL10166). Stop at takeoff.
+            if path and waypoint.precise and getattr(waypoint.position, 'kind', None) == 'drop':
+                for k, point in enumerate(path):
+                    if getattr(point, 'kind', None) == 'drop' and point == waypoint.position:
+                        path = path[:k + 1]
+                        break
             # The plan ends at the waypoint, or where the mesh reaches next to it (its arrival range): that point
             # is walked to as well, the waypoint itself last
             if path and distance(path[-1], waypoint.position) < 0.01:
@@ -2992,6 +3086,7 @@ class MapControl(MountSnackMixin, NavState):
                 logger.info(f'Goto {waypoint} through {len(via)} via points: {points}')
             # The point it walks to when it stops
             target = waypoint.position
+            crossed_landing = None
             for k, point in enumerate(via):
                 # A LinkPoint is a tuple with a kind, keep it
                 target = point if isinstance(point, tuple) else tuple(point)
@@ -2999,7 +3094,7 @@ class MapControl(MountSnackMixin, NavState):
                 link = kind in self.LINK_HOLD
                 prev_link = k > 0 and getattr(via[k - 1], 'kind', None) in self.LINK_HOLD
                 next_pt = via[k + 1] if k + 1 < len(via) else waypoint.position
-                if not link and not prev_link and self._should_skip_via(target, next_pt):
+                if not link and (not prev_link or k == crossed_landing) and self._should_skip_via(target, next_pt):
                     here_pos = self.minimap.position
                     logger.info(f'Skip passed via ({target[0]:.1f}, {target[1]:.1f}) '
                                 f'at ({here_pos[0]:.1f}, {here_pos[1]:.1f})')
@@ -3011,7 +3106,8 @@ class MapControl(MountSnackMixin, NavState):
                 )
                 prev_via_pt = via[k - 1] if k > 0 else self.minimap.position
                 via_th = takeoff if link else self._doorway_via_threshold(prev_via_pt, target, waypoint.height)
-                stop = Waypoint(target, threshold=via_th, expected_end=waypoint.expected_end)
+                stop = Waypoint(target, threshold=via_th, expected_end=waypoint.expected_end,
+                                precise=waypoint.precise)
                 if link and self.nav_riding:
                     # A jump/pad on a mount clears nothing: ride up close, dismount, then brake onto takeoff
                     if not self._nav_dismounting:
@@ -3031,10 +3127,13 @@ class MapControl(MountSnackMixin, NavState):
                     break
                 if link:
                     landing = via[k + 1] if k + 1 < len(via) else waypoint.position
-                    if self.nav_link(kind, target, landing) in ('failed', 'alignment'):
+                    crossing = self.nav_link(kind, target, landing)
+                    if crossing in ('failed', 'alignment'):
                         # The stuck walk below marks the way to the landing
                         target, result = landing, ['stuck']
                         break
+                    if waypoint.precise and kind == 'drop' and crossing == 'over':
+                        crossed_landing = k + 1
             else:
                 target = waypoint.position
                 result = self._goto(waypoint, end=end, motion=motion)
@@ -3052,6 +3151,10 @@ class MapControl(MountSnackMixin, NavState):
                 else:
                     self.mount_set(False)
                 continue
+            if waypoint.precise and end and distance(position, waypoint.position) <= GotoController.PRECISION_RADIUS:
+                # The trigger itself may be solid. Leave the character there for the solver's prompt check.
+                # A back-off here would lose the prompt and record the puzzle as a permanent obstacle.
+                return result
             if _can_try_fly(position) and replans >= 1 and self.nav_fly_allowed() \
                     and distance(position, waypoint.position) <= self._fly_max_dist() \
                     and (not self.minimap.plane or (
@@ -3392,6 +3495,9 @@ class MapControl(MountSnackMixin, NavState):
                             continue
                         if mesh_h is not None:
                             pt_h = waypoints[h_idx].position
+                            if waypoints[h_idx].precise and getattr(pt_h, 'kind', None) == 'drop':
+                                # Trace backwards from the lower landing to the higher takeoff.
+                                trace_y -= pt_h.height
                             cands_h = mesh_h.candidates(pt_h, radius=3.0)
                             if cands_h:
                                 best_tr = min(
@@ -3607,6 +3713,8 @@ class MapControl(MountSnackMixin, NavState):
                         self.mount_set(False)
                 # Skip pre-mounting a ground mount when entering a low-ceiling pocket or about to fly straight off
                 skip_ground_mount = low_pocket and self._path_length(waypoints) <= 22.0
+                if waypoints and waypoints[0].precise and waypoints[0].fly_lip and self.nav_fly_allowed():
+                    skip_ground_mount = True
                 if len(waypoints) == 1 and self.nav_fly_allowed() and self.nav_fly_has_stamina is False:
                     here = self.minimap.position
                     if here is not None and 28. <= distance(here, waypoints[0].position) <= self._fly_max_dist():
@@ -3614,13 +3722,16 @@ class MapControl(MountSnackMixin, NavState):
                 if waypoints and not skip_ground_mount \
                         and self._path_length(waypoints) >= self._nav_mount_distance() and self.nav_mount_allowed():
                     self.mount_set(True)
+                crossed_landing = None
                 for index, waypoint in enumerate(waypoints):
-                    end = index == len(waypoints) - 1
+                    # The open-air lip is a landing, followed by a walk under the roof. Passing end=False
+                    # would keep the mount airborne over the next ground waypoints (T17, 300.2, 797.4).
+                    end = index == len(waypoints) - 1 or (waypoint.precise and waypoint.fly_lip)
                     kind = getattr(waypoint.position, 'kind', None)
                     link = kind in self.LINK_HOLD and not end
                     prev_link = (index > 0
                                  and getattr(waypoints[index - 1].position, 'kind', None) in self.LINK_HOLD)
-                    if (not end and not link and not prev_link and waypoint.speed == 'run'
+                    if (not end and not link and (not prev_link or index == crossed_landing) and waypoint.speed == 'run'
                             and waypoint.threshold is None):
                         next_pt = waypoints[index + 1].position
                         if self._should_skip_via(waypoint.position, next_pt):
@@ -3654,11 +3765,16 @@ class MapControl(MountSnackMixin, NavState):
                         self.nav_height_set(waypoint.height, self.minimap.position or waypoint.position)
                     if result == ['arrive'] and link:
                         landing = waypoints[index + 1].position
-                        if self.nav_link(kind, waypoint.position, landing) in ('failed', 'alignment'):
+                        crossing = self.nav_link(kind, waypoint.position, landing)
+                        if crossing in ('failed', 'alignment'):
                             here = self.minimap.position
                             if here is not None:
                                 self.nav_block(here, bearing(here, landing))
                             result = ['arrive', 'stuck']
+                        elif waypoint.precise and kind == 'drop' and crossing == 'over':
+                            # The character can coast 4 m beyond the landing. Only skip an ordinary
+                            # via if the next chord is clear. Final targets still go through _goto.
+                            crossed_landing = index + 1
                     results += result
                     if result[-1] != 'arrive':
                         logger.warning(f'Goto stopped at {waypoint}: {result}')
@@ -3686,7 +3802,7 @@ class MapControl(MountSnackMixin, NavState):
             heading = math.radians(bearing(waypoint.position, here))
             point = (waypoint.position[0] + self.DISMOUNT_DISTANCE * math.sin(heading),
                      waypoint.position[1] + self.DISMOUNT_DISTANCE * math.cos(heading))
-            stop = Waypoint(point, threshold=4., expected_end=waypoint.expected_end)
+            stop = Waypoint(point, threshold=4., expected_end=waypoint.expected_end, precise=waypoint.precise)
             self._nav_dismounting = True
             try:
                 result = self._goto_around(stop, end=True)

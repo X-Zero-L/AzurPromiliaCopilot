@@ -19,6 +19,7 @@ from assets.base.popup.asset import POPUP_CONFIRM
 from assets.explore.asset import (
     MG_CHALLENGE_CHECK,
     MG_EXIT,
+    MG_PHOTO_FOUND,
     MG_RESTART,
     MG_SUBMAP_CHALLENGE_CHECK,
     MG_SUBMAP_RESTART,
@@ -71,7 +72,7 @@ MG_LAUNCH_BUTTON = ClickButton((1128, 582, 1184, 638), name='MG_LAUNCH_BUTTON')
 MG_CONFIRM_BLANK = ClickButton((580, 610, 700, 660), name='MG_CONFIRM_BLANK')
 SCENIC_VIEW_NEXT = ClickButton((734, 620, 774, 656), name='SCENIC_VIEW_NEXT')
 _PROGRESS_PAIR_RE = re.compile(r'(\d+)\s*[/／]\s*(\d+)')
-_VIEW_IDX_RE = re.compile(r'(\d+)')
+_VIEW_IDX_RE = re.compile(r'视角0?([1-9])')
 
 
 def t21_valid_camera_indices(spec: MinigameSpec) -> list[int]:
@@ -112,7 +113,7 @@ FORBIDDEN_DIALOG_WORDS = (
     # reuse the same generic '确认'/'退出' button text as a harmless "exit this challenge" prompt, so they
     # can only be told apart by their title/body (2026-12-10: a stuck T11 cleanup confirmed exactly this
     # dialog and the game logged out to the login screen).
-    '退出游戏', '返回登录', '登录界面', '退出账号', '切换账号', '注销',
+    '退出游戏', '退出登录', '返回登录', '登录界面', '退出账号', '切换账号', '注销',
 )
 SAFE_TRIGGER_WORDS = (
     '奇波变身', '触摸花瓣', '触摸', '演奏', '歌唱', '挑战', '指路草', '风铃草',
@@ -121,6 +122,12 @@ SAFE_TRIGGER_WORDS = (
     '阅读', '调查', '查看', '互动', '开启', '打开', '对话', '触碰', '开始', '游玩',
 )
 EXIT_CONFIRM_WORDS = ('退出', '放弃', '确认', '确定')
+_CHALLENGE_EXIT_RE = re.compile(r'(?:放弃|退出|结束)(?:本次|当前|此次)?(?:挑战|小游戏|玩法)')
+
+
+def _mg_arrived(result) -> bool:
+    """goto returns the completed legs followed by the reason it stopped, including on failure."""
+    return result is True or (isinstance(result, list) and result[-1:] == ['arrive'])
 
 
 def has_out_of_range_interact_row(image) -> bool:
@@ -173,6 +180,17 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
     """
 
     chest_count = 0
+
+    def route_threshold(self, stop):
+        target = getattr(stop, 'target', None)
+        if getattr(target, 'kind', '') == 'minigame':
+            # The NPC and the cage are solid. Approach the interaction area first, then
+            # require the actual dialogue or rescue objective before doing anything there.
+            if target.spawner == 26:
+                return 2.6
+            if target.spawner == 28:
+                return 3.6
+        return super().route_threshold(stop)
 
     def _mg_dismount(self) -> None:
         if hasattr(self, 'ensure_on_foot'):
@@ -291,9 +309,11 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
             # Only inspect compact dialog text when a confirmation dialog is actually present
             has_confirm = hasattr(self, 'appear') and self.appear(POPUP_CONFIRM)
             rows = OCR_MG_DIALOG.detect_and_ocr(self.device.image) if (has_confirm or attempt > 0) else []
-            joined = ' '.join(r.ocr_text for r in rows)
-            if any(bad in joined for bad in FORBIDDEN_DIALOG_WORDS):
-                logger.warning(f'Minigame exit saw protected keyword in {joined[:80]!r}, stopping exit taps')
+            joined = ''.join(''.join(str(r.ocr_text or '').split()) for r in rows)
+            if (has_confirm or rows) and (
+                any(bad in joined for bad in FORBIDDEN_DIALOG_WORDS) or not _CHALLENGE_EXIT_RE.search(joined)
+            ):
+                logger.warning('Minigame exit: unrecognised or protected dialog, refusing to confirm')
                 # Dismiss it with 取消/Cancel if there is one, never with 确认/退出: leaving it open just
                 # cascades into more stuck overlay-close attempts, but confirming it can log the account out.
                 for r in rows:
@@ -308,7 +328,7 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
             else:
                 for r in rows:
                     txt = str(r.ocr_text or '').replace(' ', '')
-                    if any(w in txt for w in EXIT_CONFIRM_WORDS) and len(txt) <= 8:
+                    if txt in EXIT_CONFIRM_WORDS:
                         self.device.click(r.button)
                         clicked = True
                         break
@@ -477,6 +497,16 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         tx, tz, ty = pos_3d
         here = getattr(getattr(self, 'minimap', None), 'position', None)
         dist = math.dist(here, (tx, tz)) if here is not None else 999.0
+        if has_live_device and dist <= threshold and hasattr(self.minimap, 'update'):
+            # A dismount or a delayed release can move several metres after the route's last
+            # 'arrive'. Never skip an approach solely on the tracker's cached coordinates.
+            self.device.screenshot()
+            if not self.is_in_main():
+                return False
+            fix = self.minimap.update(self.device.image, rotation=False)
+            if fix.position is None or fix.similarity < 0.68 or fix.inlier < 0.42:
+                return False
+            dist = math.dist(fix.position, (tx, tz))
         above_ground = self._mg_target_above_ground(plane, tx, tz, ty)
         here_y = getattr(self, 'nav_height', None)
         if here_y is not None and ty:
@@ -488,20 +518,24 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         if allow_fly and (dist > 22.0 or need_climb) and self.collectible_flight_enabled(plane) and hasattr(
             self, '_goto_fly'
         ):
-            fly_res = self._goto_fly(Waypoint((tx, tz), threshold=max(threshold, 1.3), height=ty), end=end_fly)
-            if fly_res == ['arrive'] or fly_res is True:
+            fly_res = self._goto_fly(
+                Waypoint((tx, tz), threshold=threshold, height=ty, precise=True), end=end_fly
+            )
+            if _mg_arrived(fly_res):
                 return True
+            if fly_res == ['unreachable']:
+                return False
         if not allow_fly and getattr(self, 'nav_flying', False):
             self._mg_dismount()
-        wp = Waypoint((tx, tz), threshold=threshold, height=ty or None, speed=speed, timeout=timeout)
+        wp = Waypoint((tx, tz), threshold=threshold, height=ty or None, speed=speed, timeout=timeout, precise=True)
         use_nudge = hasattr(self, '_nudge_goto') and speed == 'walk' and dist <= 8.0
         prev_nav_fly = getattr(self, 'NAV_FLY', True)
         if not allow_fly:
             self.NAV_FLY = False
         try:
             if use_nudge:
-                return bool(self._nudge_goto(wp))
-            return bool(self.goto_no_chest_detour(wp))
+                return _mg_arrived(self._nudge_goto(wp))
+            return _mg_arrived(self.goto_no_chest_detour(wp))
         finally:
             if not allow_fly:
                 self.NAV_FLY = prev_nav_fly
@@ -542,7 +576,7 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         scan_r = 2.6 if spec.type == 17 else 18.0
         near_ch = self.harvest_nearby_chests(anchor_pos=chest_pos[:2], max_chests=2, radius=scan_r, look_around=True)
         if near_ch > 0:
-            self.chest_count += near_ch
+            # harvest_nearby_chests increments chest_count for each interaction itself.
             return DONE
         has_live_img = isinstance(getattr(getattr(getattr(self, 'device', None), 'image', None), 'ndim', None), int)
         max_ind_d = 3 if spec.type == 17 else 15
@@ -562,9 +596,6 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
             )
             before_cnt = self.chest_count
             if self.chest_open(RouteStop(position=(chest_pos[0], chest_pos[1]), kind='chest', target=c_tgt)) == DONE:
-                if 'chest_open' in self.__dict__:
-                    self.chest_count += 1
-                    return DONE
                 if self.chest_count > before_cnt:
                     return DONE
                 logger.warning(
@@ -603,7 +634,6 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
             look_around=not opened_any,
         )
         if extra > 0:
-            self.chest_count += extra
             opened_any = True
             logger.info(f'Minigame T{spec.type:02d} pl={spec.id}: claimed {extra} HUD reward chest(s)')
 
@@ -664,14 +694,14 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         plane: int,
         batch: list[tuple[tuple[float, float, float], float]],
         timeout: float = 25.0,
-    ):
+    ) -> bool:
         """
         Sprint through consecutive ground checkpoints as a single multi-waypoint `goto_no_chest_detour`
         pass (`end=False` on intermediate nodes inside `goto()`) so timed flower/grass trails never waste
         2-3s braking to a stop at every intermediate node. Falls back to `_mg_move_to` on minimal stubs.
         """
         if not batch:
-            return
+            return True
         can_multi = 'goto_no_chest_detour' in self.__dict__ or (
             '_mg_move_to' not in self.__dict__
             and hasattr(self, 'goto_no_chest_detour')
@@ -679,18 +709,19 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         )
         if len(batch) >= 2 and can_multi:
             wps = [
-                Waypoint((p[0], p[1]), threshold=th, height=p[2] or None, speed='run', timeout=timeout)
+                Waypoint((p[0], p[1]), threshold=th, height=p[2] or None, speed='run', timeout=timeout, precise=True)
                 for p, th in batch
             ]
             prev_nav_fly = getattr(self, 'NAV_FLY', True)
             self.NAV_FLY = False
             try:
-                self.goto_no_chest_detour(wps)
+                return _mg_arrived(self.goto_no_chest_detour(wps))
             finally:
                 self.NAV_FLY = prev_nav_fly
-            return
         for pos, th in batch:
-            self._mg_move_to(plane, pos, threshold=th, allow_fly=False, speed='run', timeout=timeout)
+            if not self._mg_move_to(plane, pos, threshold=th, allow_fly=False, speed='run', timeout=timeout):
+                return False
+        return True
 
     def solve_t11_pointing_grass(self, spec: MinigameSpec) -> str:
         """
@@ -705,7 +736,7 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         grass = spec.objects_by_spawner(6021150)
         if grass:
             g_pos = spec.object_world_pos(grass[0])
-            self._mg_move_to(spec.plane, g_pos, threshold=0.8, allow_fly=False, speed='run', timeout=10.0)
+            self._mg_move_to(spec.plane, g_pos, threshold=1.05, allow_fly=False, speed='walk', timeout=10.0)
         else:
             g_pos = spec.pos
         t11_kws = ('指路草', '调查', '触碰', '互动', '查看')
@@ -748,16 +779,18 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
             th = 1.4 if is_last else 2.2
             if need_air:
                 if batch:
-                    self._mg_sprint_batch(spec.plane, batch, timeout=18.0)
+                    if not self._mg_sprint_batch(spec.plane, batch, timeout=18.0):
+                        return FAILED
                     batch.clear()
-                self._mg_move_to(
+                if not self._mg_move_to(
                     spec.plane, npos, threshold=th, allow_fly=True, speed='run', timeout=22.0, end_fly=is_last
-                )
+                ):
+                    return FAILED
             else:
                 batch.append((npos, th))
             prev_pt = npos
-        if batch:
-            self._mg_sprint_batch(spec.plane, batch, timeout=20.0)
+        if batch and not self._mg_sprint_batch(spec.plane, batch, timeout=20.0):
+            return FAILED
 
         if not spec.objects_by_spawner(50030, 50040, 50010):
             return FAILED
@@ -822,9 +855,10 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
             th = 1.2 if is_last else 1.8
             if need_air:
                 if batch:
-                    self._mg_sprint_batch(spec.plane, batch, timeout=16.0)
+                    if not self._mg_sprint_batch(spec.plane, batch, timeout=16.0):
+                        return FAILED
                     batch.clear()
-                self._mg_move_to(
+                if not self._mg_move_to(
                     spec.plane,
                     pos,
                     threshold=th,
@@ -832,11 +866,12 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
                     speed='run',
                     timeout=14.0,
                     end_fly=is_last,
-                )
+                ):
+                    return FAILED
             else:
                 batch.append((pos, th))
-        if batch:
-            self._mg_sprint_batch(spec.plane, batch, timeout=22.0)
+        if batch and not self._mg_sprint_batch(spec.plane, batch, timeout=22.0):
+            return FAILED
         if not self.is_in_main():
             self.close_overlay_to_main(timeout=8.0, settle=0.6)
         return self._mg_claim_all_rewards(spec, require_chest=True)
@@ -852,24 +887,21 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         if not path_wps:
             logger.warning(f'T08 pl={spec.id}: no valid tile path found')
             return FAILED
-        self._mg_dismount()
-        logger.info(f'T08 pl={spec.id}: walking {len(path_wps)}-step exact tile path')
-        for step_i, wp_pos in enumerate(path_wps):
-            ok = self._mg_move_to(
-                spec.plane,
-                wp_pos,
-                threshold=0.65,
-                allow_fly=False,
-                speed='walk',
-                timeout=9.0,
-            )
-            if not ok:
-                logger.warning(f'T08 pl={spec.id}: stalled at step {step_i + 1}/{len(path_wps)}')
-                return FAILED
+        from tasks.explore.minigames.tiles import TileWalk
+
+        if not TileWalk(self, spec).walk(path_wps):
+            return FAILED
         self._mg_settle(1.5)
-        if not self.is_in_main():
-            self.close_overlay_to_main(timeout=8.0, settle=0.6)
-        return self._mg_claim_all_rewards(spec, require_chest=False)
+        chests = spec.objects_by_spawner(50030)
+        if not chests or not self.is_in_main():
+            return FAILED
+        pos = spec.object_world_pos(chests[0])
+        if not self._mg_move_to(spec.plane, pos, threshold=1.3, allow_fly=False, speed='walk', timeout=15):
+            return FAILED
+        if not self.interact_until_gone(CHEST_INTERACTIONS, wait=4.0, settle=0.6):
+            return FAILED
+        self.chest_count += 1
+        return DONE
 
     def solve_t29_guarded_cage(self, spec: MinigameSpec) -> str:
         """
@@ -1054,38 +1086,87 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         return self._mg_claim_all_rewards(spec, require_chest=False)
 
     def solve_t04_thunder_gate(self, spec: MinigameSpec) -> str:
-        """
-        Type 4 (`鸣雷之门` / `传送石门`, 12 instances):
-        Cast Electro (`雷`) Kibo puzzle skill on `6021130 传送石门`, then step through to `6021131`.
-        """
+        """The two 6021130 gates are the endpoints. 6021131 is an interaction helper, not the exit."""
+        gates = spec.objects_by_tag('GATE0', 'GATE1')
+        if len(gates) != 2:
+            return FAILED
+        here = self.minimap.position or spec.pos[:2]
+        entry, exit_pos = sorted((spec.object_world_pos(o) for o in gates), key=lambda p: math.dist(here, p[:2]))
+        if not self._mg_move_to(spec.plane, entry, threshold=2.2, allow_fly=True, timeout=22.0):
+            return FAILED
         self._mg_dismount()
         if spec.objects_by_spawner(99010, 99016):
-            if hasattr(self, 'field_special_kibo') and self.field_special_kibo() is not None:
+            if self.field_special_kibo() is not None:
                 return SKIP
             self.field_fight(provoke=True, timeout=80, shiny_action='abort')
-        gates = spec.objects_by_spawner(6021130)
-        if gates:
-            self._mg_move_to(spec.plane, spec.object_world_pos(gates[0]), threshold=2.2, allow_fly=False, timeout=15.0)
-        self._try_puzzle_grid_slots(f'T04 pl={spec.id}', element='雷', single_shot=False)
+            if not self._mg_move_to(spec.plane, entry, threshold=2.2, allow_fly=False, timeout=15.0):
+                return FAILED
+        self._aim_at_puzzle_target(SimpleNamespace(position=entry[:2]))
+        self._try_puzzle_grid_slots(f'T04 pl={spec.id}', element='雷', single_shot=True)
         self._mg_settle(1.2)
-        exits = spec.objects_by_spawner(6021131)
-        if exits:
-            self._mg_move_to(spec.plane, spec.object_world_pos(exits[0]), threshold=1.8, allow_fly=False, timeout=15.0)
-        self._mg_trigger_prompt(spec, keywords=('传送', '进入', '调查', '开启', '打开', '互动'), wait_s=2.0)
-        self._mg_settle(1.2)
-        if not self.is_in_main():
-            self.close_overlay_to_main(timeout=8.0, settle=0.6)
-        return self._mg_claim_all_rewards(spec, require_chest=False)
+        # playable_type[4].isShowOnMap is false. A clean minimap at the anchor proves nothing.
+        # Only accept a fresh fix at the opposite gate without navigating there ourselves.
+        entered = False
+        hits = 0
+        for _ in self.loop(skip_first=False, timeout=15.0):
+            if not self.is_in_main():
+                hits = 0
+                continue
+            fix = self.minimap.update(self.device.image, rotation=False)
+            if fix.position is None:
+                hits = 0
+                continue
+            if math.dist(fix.position, exit_pos[:2]) <= 10.0:
+                hits += 1
+                if hits >= 2:
+                    logger.info(f'T04 pl={spec.id}: confirmed transfer to the opposite gate')
+                    return self._mg_claim_all_rewards(spec, require_chest=False)
+                continue
+            hits = 0
+            if not entered and math.dist(fix.position, entry[:2]) <= 4.0:
+                entered = True
+                if not self._mg_trigger_prompt(spec, keywords=('传送', '进入石门'), wait_s=1.5):
+                    self._mg_move_to(spec.plane, entry, threshold=0.65, speed='walk', allow_fly=False, timeout=5.0)
+        return FAILED
 
     def _t21_read_view_index(self) -> Optional[int]:
         img = getattr(getattr(self, 'device', None), 'image', None)
         if img is None or not isinstance(getattr(img, 'ndim', None), int):
             return None
         txt = OCR_SCENIC_VIEW.ocr_single_line(img).replace(' ', '')
-        if '视角' not in txt:
-            return None
-        m = _VIEW_IDX_RE.search(txt)
+        m = _VIEW_IDX_RE.fullmatch(txt)
         return int(m.group(1)) if m else None
+
+    def _t21_select_view(self, wanted: int, total: int) -> bool:
+        """Check the actual view before and after each arrow tap. A swallowed tap advances nothing."""
+        for attempt in range(total + 1):
+            current = None
+            for _ in self.loop(timeout=Timer(2.5)):
+                if self.is_in_main():
+                    return False
+                if not is_scenic_camera_shutter(self.device.image):
+                    continue
+                observed = self._t21_read_view_index()
+                if observed and 1 <= observed <= total:
+                    current = observed
+                    break
+            if current is None:
+                logger.warning('T21: camera number or shutter unavailable')
+                return False
+            if current == wanted:
+                self._mg_settle(0.35)
+                return (
+                    not self.is_in_main()
+                    and is_scenic_camera_shutter(self.device.image)
+                    and self._t21_read_view_index() == wanted
+                )
+            if attempt == total:
+                break
+            logger.info(f'T21: view {current}/{total}, need {wanted}')
+            self.device.click(SCENIC_VIEW_NEXT)
+            self._mg_settle(0.8)
+        logger.warning(f'T21: did not reach view {wanted}')
+        return False
 
     def _t21_is_viewfinder_open(self) -> bool:
         img = getattr(getattr(self, 'device', None), 'image', None)
@@ -1093,11 +1174,20 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
             return True
         return self._t21_read_view_index() is not None
 
+    def _t21_target_framed(self) -> bool:
+        """Require the game's own 发现乌咪了！ banner and shutter on two frames."""
+        if not is_scenic_camera_shutter(self.device.image) or not self.appear(MG_PHOTO_FOUND):
+            return False
+        self._mg_settle(0.35)
+        return is_scenic_camera_shutter(self.device.image) and self.appear(MG_PHOTO_FOUND)
+
     def _t21_close_photo_preview(self) -> None:
         """Close `pagePhotoPreview` once so `pagePhotographPlayable` can fire `ProtoPlayableEnd` if `isInTarget`."""
         if self.is_in_main() or self._t21_is_viewfinder_open():
             return
         if hasattr(self.device, 'stuck_record_add'):
+            if self.appear(POPUP_CONFIRM):
+                return
             if hasattr(self, 'appear_then_click') and self.appear_then_click(MENU_CLOSE):
                 self._mg_settle(1.0)
                 if hasattr(self.device, 'click_record_remove'):
@@ -1109,7 +1199,7 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
                 # pile up toward GameTooManyClickError (2026-12-11: a stuck preview spammed MENU_BACK).
                 if hasattr(self.device, 'click_record_remove'):
                     self.device.click_record_remove(MENU_BACK)
-                return
+            return
         if hasattr(self.device, 'key_back'):
             self.device.key_back()
             self._mg_settle(1.0)
@@ -1152,6 +1242,34 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         with self.joystick:
             self.joystick.hold(deg, hold_s, run=False)
         self._mg_settle(0.35)
+
+    def _mg_face_nearby(self, pos: tuple[float, float, float]) -> None:
+        """Face a nearby interactable without holding the stick through a slow cloud screenshot."""
+        from tasks.map.control.joystick import walk_pulse
+        from tasks.map.control.waypoint import GotoController
+        from tasks.map.resource.resource import angle_diff, bearing
+
+        if not hasattr(self.device, 'stuck_record_add') or not self.is_in_main():
+            return
+        self._mg_settle(0.35)
+        if not self.is_in_main():
+            return
+        fix = self.minimap.update(self.device.image)
+        if fix.position is None or fix.camera is None or fix.similarity < 0.68 or fix.inlier < 0.42:
+            return
+        distance = math.dist(fix.position, pos[:2])
+        target = bearing(fix.position, pos)
+        if distance < 0.2 or distance > 1.6:
+            return
+        if distance < 0.9 and fix.rotation is not None and abs(angle_diff(target, fix.rotation)) < 100:
+            return
+        # 10147: a 150 ms joystick.hold moved 1.13 m across the beam before the next screenshot,
+        # leaving the character facing 225° while the beam was at 47°. Queue the release atomically.
+        heading = target - (fix.camera + GotoController.CONE_OFFSET)
+        walk_pulse(self.device, heading, min(280, max(65, round((distance - 0.6) * 650))))
+        self._mg_settle(0.5)
+        if self.is_in_main():
+            self.minimap.update(self.device.image)
 
     def _t21_wait_and_trigger(
         self,
@@ -1228,7 +1346,7 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
             self._mg_dismount()
         self._mg_move_to(spec.plane, pos, threshold=0.60, allow_fly=not spec.forbid_fly, speed='walk', timeout=22.0)
         self._mg_dismount()
-        self._t21_face_beam(spec, pos)
+        self._mg_face_nearby(pos)
         t21_kws = (
             '开启挑战', '开始挑战', '挑战开始', '景观点', '拍照点',
             '拍照', '拍摄', '寻觅', '潜影', '挑战', '调查', '查看',
@@ -1236,10 +1354,10 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         trig = self._t21_wait_and_trigger(spec, keywords=t21_kws, wait_s=5.2)
         if trig is None:
             self._mg_move_to(spec.plane, pos, threshold=0.50, allow_fly=False, speed='walk', timeout=7.0)
-            self._t21_face_beam(spec, pos)
+            self._mg_face_nearby(pos)
             trig = self._t21_wait_and_trigger(spec, keywords=t21_kws, wait_s=3.8)
         if trig is None and self._mg_climb_upper_platform_if_needed(spec, pos, threshold=1.0):
-            self._t21_face_beam(spec, pos)
+            self._mg_face_nearby(pos)
             trig = self._t21_wait_and_trigger(spec, keywords=t21_kws, wait_s=5.0)
         if trig is None:
             return FAILED
@@ -1257,10 +1375,12 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         cams = [o for o in spec.objects if o.tag == '1' or o.spawner in (18060, 18064)]
         total_cams = max(len(cams), 1)
         valid_indices = t21_valid_camera_indices(spec)
-        cur_idx = self._t21_read_view_index() or 1
+        # A horizontal or vertical sweep alone misses subjects below the left/right brackets.
+        # On 10147 the first camera switch puts the boat at (473,500). The old -95 and +55
+        # axis probes moved it horizontally to x=619 and vertically to y=358 respectively.
         pan_steps = (
-            (0, 0), (-95, 0), (190, 0), (-95, -55), (0, 110),
-            (-160, -55), (320, 0), (-160, -50), (0, 100),
+            (0, 0), (-100, 55), (100, 0), (100, 0), (0, -55), (-200, 0),
+            (0, -55), (100, 0), (100, 0),
         )
 
         # Hard wall-clock bound: if the composition never locks, bail cleanly instead of spinning the
@@ -1269,18 +1389,8 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         for want_idx in valid_indices:
             if t21_budget.reached():
                 break
-            if total_cams > 1:
-                obs_idx = self._t21_read_view_index()
-                if obs_idx is not None and 1 <= obs_idx <= total_cams:
-                    cur_idx = obs_idx
-                steps = (want_idx - cur_idx) % total_cams
-                for _ in range(steps):
-                    logger.info(f'T21 pl={spec.id}: switching viewpoint {cur_idx} -> {(cur_idx % total_cams) + 1}')
-                    self.device.click(SCENIC_VIEW_NEXT)
-                    if hasattr(self.device, 'click_record_remove'):
-                        self.device.click_record_remove(SCENIC_VIEW_NEXT)
-                    cur_idx = (cur_idx % total_cams) + 1
-                    self._mg_settle(0.8)
+            if not self._t21_select_view(want_idx, total_cams):
+                break
 
             for dx, dy in pan_steps:
                 if t21_budget.reached():
@@ -1293,22 +1403,19 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
                         self.device.click_record_remove('T21_CAMERA_PAN')
                     self._mg_settle(0.5)
                 if not self._t21_is_viewfinder_open():
-                    if self.is_in_main():
-                        return self._mg_claim_all_rewards(spec, require_chest=False)
-                    self._t21_close_photo_preview()
-                if is_scenic_camera_shutter(getattr(self.device, 'image', None)) or self._t21_is_viewfinder_open():
+                    return FAILED
+                if self._t21_target_framed():
                     self.device.click(SCENIC_SHUTTER)
                     if hasattr(self.device, 'click_record_remove'):
                         self.device.click_record_remove(SCENIC_SHUTTER)
                     self._mg_settle(1.4)
                     if self.is_in_main():
-                        return self._mg_claim_all_rewards(spec, require_chest=False)
+                        return DONE
                     self._t21_close_photo_preview()
                     if self.is_in_main():
-                        return self._mg_claim_all_rewards(spec, require_chest=False)
+                        return DONE
                     if not self._t21_is_viewfinder_open():
-                        self._mg_safe_exit()
-                        return self._mg_claim_all_rewards(spec, require_chest=False)
+                        return FAILED
 
         self._mg_safe_exit()
         return FAILED
@@ -1336,118 +1443,195 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         return self._mg_claim_all_rewards(spec, require_chest=False)
 
     def _t31_is_active(self) -> bool:
-        """True while the `挑战目标 / 重新挑战` HUD of a running challenge sits under the minimap."""
-        return bool(self.appear(MG_SUBMAP_CHALLENGE_CHECK))
+        """The white heading fades over the START banner. The cyan restart link stays visible."""
+        return (self.appear(MG_SUBMAP_RESTART, similarity=0.78)
+                or self.appear(MG_SUBMAP_CHALLENGE_CHECK, similarity=0.75))
 
-    def _t31_wait_shuffle_end(self, spec: MinigameSpec, shuffle_s: float = 15.0, poll_s: float = 1.0) -> bool:
-        """
-        Wait out the intro + crate shuffle (about 14 s after the trigger) while the challenge HUD stays up.
-        Polls every `poll_s` instead of checking only once at the deadline, so a HUD that never showed up
-        (an unhandled intro drawer) or one that dropped mid-shuffle (a wrong-crate dialog already closed
-        the round) is told apart and logged, rather than both looking like a plain timeout.
-        """
+    def _t31_wait_shuffle_end(self, spec: MinigameSpec, shuffle_s: float = 16.8) -> bool:
+        """Follow the jumping crate and the moving pairs until the camera returns to the player."""
+        from tasks.explore.minigames.wumi_shuffle import WumiShuffle
+
+        tracker = WumiShuffle()
+        self._t31_slot = None
         seen_active = False
-        shuffle = Timer(shuffle_s, count=int(shuffle_s / poll_s) + 3).start()
-        poll = Timer(poll_s, count=3).start()
-        for _ in self.loop(timeout=shuffle_s + 15.0):
+        last_fix = time.monotonic()
+        shuffle = Timer(shuffle_s).start()
+        for _ in self.loop(timeout=shuffle_s + 4):
             active = self._t31_is_active()
-            if active and not seen_active:
+            if active:
                 seen_active = True
-                logger.info(f'T31 pl={spec.id}: challenge HUD confirmed active')
-            elif seen_active and not active:
-                logger.warning(
-                    f'T31 pl={spec.id}: challenge HUD dropped before the shuffle finished '
-                    f'(in_main={self.is_in_main()})'
-                )
+                now = time.monotonic()
+                image = getattr(getattr(self, 'device', None), 'image', None)
+                tracker.observe(image, now)
+                # The character stands still during the cutaway. Keep a local fix, otherwise
+                # the 16 s gap forces a full-plane search right before the short precision walk.
+                if image is not None and now - last_fix >= 3.0:
+                    self.minimap.update(image, rotation=False)
+                    last_fix = now
+            elif seen_active:
+                logger.warning(f'T31 pl={spec.id}: lost challenge HUD before shuffle ended')
                 return False
             if shuffle.reached():
-                if not seen_active:
-                    logger.warning(f'T31 pl={spec.id}: challenge HUD never appeared after the trigger')
+                self._t31_slot = tracker.slot()
+                logger.info(f'T31 pl={spec.id}: zero-based jump={tracker.jump}, '
+                            f'swaps={tracker.swaps}, selected={self._t31_slot}')
                 return active
-            if poll.reached():
-                poll.reset()
         return False
 
     def _t31_try_crate(self, spec: MinigameSpec, pos: tuple[float, float, float]) -> bool:
-        """Walk to one crate and open it (an interact row if the game shows one, else normal attacks)."""
-        self._mg_move_to(spec.plane, pos, threshold=1.3, allow_fly=False, speed='walk', timeout=14.0)
-        words = ('乌咪', '箱', '容器', '翻开', '搜寻', '寻找', '打开', '开启', '调查', '查看', '互动', '触碰')
-        trig = self._mg_trigger_prompt(spec, keywords=words, wait_s=2.0)
-        if trig is None:
-            # No prompt: the crates are broken open by hitting them.
-            self.field_attack(taps=3)
-        self._mg_settle(2.0)
-        return not self._t31_is_active() or not self.is_in_main()
+        """Select only 藏在这里? at the expected crate. A dialog or lost HUD is inconclusive."""
+        from assets.base.popup.asset import GET_REWARD
+        from tasks.explore.minigames.wumi_shuffle import OCR_WUMI_COUNT, crate_approach, ordered_crates
+
+        crates = ordered_crates(spec)
+        point = crate_approach(spec, crates, crates.index(pos))
+        for threshold in (0.65, 0.42):
+            if not self._mg_move_to(spec.plane, point, threshold=threshold, allow_fly=False,
+                                    speed='walk', timeout=12.0):
+                continue
+            if not self._t31_is_active() or not self.is_in_main():
+                return False
+            here = self.minimap.position
+            if here is None or min(crates, key=lambda p: math.dist(here, p[:2])) != pos:
+                continue
+            # PL20242: on the right slot but facing down the row, no prompt at 1.0 m.
+            # Turn towards the selected box, then reacquire position before using the prompt.
+            self._mg_face_nearby(pos)
+            here = self.minimap.position
+            if (here is None or math.dist(here, pos[:2]) > 1.25 or not self._t31_is_active()
+                    or min(crates, key=lambda p: math.dist(here, p[:2])) != pos):
+                continue
+            row = self._mg_trigger_prompt(spec, keywords=('藏在这里',), wait_s=2.8)
+            if row and row != 'overlay':
+                break
+        else:
+            return False
+
+        for _ in self.loop(skip_first=False, timeout=7):
+            if self.appear(GET_REWARD):
+                return True
+            if self._t31_is_active():
+                count = parse_progress_pair(OCR_WUMI_COUNT.ocr_single_line(self.device.image))
+                if count == (1, 1):
+                    return True
+        return False
 
     def solve_t31_hidden_wumi_photo(self, spec: MinigameSpec) -> str:
-        """
-        Type 31 (`深藏器中·乌咪`, 5 instances): shell game. A wumi dives into one of five crates that
-        then shuffle along the slot line (`30050` objects); after the shuffle one crate hides it.
-        Which crate hides the wumi is not in the data, so the crates are opened one by one; a wrong crate
-        ends the round and `重新挑战` reshuffles (restart is allowed), so a few rounds always find it.
-        """
+        """Track the Wumi through a single shuffle. The restart link opens a quit confirmation."""
+        from tasks.explore.minigames.wumi_shuffle import ordered_crates
+
         self._mg_dismount()
-        crates = [spec.object_world_pos(o) for o in spec.objects_by_spawner(30050)]
+        crates = ordered_crates(spec)
         if not crates:
             return FAILED
-        # Middle slots first: they are closest to the trigger and least often a dead end for the walk.
-        order = sorted(range(len(crates)), key=lambda i: abs(i - (len(crates) - 1) / 2))
-        trig = self._mg_trigger_prompt(spec, keywords=('深藏器中', '乌咪', '挑战', '开始', '调查'), wait_s=3.0)
-        if trig is None:
+        # The floating 乌咪 name can precede the actual row in OCR (pl=20243).
+        trig = self._mg_trigger_prompt(spec, keywords=('深藏器中',), wait_s=3.0)
+        if not trig or trig == 'overlay':
             return FAILED
         if not self.is_in_main() and not self._t31_is_active():
-            # Some instances show a right-side preview drawer first; confirm it before the crates shuffle.
             self._mg_dismiss_intro(start_drawer=True)
-        for rnd, idx in enumerate(order):
-            if not self._t31_wait_shuffle_end(spec):
-                self._mg_diag(spec, 'no_shuffle_hud')
-                break
-            logger.info(f'T31 pl={spec.id}: round {rnd + 1}, opening crate slot {idx + 1}/{len(crates)}')
-            solved = self._t31_try_crate(spec, crates[idx])
-            if solved:
-                return self._mg_claim_all_rewards(spec, require_chest=False)
-            if not (self.appear_then_click(MG_SUBMAP_RESTART) or self.appear_then_click(MG_RESTART)):
-                self.device.click(MG_RESTART_BUTTON)
-            self._mg_settle(1.0)
-        self._mg_safe_exit()
-        return FAILED
+        self.device.screenshot_interval_set(0.1)
+        try:
+            if not self._t31_wait_shuffle_end(spec) or self._t31_slot is None:
+                logger.warning(f'T31 pl={spec.id}: missing or incomplete shuffle')
+                return FAILED
+        finally:
+            self.device.screenshot_interval_set()
+        if not self._t31_try_crate(spec, crates[self._t31_slot]):
+            return FAILED
+        self._mg_settle(1.0)
+        if not self.is_in_main():
+            self.close_overlay_to_main(timeout=6.0, settle=0.5)
+        return DONE
 
     def solve_t09_spirit_steps(self, spec: MinigameSpec) -> str:
-        """
-        Type 9 (`顺序石柱`, 11 instances):
-        Solve the exact `GF(2)` Lights-Out toggle system (`defaultActiveIndexStr` + `mutualExclusionStr`),
-        interact with each `sz` pillar in the minimal toggle sequence until all pillars light up, and
-        claim the `50030 金质宝箱`.
-        """
+        """祭火之坛. Each 调查 toggles several fires, so a missed or repeated tap invalidates the plan."""
         toggles = solve_t09_pillar_toggles(spec)
-        if not toggles:
+        chests = spec.objects_by_spawner(50030)
+        fires = [spec.object_world_pos(o) for o in spec.objects_by_spawner(6021521, 6021522)]
+        if not toggles or len(chests) != 1 or len(fires) < 2:
             return SKIP
+        chest = spec.object_world_pos(chests[0])
+
+        def active():
+            return (self.appear(MG_SUBMAP_CHALLENGE_CHECK, similarity=0.78)
+                    or self.appear(MG_SUBMAP_RESTART, similarity=0.78))
+
+        def location():
+            fix = self.minimap.update(self.device.image, rotation=False)
+            return fix.position if fix.similarity >= 0.68 and fix.inlier >= 0.42 else None
+
+        def investigate(pos, started):
+            # PL20236 and PL20379 opened at 2.1 / 1.6 m despite a timeout at the solid centre.
+            # PL20237 stopped at an intervening fire: the same 调查 row would toggle the wrong one.
+            previous = None
+            for _ in self.loop(skip_first=False, timeout=4.2):
+                if not self.is_in_main():
+                    return False
+                if started and not active():
+                    previous = None
+                    continue
+                here = location()
+                dist = math.dist(here, pos[:2]) if here is not None else math.inf
+                if dist > 2.2 or any(math.dist(here, p[:2]) < dist + 0.25 for p in fires if p != pos):
+                    previous = None
+                    continue
+                rows = [r for r in OCR_MG_INTERACT.detect_and_ocr(self.device.image)
+                        if (r.ocr_text or '').replace(' ', '') in ('调查', '調べる')]
+                if len(rows) == 1 and previous is not None and math.dist(previous, here) <= 0.45:
+                    logger.info(f'T09 pl={spec.id}: investigating {pos[:2]} from {here}')
+                    self.device.click(rows[0].button)
+                    return True
+                previous = here if len(rows) == 1 else None
+            return False
+
         self._mg_dismount()
-        logger.info(f'T09 pl={spec.id}: executing {len(toggles)}-pillar GF(2) toggle solution')
-        for node in toggles:
-            ok = self._mg_move_to(
-                spec.plane,
-                spec.object_world_pos(node),
-                threshold=1.3,
-                allow_fly=False,
-                speed='walk',
-                timeout=12.0,
-            )
-            if not ok:
-                return FAILED
-            self._mg_trigger_prompt(
-                spec,
-                keywords=(
-                    '点燃', '熄灭', '火坛', '点火', '启动', '激活',
-                    '触碰', '旋转', '交互', '互动', '调查', '开启',
-                ),
-                wait_s=4.2,
-            )
+        for i, node in enumerate(toggles):
+            pos = spec.object_world_pos(node)
+            self._mg_move_to(spec.plane, pos, threshold=1.3, allow_fly=False, speed='walk', timeout=24.)
+            if not investigate(pos, i > 0):
+                # Landing on the first bowl can leave the character facing away. Approach from a
+                # different side, also walking around any intervening bowl in a row of fires.
+                here = location() if self.is_in_main() else None
+                if here is None or math.dist(here, pos[:2]) > 7.5:
+                    return FAILED
+                angle = math.atan2(pos[1] - here[1], pos[0] - here[0])
+                sides = [((here[0] + pos[0]) / 2 - d * math.sin(angle),
+                          (here[1] + pos[1]) / 2 + d * math.cos(angle), pos[2]) for d in (-2.2, 2.2)]
+                flank = max(sides, key=lambda p: min(math.dist(p[:2], f[:2]) for f in fires if f != pos))
+                self._mg_move_to(spec.plane, flank, threshold=0.7, allow_fly=False, speed='walk', timeout=7.)
+                self._mg_move_to(spec.plane, pos, threshold=1.1, allow_fly=False, speed='walk', timeout=8.)
+                if not investigate(pos, i > 0):
+                    logger.warning(f'T09 pl={spec.id}: no confirmed 调查 at fire {node.idx}')
+                    return FAILED
             self._mg_settle(0.9)
             if not self.is_in_main():
-                self._mg_dismiss_intro()
-        self._mg_settle(1.4)
-        return self._mg_claim_all_rewards(spec, require_chest=False)
+                self._mg_dismiss_intro(start_drawer=False)
+            # Expect the objective after starting, then its disappearance after the last toggle.
+            expected = i + 1 < len(toggles)
+            matches = 0
+            for _ in self.loop(skip_first=False, timeout=5.):
+                matches = matches + 1 if self.is_in_main() and active() == expected else 0
+                if matches >= 2:
+                    break
+            else:
+                logger.warning(f'T09 pl={spec.id}: unexpected challenge HUD after fire {node.idx}')
+                return FAILED
+
+        # A nearby field chest may already have a row before the final fire (PL20379). Only
+        # collect at the reward coordinates, with no aerial detour or general chest sweep.
+        self._mg_move_to(spec.plane, chest, threshold=1.3, allow_fly=False, speed='walk', timeout=24.)
+        for _ in self.loop(skip_first=False, timeout=4.):
+            if not self.is_in_main() or active():
+                return FAILED
+            here = location()
+            if here is None or math.dist(here, chest[:2]) > 1.7:
+                continue
+            if self.interact_until_gone(CHEST_INTERACTIONS, wait=4., settle=0.6):
+                self.chest_count += 1
+                return DONE
+            break
+        return FAILED
 
     def solve_t01_wind_chest(self, spec: MinigameSpec) -> str:
         """
@@ -1505,53 +1689,9 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         if not plan:
             logger.info(f'T13 pl={spec.id}: empty or unsupported chessboard, SKIP')
             return SKIP
-        self._mg_dismount()
-        roots = spec.objects_by_tag('root')
-        if roots:
-            self._mg_move_to(spec.plane, spec.object_world_pos(roots[0]), threshold=1.8, allow_fly=False, timeout=14.0)
-            self._mg_trigger_prompt(spec, keywords=('开启', '启动', '激活', '重置', '调查', '互动'), wait_s=1.8)
-            self._mg_settle(1.0)
-            if not self.is_in_main():
-                self._mg_dismiss_intro()
+        from tasks.explore.minigames.monument import MonumentSquare
 
-        logger.info(f'T13 pl={spec.id}: executing {len(plan)}-step exact Monument Square BFS solution')
-        for step in plan:
-            if step['action'] == 'toggle_za':
-                self._mg_move_to(spec.plane, step['pos'], threshold=1.5, allow_fly=False, speed='walk', timeout=12.0)
-                self._mg_trigger_prompt(
-                    spec,
-                    keywords=('升起', '降下', '升降', '启动', '机关', '石柱', '触碰', '互动', '调查'),
-                    wait_s=2.2,
-                )
-                self._mg_settle(1.2)
-            else:
-                # Stand directly behind the floating tablet facing the push vector, then interact `推动`
-                self._mg_move_to(
-                    spec.plane, step['stand_pos'], threshold=0.75, allow_fly=False, speed='walk', timeout=12.0
-                )
-                bx, bz, _by = step['box_pos']
-                sx, sz, _sy = step['stand_pos']
-                push_deg = math.degrees(math.atan2(bx - sx, bz - sz)) % 360.0
-                if hasattr(self, 'camera_set'):
-                    self.camera_set(push_deg, threshold=10)
-                trig = self._mg_trigger_prompt(
-                    spec,
-                    keywords=('推动', '推', '移动', '启动', '触碰', '互动', '调查'),
-                    wait_s=2.2,
-                )
-                if trig is None:
-                    self._mg_move_to(
-                        spec.plane, step['box_pos'], threshold=1.2, allow_fly=False, speed='walk', timeout=8.0
-                    )
-                    self._mg_trigger_prompt(
-                        spec,
-                        keywords=('推动', '推', '移动', '启动', '触碰', '互动', '调查'),
-                        wait_s=2.0,
-                    )
-                dist_slide = math.hypot(step['to_pos'][0] - bx, step['to_pos'][1] - bz)
-                self._mg_settle(max(1.2, dist_slide / 4.5 + 0.6))
-        self._mg_settle(1.4)
-        return self._mg_claim_all_rewards(spec, require_chest=True)
+        return MonumentSquare(self, spec).run(plan)
 
     def solve_t38_guiding_bird(self, spec: MinigameSpec) -> str:
         """
@@ -1589,45 +1729,11 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         return self._mg_claim_all_rewards(spec, require_chest=False)
 
     def solve_t28_chick_escort(self, spec: MinigameSpec) -> str:
-        """
-        Type 28 (`苗鸡护送`, 18 instances):
-        Trigger `6021880` / `279(苗鸡)` at the start point, escort on foot along `6040030` path
-        checkpoints while clearing `99010` ambushes (strictly shiny-safe), and open the `50030 金质宝箱`
-        at the destination `281(菜鸡)`.
-        """
-        self._mg_dismount()
-        if hasattr(self, 'field_special_kibo') and self.field_special_kibo() is not None:
-            return SKIP
-        starts = spec.objects_by_spawner(6021880, 279)
-        if starts:
-            self._mg_move_to(spec.plane, spec.object_world_pos(starts[0]), threshold=1.8, allow_fly=False, timeout=15.0)
-        self._mg_trigger_prompt(spec, keywords=('对话', '互动', '调查', '护送', '开启', '查看'), wait_s=2.5)
-        self._mg_settle(1.2)
-        if not self.is_in_main():
-            self.close_overlay_to_main(timeout=8.0, settle=0.6)
+        """T28 苗鸡护送. Rescue at the cage before walking to the ambush and safe zone."""
+        from tasks.explore.minigames.escort import chick_escort, on_foot
 
-        wps = sorted(
-            spec.objects_by_spawner(6040030),
-            key=lambda o: math.hypot(o.dx, o.dz),
-        )
-        for wp_obj in wps:
-            if hasattr(self, 'field_special_kibo') and self.field_special_kibo() is not None:
-                return SKIP
-            self._mg_move_to(
-                spec.plane,
-                spec.object_world_pos(wp_obj),
-                threshold=2.5,
-                allow_fly=False,
-                speed='run',
-                timeout=35.0,
-            )
-            fight_res = self.field_fight(provoke=True, timeout=80, shiny_action='abort')
-            if fight_res in ('shiny', 'avoid'):
-                return SKIP
-            if fight_res in ('retreat', 'timeout'):
-                return FAILED
-
-        return self._mg_claim_all_rewards(spec, require_chest=True)
+        with on_foot(self):
+            return chick_escort(self, spec)
 
     # ------------------------------------------------------------------
     # Tier 1: Deterministic 3-Star Minigame Solvers (auto-retry until 3★)
@@ -1712,47 +1818,11 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         return FAILED
 
     def solve_t26_dulu_herding(self, spec: MinigameSpec) -> str:
-        """
-        Type 26 (`嘟噜回巢`, 11 instances, 3★ target = 3):
-        Activate `6041161`, break blocking `6040750` barrels if present, then step 2.5 m behind each
-        `6021850` Dulu relative to corral `6040808` and drive it straight into the corral (since Dulu
-        flees opposite the player's approach vector). Claims all rewards upon 3★ completion.
-        """
-        pens = spec.objects_by_spawner(6040808)
-        dulus = spec.objects_by_spawner(6021850)
-        if not pens or not dulus:
-            return SKIP
-        pen_pos = spec.object_world_pos(pens[0])
-        goal_3star = spec.target_3star_score or 3
+        """T26 嘟噜回巢. Start the timed challenge and drive the actual qibo into the pen."""
+        from tasks.explore.minigames.escort import dulu_herding, on_foot
 
-        starts = spec.objects_by_spawner(6041161)
-        start_pos = spec.object_world_pos(starts[0]) if starts else spec.pos
-        self._mg_move_to(spec.plane, start_pos, threshold=1.8, allow_fly=not spec.forbid_fly, timeout=20.0)
-        self._mg_dismount()
-        trig = self._mg_trigger_prompt(spec, keywords=('挑战', '奇波变身', '对话', '开始', '互动', '调查'), wait_s=3.5)
-        if trig is None:
-            return FAILED
-        self._mg_settle(1.5)
-        self._mg_dismiss_intro()
-
-        px, pz, py = pen_pos
-        for dulu in sorted(dulus, key=lambda d: math.hypot((spec.pos[0] + d.dx) - px, (spec.pos[1] + d.dz) - pz)):
-            dx_w, dz_w, dy_w = spec.object_world_pos(dulu)
-            vx, vz = dx_w - px, dz_w - pz
-            norm = math.hypot(vx, vz) or 1.0
-            behind = (dx_w + 2.6 * (vx / norm), dz_w + 2.6 * (vz / norm), dy_w)
-            self._mg_move_to(spec.plane, behind, threshold=1.2, allow_fly=False, speed='run', timeout=14.0)
-            self._mg_move_to(spec.plane, (px, pz, py), threshold=1.6, allow_fly=False, speed='walk', timeout=14.0)
-            goal_txt = ' '.join(r.ocr_text for r in OCR_MG_TOP_LEFT_GOAL.detect_and_ocr(self.device.image))
-            prog = parse_progress_pair(goal_txt)
-            if prog is not None and prog[0] >= goal_3star:
-                self._mg_settle(1.5)
-                self._mg_safe_exit()
-                return self._mg_claim_all_rewards(spec, require_chest=False)
-
-        self._mg_settle(1.5)
-        self._mg_safe_exit()
-        return self._mg_claim_all_rewards(spec, require_chest=False)
+        with on_foot(self):
+            return dulu_herding(self, spec)
 
     def solve_t02_mount_race(self, spec: MinigameSpec) -> str:
         """
@@ -1950,6 +2020,17 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         res = FAILED
         try:
             res = solver(spec)
+            # T04 checks transfer to the opposite gate. T21 checks the found banner twice,
+            # then a shutter press and automatic return to the world (direct reward).
+            if res == DONE and self.chest_count == before_chests and spec.type not in (4, 21):
+                here = getattr(getattr(self, 'minimap', None), 'position', None)
+                if here is not None and math.dist(here, stop.position) > 25.0:
+                    self._mg_move_to(spec.plane, spec.pos, threshold=11.5, allow_fly=not spec.forbid_fly, timeout=18.0)
+                    self._mg_dismount()
+                cleared = self._verify_minimap_icon_cleared(stop)
+                if cleared is not True:
+                    logger.warning(f'Minigame T{spec.type:02d} pl={spec.id}: no chest, icon cleared={cleared}')
+                    res = FAILED
         except (GameTooManyClickError, GameStuckError) as e:
             # A single stuck/click-spammed challenge must never kill the whole WorldExplore task
             # (2026-12-11: T21 hammered MENU_BACK, tripped GameTooManyClickError 3x and halted all
@@ -1971,21 +2052,6 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
                     if hasattr(self, 'ui_goto_main'):
                         self.ui_goto_main()
         self._mg_stats_record(spec, res)
-        if (
-            res == DONE
-            and self.chest_count == before_chests
-            and spec.type != 21
-            and hasattr(self, '_verify_minimap_icon_cleared')
-        ):
-            here = getattr(getattr(self, 'minimap', None), 'position', None)
-            if here is not None and math.dist(here, stop.position) > 25.0:
-                self._mg_move_to(spec.plane, spec.pos, threshold=11.5, allow_fly=not spec.forbid_fly, timeout=18.0)
-                self._mg_dismount()
-            if self._verify_minimap_icon_cleared(stop) is False:
-                logger.warning(
-                    f'Minigame T{spec.type:02d} pl={spec.id}: 0 chests opened and minimap icon still present -> FAILED'
-                )
-                return FAILED
         return res
 
     def sweep_minigame_types(
@@ -2019,16 +2085,24 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         panel_store = ExplorePanelStore.for_config(getattr(self, 'config', None))
         t_list = [int(t) for t in types]
 
+        def all_resting():
+            return (getattr(self, 'mg_rest_enabled', True)
+                    and all(self.mg_stats().resting(t, time.time()) for t in t_list))
+
         for plane in planes:
             pid = MapPlane.find(plane).id
             if pid not in (100000, 101000):
                 continue
-            if limit is not None and limit.reached():
+            if (limit is not None and limit.reached()) or all_resting():
                 break
             raw = minigame_targets(pid, types=t_list, scored_only=scored_only)
             if eff_regions is not None or eff_mode is not None:
                 raw = filter_targets_by_regions(pid, raw, region_mode=eff_mode, configured_regions=eff_regions)
             targets = rec.filter(raw)
+            if 8 in t_list:
+                from tasks.explore.minigames.tiles import tile_route_target
+
+                targets = [tile_route_target(t) if t.spawner == 8 else t for t in targets]
             gates = self.nav_gates_closed(pid)
             targets = [t for t in targets if not any(g.covers(*t.position) for g in gates)]
             if not targets:
@@ -2072,7 +2146,9 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
             prev = self._collect_aerial_pass
             self._collect_aerial_pass = use_fly
             try:
-                self.route_run(plan, self.collect_minigame, record=rec, deadline=limit)
+                # The sixth failure may be in the middle of a leg. Stop before the next flight,
+                # rather than walking to every remaining point only to skip it on arrival.
+                self.route_run(plan, self.collect_minigame, record=rec, deadline=limit, enough=all_resting)
             finally:
                 self._collect_aerial_pass = prev
             rec.save()

@@ -46,6 +46,19 @@ MG_EXIT = Asset(
         ),
     )
 )
+# 寻觅潜影 target framed, 发现乌咪了！
+MG_PHOTO_FOUND = Asset(
+    path=_path_, name='MG_PHOTO_FOUND',
+    search=(605, 137, 734, 179),
+    match=Template.match_template_color,
+    similarity=0.8,
+    template=lambda: (
+        Template(
+            area=(615, 144, 723, 171), color=(228, 242, 234)
+            # source='~photo_found_masked.webp'
+        ),
+    )
+)
 # 重新挑战 top-left HUD button during an active open-world challenge
 MG_RESTART = Asset(
     path=_path_, name='MG_RESTART',

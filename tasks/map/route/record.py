@@ -140,7 +140,11 @@ class RouteRecord:
         entry = self.entries.get(target.key, {})
         fails = entry.get('fails', 0) + 1
         days = set(entry.get('days', []))
-        if not (reached and target.kind in DAILY_WITHOUT_RULE):
+        if reached and target.kind == 'minigame':
+            # Reaching the board disproves a blocked approach. A failed puzzle still gets the
+            # ordinary retry delay below, but cannot make the location unreachable for 14 days.
+            days.clear()
+        elif not (reached and target.kind in DAILY_WITHOUT_RULE):
             days.add(server_day(now))
         days = sorted(days)
         out = {'status': 'failed', 'time': int(now), 'fails': fails}

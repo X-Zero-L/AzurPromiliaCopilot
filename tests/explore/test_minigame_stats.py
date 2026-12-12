@@ -44,3 +44,41 @@ def test_stats_are_kept_between_runs(tmp_path):
     s.save()
     again = stats(tmp_path)
     assert again.types[13]['done'] == 1 and again.types[13]['failed'] == 1
+
+
+def test_rest_stops_an_active_route_before_the_next_leg_or_plane(monkeypatch, tmp_path):
+    import time
+
+    from tasks.explore import region_plan
+    from tasks.explore.minigames.runner import WorldMinigames
+    from tasks.map.route.record import RouteRecord
+
+    mg = WorldMinigames.__new__(WorldMinigames)
+    mg._mg_stats = stats(tmp_path)
+    for _ in range(REST_AFTER_FAILS - 1):
+        mg._mg_stats.record(11, False, time.time())
+    mg._region_options = lambda: (None, None, False)
+    mg.nav_gates_closed = lambda _: []
+    opened = []
+    mg.bigmap_plane_set = lambda pid: opened.append(pid) or True
+    mg.world_teleports = lambda _: []
+    mg.nav_fly_plane_allowed = lambda plane: False
+    mg.nav_walk = lambda _: None
+    mg._collect_aerial_pass = False
+    monkeypatch.setattr(region_plan, 'build_region_plan', lambda *_a, **_kw: [])
+    monkeypatch.setattr(region_plan, 'group_targets_by_decisions', lambda *_: [])
+    monkeypatch.setattr(region_plan, 'log_region_plan', lambda *_a, **_kw: None)
+
+    def route_run(_plan, _handler, *, enough, **_kw):
+        assert not enough()
+        mg._mg_stats.record(11, False, time.time())
+        assert enough()
+        mg.mg_rest_enabled = False
+        assert not enough()
+        mg.mg_rest_enabled = True
+
+    mg.route_run = route_run
+    rec = RouteRecord(ConfigFile('apc', 'route', folder=str(tmp_path)))
+    mg.sweep_minigame_types([11], record=rec)
+    assert opened == [100000]
+    assert not rec.entries

@@ -548,7 +548,15 @@ def solve_t13_monument_square(spec: MinigameSpec) -> Optional[list[dict]]:
                     q.append((ns, path + [('za', zi)]))
         raised = {za_cells[zi] for zi in range(n_za) if (z_mask >> zi) & 1}
         for bi, (bu, bv) in enumerate(b_pos):
+            # Keep completed tablets in place so the HUD count is monotonic. In particular
+            # pl=20387 has an equally short path that never dislodges a completed tablet.
+            if (bu, bv) in goal_cells:
+                continue
             for du, dv in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                # The player must stand behind the tablet. On pl=20385 the old shortest
+                # path left a raised pillar in this spot, so lower it before pushing back.
+                if (bu - du, bv - dv) in raised:
+                    continue
                 cu, cv = bu, bv
                 while True:
                     nu, nv = cu + du, cv + dv

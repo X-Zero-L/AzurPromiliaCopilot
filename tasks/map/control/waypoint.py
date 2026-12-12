@@ -43,6 +43,8 @@ class Waypoint:
     # True when this waypoint is an explicit open-sky cliff-balcony / cave-mouth landing lip (`world_open_air_lip`)
     # whose inner shelf is narrower than 2.2m (`nav_has_roof_above == False` directly overhead).
     fly_lip: bool = False
+    # Challenge triggers need an actual stop within their radius, without a running vault across them.
+    precise: bool = False
 
     def __str__(self):
         return f'Waypoint(({self.position[0]:.1f}, {self.position[1]:.1f}), {self.speed})'
@@ -193,6 +195,8 @@ class DeadReckoning:
 class GotoController:
     # Closer than this, walk
     WALK_DISTANCE = 5.
+    # A running vault travels 4–5 m past a solid trigger even when the joystick is released on the next frame.
+    PRECISION_RADIUS = 2.5
     # Release the joystick when the last fix is older than this
     DEADMAN = 0.5
     # Give up when no fix for this long
@@ -567,7 +571,10 @@ class GotoController:
         target_bearing = bearing(position, target)
         if self.start_distance is None:
             self.start_distance = remain
-        if not self.end and remain <= 7.5:
+        # A mounted turn can drift 8–10 m wide on slow frames. Keep the sweep across the outer arc so
+        # _goto_around can dismount and re-plan, without skipping a pinned waypoint or claiming arrival.
+        mounted_via = self.waypoint.precise and self.motion.RUN_SPEED > 6.5
+        if not self.end and remain <= (12. if mounted_via else 7.5):
             if self.last_via_bearing is not None:
                 self.via_orbit_sweep += abs(angle_diff(target_bearing, self.last_via_bearing))
             self.last_via_bearing = target_bearing
@@ -576,8 +583,11 @@ class GotoController:
             self.last_via_bearing = None
 
         # Arrive (or break out of a >=150 deg mounted orbit loop around an unpinned intermediate via point)
+        if mounted_via and remain > self.threshold and self.via_orbit_sweep >= 170.:
+            return Command('stuck')
         if remain <= self.threshold or (
-            not self.end and self.waypoint.threshold is None and remain <= 6.5 and self.via_orbit_sweep >= 150.
+            not self.waypoint.precise and not self.end and self.waypoint.threshold is None
+            and remain <= 6.5 and self.via_orbit_sweep >= 150.
         ):
             if not self.end:
                 return Command('arrive')
@@ -601,7 +611,7 @@ class GotoController:
 
         # Timeout
         if now - self.start_time > self.timeout():
-            if remain <= self.waypoint.blocked_threshold:
+            if not self.waypoint.precise and remain <= self.waypoint.blocked_threshold:
                 logger.info(f'Goto {self.waypoint}: timeout at {remain:.1f}m, within blocked_threshold')
                 self.down = False
                 return Command('arrive')
@@ -618,7 +628,9 @@ class GotoController:
 
         # Stall
         stall_time = getattr(self.motion, 'STALL_TIME', self.STALL_TIME)
-        if self.best is None or remain < self.best - self.STALL_PROGRESS:
+        precision_step = self.end and self.waypoint.precise and remain <= self.PRECISION_RADIUS
+        progress = self.STILL_DISTANCE if precision_step else self.STALL_PROGRESS
+        if self.best is None or remain < self.best - progress:
             self.best, self.best_time = remain, now
             self.predictive_stops = 0
             if remain > 3.0:
@@ -628,11 +640,11 @@ class GotoController:
                 self.jumps = 0
                 self.jump_best = None
         elif self.down and now - self.best_time > stall_time and now - self.down_time > stall_time:
-            if remain <= self.waypoint.blocked_threshold:
+            if not self.waypoint.precise and remain <= self.waypoint.blocked_threshold:
                 logger.info(f'Goto {self.waypoint}: blocked at {remain:.1f}m, close enough')
                 self.down = False
                 return Command('arrive')
-            if self.jumps >= self.JUMP_MAX or not self.motion.JUMP:
+            if precision_step or self.jumps >= self.JUMP_MAX or not self.motion.JUMP:
                 logger.warning(f'Goto {self.waypoint} stuck at {remain:.1f}m after {self.jumps} jumps')
                 return Command('stuck')
             self.jumps += 1

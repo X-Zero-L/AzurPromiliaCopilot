@@ -1,0 +1,187 @@
+"""T13 遗碑方阵. Only the world HUD and its interaction rows are simulated."""
+
+import math
+from types import SimpleNamespace
+
+import pytest
+
+from tasks.explore.minigames import monument, runner
+from tasks.explore.minigames.data import minigame_spec, minigame_specs, solve_t13_monument_square
+from tasks.map.world.world import DONE, FAILED, SKIP
+
+
+def test_monument_plans_leave_completed_tablets_and_clear_the_push_side():
+    for spec in minigame_specs(types=[13]):
+        if not spec.objects_by_tag('des'):
+            continue
+        goals = {spec.object_world_pos(o)[:2] for o in spec.objects_by_tag('des')}
+        raised = set()
+        solved = set()
+        for step in solve_t13_monument_square(spec):
+            if step['action'] == 'toggle_za':
+                raised.symmetric_difference_update({step['pos']})
+                continue
+            assert step['box_pos'][:2] not in solved
+            assert all(math.dist(p[:2], step['stand_pos'][:2]) > 1.5 for p in raised)
+            if step['to_pos'][:2] in goals:
+                solved.add(step['to_pos'][:2])
+        assert solved == goals
+
+
+def test_monument_direction_from_measured_position():
+    step = solve_t13_monument_square(minigame_spec(10182))[3]
+    # The logged walk timed out, but the actor was on the right side and the push worked.
+    assert monument.push_aligned((216.91, 340.41), step)
+    assert not monument.push_aligned(None, step)
+    assert not monument.push_aligned((216.93, 343.72), step)
+    assert not monument.push_aligned((214.63, 342.32), step)
+    assert monument.approach_flank((216.93, 343.72), step)
+    assert monument.approach_flank((216.91, 340.41), step) is None
+
+
+class Board:
+    """One tablet, three pushes (pl=10166). Its start prompt is by the stone, never by root."""
+    CHEST_TAPS = CHEST_ROW_WAIT = CHEST_RETAP = 1
+
+    def __init__(self, monkeypatch, failure=None):
+        self.spec = minigame_spec(10166)
+        self.plan = solve_t13_monument_square(self.spec)
+        self.minimap = SimpleNamespace(position=self.spec.pos[:2], update=lambda *a, **k: self.minimap.result)
+        self.device = SimpleNamespace(image=object(), click=self.click)
+        self.turns = []
+        self.joystick = SimpleNamespace(camera_turn=self.turns.append)
+        self.active = False
+        self.clicks = []
+        self.tablet = self.plan[0]['box_pos']
+        self.failure = failure
+        self.chest_count = 0
+        self.tried_reward = False
+        monkeypatch.setattr(runner, 'find_safe_interact_row', self.row)
+        monkeypatch.setattr(monument.OCR_MONUMENT_PROGRESS, 'ocr_single_line', lambda _: '0/1')
+        monkeypatch.setattr(monument.MonumentSquare, '_step_closer', lambda *args: False)
+
+    def _mg_dismount(self):
+        pass
+
+    def _mg_move_to(self, plane, point, **kw):
+        assert not kw['allow_fly']
+        if self.failure == 'stuck':
+            return False
+        self.minimap.position = point[:2]
+        return True
+
+    def _mg_settle(self, seconds):
+        pass
+
+    def loop(self, *, skip_first, timeout):
+        assert not skip_first
+        return range(4)
+
+    def is_in_main(self):
+        return True
+
+    def appear(self, button, **kw):
+        return self.active
+
+    def camera_set(self, angle, threshold):
+        self.minimap.result = SimpleNamespace(position=self.minimap.position, camera=angle)
+        return True
+
+    def row(self, image, keywords):
+        if math.dist(self.minimap.position, self.tablet[:2]) > 2.2:
+            return None
+        if not self.active:
+            return ('开启玩法', '开启玩法') if self.failure != 'unknown' else ('开启玩法购买', 'forbidden')
+        return '推动', '推动'
+
+    def click(self, action):
+        self.clicks.append(action)
+        if action == '开启玩法':
+            self.active = self.failure != 'inactive'
+        elif action == '推动':
+            if self.failure == 'ignored':
+                return
+            self.tablet = self.plan[len(self.clicks) - 2]['to_pos']
+            if self.failure == 'sideways':
+                self.tablet = self.spec.pos
+            if len(self.clicks) == 4 and self.failure != 'counter_still_zero':
+                self.active = False
+
+    def interact_until_gone(self, interactions, **kw):
+        self.tried_reward = True
+        assert self.minimap.position == self.spec.object_world_pos(self.spec.objects_by_tag('chest')[0])[:2]
+        return self.failure != 'missing_chest'
+
+
+def test_monument_activation_and_verified_reward(monkeypatch):
+    ui = Board(monkeypatch)
+    assert runner.WorldMinigames.solve_t13_monument_square(ui, ui.spec) == DONE
+    assert ui.clicks == ['开启玩法', '推动', '推动', '推动']
+    assert ui.tried_reward and ui.chest_count == 1
+    assert runner.WorldMinigames.solve_t13_monument_square(ui, minigame_spec(10179)) == SKIP
+
+
+@pytest.mark.parametrize('failure, clicks', [
+    ('unknown', 0), ('stuck', 0), ('inactive', 1), ('ignored', 2),
+    ('sideways', 2), ('counter_still_zero', 4), ('missing_chest', 4),
+])
+def test_monument_aborts_on_unconfirmed_step(monkeypatch, failure, clicks):
+    ui = Board(monkeypatch, failure)
+    assert runner.WorldMinigames.solve_t13_monument_square(ui, ui.spec) == FAILED
+    assert len(ui.clicks) == clicks
+    assert ui.tried_reward == (failure == 'missing_chest')
+    assert ui.chest_count == 0
+
+
+def test_monument_pillar_requires_reverse_action(monkeypatch):
+    ui = Board(monkeypatch)
+    ui.active = True
+    board = monument.MonumentSquare(ui, ui.spec)
+    point = ui.spec.object_world_pos(ui.spec.objects_by_tag('za')[0])
+    monkeypatch.setattr(runner, 'find_safe_interact_row', lambda *args, **kw: ('上升', '上升'))
+    assert not board._toggle(point)
+    assert not board.raised and ui.clicks == ['上升']
+    monkeypatch.setattr(runner, 'find_safe_interact_row',
+                        lambda image, keywords: (keywords[0], keywords[0]))
+    assert board._toggle(point)
+    assert board.raised == {point}
+    assert board._toggle(point)
+    assert not board.raised and ui.clicks == ['上升', '按压', '下降']
+
+
+@pytest.mark.parametrize('cameras, expected', [
+    ((24, 78, 30, 31), True),  # pl=10166 second push. Correct after late camera drift.
+    ((55, 55, 31, 31), True),  # One measured correction. Do not pan twice on delayed video.
+    ((24, 78, 78, 78), False),
+    ((24, 37, 24, 37), False),  # close to target, but still swinging
+    ((None, 31, None, 31), False),
+])
+def test_monument_camera_must_be_stable_on_both_prompt_frames(monkeypatch, cameras, expected):
+    ui = Board(monkeypatch)
+    board = monument.MonumentSquare(ui, ui.spec)
+    ui.active = True
+    step = ui.plan[1]
+    fixes = iter(SimpleNamespace(position=(242.68, -115.72), camera=c, rotation=116) for c in cameras)
+    ui.minimap.update = lambda *a, **kw: next(fixes)
+    ui.device.click = ui.clicks.append
+    assert board._row(monument.PUSH, click=True, push=step) is expected
+    assert ui.clicks == (['推动'] if expected else [])
+    if cameras[0] == 55:
+        assert len(ui.turns) == 1 and -17 < ui.turns[0] < -14
+
+
+def test_monument_last_fraction_of_a_metre_releases_before_receiving_the_next_frame(monkeypatch):
+    from unittest.mock import MagicMock
+
+    spec = minigame_spec(10166)
+    step = solve_t13_monument_square(spec)[2]
+    fix = SimpleNamespace(position=(244.82, -108.19), camera=121)
+    ui = SimpleNamespace(device=MagicMock(), minimap=SimpleNamespace(update=lambda *a, **k: fix),
+                         _mg_settle=MagicMock())
+    touch = MagicMock()
+    for method in ('down', 'commit', 'move', 'wait', 'up'):
+        getattr(touch, method).return_value = touch
+    monkeypatch.setattr('tasks.map.control.joystick.TouchBuilder', lambda *a, **k: touch)
+    assert monument.MonumentSquare(ui, spec)._step_closer(step)
+    assert [call[0] for call in touch.method_calls[-4:]] == ['wait', 'up', 'commit', 'send']
+    assert 180 <= touch.wait.call_args.args[0] <= 320
