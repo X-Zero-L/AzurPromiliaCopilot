@@ -37,6 +37,10 @@ GEAR_ONE_KEY = Asset(
             area=(1076, 543, 1134, 563), color=(226, 197, 102)
             # source='~v28_moyin_before.webp'
         ),
+        Template(
+            lang='jp', area=(1094, 541, 1159, 564), color=(216, 186, 96)
+            # source='~jp_gear_tab.webp'
+        ),
     )
 )
 # 装备强化: 快速强化 not ticked (an empty circle)
@@ -99,6 +103,10 @@ STAR_ONE_KEY = Asset(
         Template(
             area=(1082, 593, 1160, 614), color=(211, 182, 94)
             # source='~v50_star_current.webp'
+        ),
+        Template(
+            lang='jp', area=(1078, 590, 1158, 616), color=(215, 186, 96)
+            # source='~jp_star_char2.webp'
         ),
     )
 )
