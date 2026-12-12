@@ -15,6 +15,10 @@ GEAR_ENHANCE_CHECK = Asset(
             area=(76, 27, 163, 52), color=(162, 163, 165)
             # source='~v43_armor_enhance.webp'
         ),
+        Template(
+            lang='jp', area=(71, 22, 168, 54), color=(165, 168, 169)
+            # source='~jp_gear_enhance.webp'
+        ),
     )
 )
 # 装备强化: the text 强化 on the yellow button
@@ -60,6 +64,10 @@ GEAR_QUICK_ON = Asset(
         Template(
             area=(1124, 447, 1218, 469), color=(245, 229, 207)
             # source='~v44_quick_enhance.webp'
+        ),
+        Template(
+            lang='jp', area=(1090, 446, 1114, 468), color=(247, 236, 221)
+            # source='~jp_gear_quick_on.webp'
         ),
     )
 )

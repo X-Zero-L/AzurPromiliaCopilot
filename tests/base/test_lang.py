@@ -55,3 +55,33 @@ def test_shop_ready_flag_follows_the_server():
         assert app.shop_ready is True
     finally:
         set_game_lang('cn')
+
+
+def test_every_template_fits_its_search_area():
+    """
+    A JP text is wider than the CN one: a template cut wider than the search area it inherits from the CN
+    asset can never match (similarity 0). Give the template its own `search=`.
+    """
+    import glob
+    import importlib
+
+    from alasio.assets.template import Asset
+
+    from module.base.button import get_button
+
+    set_game_lang('jp')
+    try:
+        bad = []
+        for file in sorted(glob.glob('assets/**/asset.py', recursive=True)):
+            module = importlib.import_module(file[:-3].replace('/', '.'))
+            for name, asset in vars(module).items():
+                if not isinstance(asset, Asset):
+                    continue
+                for template in get_button(asset).templates:
+                    sx1, sy1, sx2, sy2 = template.search
+                    x1, y1, x2, y2 = template.area
+                    if not (sx1 <= x1 and sy1 <= y1 and x2 <= sx2 and y2 <= sy2):
+                        bad.append((name, template.lang, tuple(template.area), tuple(template.search)))
+        assert not bad, bad
+    finally:
+        set_game_lang('cn')

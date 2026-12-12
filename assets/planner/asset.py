@@ -60,6 +60,10 @@ REPLACE_EQUIP = Asset(
             area=(968, 659, 1014, 685), color=(111, 112, 113)
             # source='~11_soul_replace_check.webp'
         ),
+        Template(
+            lang='jp', area=(946, 658, 1036, 687), search=(900, 640, 1060, 700), color=(96, 97, 99)
+            # source='~jp_replace_swap.webp'
+        ),
     )
 )
 # 装备替换 left-panel active slot title: 下装
