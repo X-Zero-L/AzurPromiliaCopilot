@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "channel": "X-Zero-L_AzurPromiliaCopilot_release",
+  "version": "deb701e9146f28a1826dfafff90265edcca24684",
+  "checksum": "61b00d081eeb6d771c5674b902baa53d96d5fda2",
+  "generated_at": 1797095969,
+  "files": [
+    "packdep/alasio/2.0.7/full.pack",
+    "packdep/msgspecerror/0.22.0.1/full.pack",
+    "packrepo/deb701e9146f28a1826dfafff90265edcca24684/full.pack",
+    "packrepo/deb701e9146f28a1826dfafff90265edcca24684/update_05912295f5cfbe68efbe9239f70e5ddcd9c7eb6e.pack",
+    "packrepo/deb701e9146f28a1826dfafff90265edcca24684/update_2bee6d47af627fcfefcc4cb4d7abaf5a524d09a1.pack",
+    "packrepo/deb701e9146f28a1826dfafff90265edcca24684/update_308376e528a06f742d86e6a21bff763c87760604.pack",
+    "packrepo/deb701e9146f28a1826dfafff90265edcca24684/update_41138aafca0106d440b6eb7d86d8d5de354afaf9.pack",
+    "packrepo/deb701e9146f28a1826dfafff90265edcca24684/update_8a0cc949f7de50590d3e3ee41c9d7a20eeff024c.pack",
+    "packrepo/deb701e9146f28a1826dfafff90265edcca24684/update_8dd34de79974e6b997a359ae909b43fd1410c54c.pack",
+    "packrepo/deb701e9146f28a1826dfafff90265edcca24684/update_aca83942355df3bb89d1fe8ac031d02499a6dea7.pack",
+    "packrepo/deb701e9146f28a1826dfafff90265edcca24684/update_afe889f124227eb44ee7a948b026d5e1833aef0a.pack",
+    "packrepo/deb701e9146f28a1826dfafff90265edcca24684/update_fee58ce21224c012188b269a4b2321a7d7fd6be7.pack",
+    "packrepo/latest.pack"
+  ]
+}
