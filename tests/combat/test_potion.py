@@ -114,3 +114,10 @@ class TestPotionJP:
             assert main.appear(USE_CONFIRM) is True
         finally:
             set_game_lang('cn')
+
+
+def test_expiry_in_japanese():
+    from tasks.combat.potion import parse_expire
+    assert parse_expire('8日4時間') == 8 * 24 + 4
+    assert parse_expire('12天3小时') == 12 * 24 + 3
+    assert parse_expire('5時間20分') == 5 + 20 / 60
