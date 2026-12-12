@@ -75,6 +75,10 @@ LABOUR_FILTER_CHECK = Asset(
             area=(88, 127, 130, 150), color=(178, 178, 177)
             # source='~labour_filter_0.webp'
         ),
+        Template(
+            lang='jp', area=(90, 128, 188, 152), color=(210, 210, 209)
+            # source='~jp_labour_filter.webp'
+        ),
     )
 )
 # The filter popup, 确认
@@ -85,6 +89,10 @@ LABOUR_FILTER_CONFIRM = Asset(
         Template(
             area=(1010, 625, 1070, 652), color=(80, 82, 82)
             # source='~labour_filter_0.webp'
+        ),
+        Template(
+            lang='jp', area=(1026, 626, 1071, 650), color=(111, 112, 113)
+            # source='~jp_labour_filter.webp'
         ),
     )
 )
