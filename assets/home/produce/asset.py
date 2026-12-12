@@ -17,7 +17,7 @@ BUILDING_COLLECT = Asset(
             # source='~building_list_top_bubble.webp'
         ),
         Template(
-            lang='jp', area=(13, 494, 125, 522), search=(0, 470, 140, 545), color=(230, 211, 187)
+            lang='jp', area=(13, 494, 125, 522), search=(1, 482, 137, 534), color=(230, 211, 187)
             # source='~page_home_building.webp'
         ),
     )
