@@ -26,6 +26,10 @@ GET_PET_CHECK = Asset(
             area=(589, 624, 674, 648), color=(199, 201, 196)
             # source='~get_pet.webp'
         ),
+        Template(
+            lang='jp', area=(590, 620, 654, 652), color=(211, 210, 211)
+            # source='~jp_showcase.webp'
+        ),
     )
 )
 # The showcase, 点击空白区域关闭 at the bottom
@@ -36,6 +40,10 @@ GET_PET_CLOSE = Asset(
         Template(
             area=(583, 680, 690, 695), color=(176, 172, 160)
             # source='~get_pet.webp'
+        ),
+        Template(
+            lang='jp', area=(580, 677, 694, 698), color=(194, 188, 194)
+            # source='~jp_showcase.webp'
         ),
     )
 )

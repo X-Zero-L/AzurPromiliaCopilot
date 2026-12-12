@@ -930,3 +930,19 @@ class TestCatchJP:
             assert main.appear(STARLINK_SUCCESS) is True
         finally:
             set_game_lang('cn')
+
+
+class TestShowcaseJP:
+    @image('kibo/jp_showcase.webp')
+    def test_showcase_of_a_new_kibo(self, main: KiboCatchUI):
+        from assets.home.hatch.asset import SHOWCASE_CLOSE
+        from assets.kibo.catch.asset import GET_PET_CHECK, GET_PET_CLOSE
+        from module.base.lang import set_game_lang
+        set_game_lang('jp')
+        try:
+            assert main.is_get_pet() is True
+            assert main.appear(GET_PET_CLOSE) is True
+            assert main.appear(SHOWCASE_CLOSE) is True
+            assert main.appear(GET_PET_CHECK) is True
+        finally:
+            set_game_lang('cn')

@@ -178,5 +178,9 @@ SHOWCASE_CLOSE = Asset(
             area=(585, 681, 690, 696), color=(180, 169, 159)
             # source='~hatch_showcase.webp'
         ),
+        Template(
+            lang='jp', area=(580, 677, 694, 698), color=(194, 188, 194)
+            # source='~jp_showcase.webp'
+        ),
     )
 )
