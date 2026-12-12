@@ -70,6 +70,10 @@ HATCH_COLLECT = Asset(
             area=(972, 600, 1037, 616), color=(130, 132, 133)
             # source='~hatch_close_1.webp'
         ),
+        Template(
+            lang='jp', area=(958, 594, 1050, 620), color=(94, 95, 98)
+            # source='~jp_hatch_ready.webp'
+        ),
     )
 )
 # Hatchery egg grid, the nest under an egg that is in no slot; the selected egg is drawn brighter and does not match
@@ -121,6 +125,10 @@ HATCH_READY = Asset(
         Template(
             area=(228, 409, 292, 425), color=(104, 84, 42)
             # source='~hatch_close_1.webp'
+        ),
+        Template(
+            lang='jp', area=(224, 402, 315, 428), color=(84, 72, 47)
+            # source='~jp_hatch_ready.webp'
         ),
     )
 )
