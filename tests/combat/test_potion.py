@@ -1,5 +1,6 @@
 from alasio.testing.screenshot import image
 
+from assets.combat.potion.asset import ITEM_USE, USE_CONFIRM
 from tasks.combat.potion import POTION, POTION_EXPIRING, StaminaPotion
 
 
@@ -90,3 +91,33 @@ class TestPotionUse:
         assert parse_expire('5小时30分') == 5.5
         assert parse_expire('45分钟') == 0.75
         assert parse_expire('') is None
+
+
+class TestPotionJP:
+    @image('combat/jp_item_panel.webp')
+    def test_item_panel_names_the_potion_in_japanese(self, main: StaminaPotion):
+        from module.base.lang import set_game_lang
+        from tasks.combat.potion import POTION, POTION_EXPIRING
+        set_game_lang('jp')
+        try:
+            assert main.is_potion_selected(POTION_EXPIRING) is True
+            assert main.is_potion_selected(POTION) is False
+            assert main.appear(ITEM_USE) is True
+        finally:
+            set_game_lang('cn')
+
+    @image('combat/jp_item_use.webp')
+    def test_use_dialog(self, main: StaminaPotion):
+        from module.base.lang import set_game_lang
+        set_game_lang('jp')
+        try:
+            assert main.appear(USE_CONFIRM) is True
+        finally:
+            set_game_lang('cn')
+
+
+def test_expiry_in_japanese():
+    from tasks.combat.potion import parse_expire
+    assert parse_expire('8日4時間') == 8 * 24 + 4
+    assert parse_expire('12天3小时') == 12 * 24 + 3
+    assert parse_expire('5時間20分') == 5 + 20 / 60
