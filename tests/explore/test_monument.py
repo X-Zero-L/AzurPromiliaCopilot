@@ -167,7 +167,20 @@ def test_monument_camera_must_be_stable_on_both_prompt_frames(monkeypatch, camer
     assert board._row(monument.PUSH, click=True, push=step) is expected
     assert ui.clicks == (['推动'] if expected else [])
     if cameras[0] == 55:
-        assert len(ui.turns) == 1 and -17 < ui.turns[0] < -14
+        assert len(ui.turns) == 1 and -12 < ui.turns[0] < -10
+
+
+def test_monument_damps_the_next_pan_at_a_wall(monkeypatch):
+    ui = Board(monkeypatch)
+    ui.active = True
+    ui.loop = lambda **kwargs: range(6)
+    board = monument.MonumentSquare(ui, ui.spec)
+    cameras = iter((65, 65, 350, 350, 31, 31))
+    ui.minimap.update = lambda *a, **k: SimpleNamespace(position=(242.68, -115.72), camera=next(cameras))
+    ui.device.click = ui.clicks.append
+    assert board._row(monument.PUSH, click=True, push=ui.plan[1])
+    assert ui.clicks == ['推动']
+    assert len(ui.turns) == 2 and -16 < ui.turns[0] < -14 and 8 < ui.turns[1] < 11
 
 
 def test_monument_last_fraction_of_a_metre_releases_before_receiving_the_next_frame(monkeypatch):

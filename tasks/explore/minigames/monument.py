@@ -65,6 +65,7 @@ class MonumentSquare:
         previous = None
         last_camera = None
         corrections = 0
+        before_turn = last_drag = None
         misses = 0
         needs_active = actions != START
         for _ in self.ui.loop(skip_first=False, timeout=12.0 if push else 4.0):
@@ -91,7 +92,17 @@ class MonumentSquare:
                     logger.info(f'T13: correcting camera {fix.camera:.0f} -> {direction:.0f}')
                     if corrections >= 2:
                         return False
-                    self.ui.joystick.camera_turn(0.65 * angle_diff(direction, fix.camera))
+                    # Near a wall a -22 degree drag moved 65 -> 350, then +27 moved
+                    # 350 -> 76. Use the measured change per drag for the second correction.
+                    error = angle_diff(direction, fix.camera)
+                    if before_turn is not None and last_drag:
+                        gain = abs(angle_diff(fix.camera, before_turn) / last_drag)
+                        damping = 0.8 / max(1.3, min(gain, 3.5))
+                    else:
+                        damping = 0.45
+                    last_drag = error * damping
+                    before_turn = fix.camera
+                    self.ui.joystick.camera_turn(last_drag)
                     self.ui._mg_settle(0.8)
                     corrections += 1
                     previous = last_camera = None
@@ -155,7 +166,9 @@ class MonumentSquare:
                 self._walk(point, threshold=0.25)
             if not ui.is_in_main():
                 return False
-            if not ui.camera_set(facing, threshold=12):
+            # Use a coarse initial turn only. Final alignment is measured in _row, where
+            # we can wait for a pan to settle instead of stacking new drags on stale frames.
+            if not ui.camera_set(facing, threshold=35 if actions == PUSH else 12):
                 continue
             # A timeout 1 m off the waypoint may still have the correct angle and prompt.
             # Conversely, a reported arrival after coasting may now face the wrong side.

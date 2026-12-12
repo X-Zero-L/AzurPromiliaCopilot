@@ -180,6 +180,20 @@ def test_t28_needs_golden_chest_even_if_hud_drops(monkeypatch, arrived):
     assert not ui.chest_count
 
 
+@pytest.mark.parametrize('pos, opened', [((541.55, -9.29), True), ((538., -9.), False), (None, False)])
+def test_t28_solid_chest_requires_fresh_fix_and_real_open(pos, opened):
+    spec = minigame_spec(11006)
+    ui = _ui(spec)
+    ui._mg_move_to = lambda *a, **k: False
+    ui.is_field_combat = lambda: False
+    ui.minimap.update = lambda *a, **k: SimpleNamespace(position=pos, similarity=.97, inlier=.74)
+    assert escort._open_reward(ui, spec, 'chest') is opened
+    assert ui.chest_count == int(opened)
+    ui.interact_until_gone = lambda *a, **k: False
+    assert not escort._open_reward(ui, spec, 'chest')
+    assert ui.chest_count == int(opened)
+
+
 def test_t26_accept_exact_reply_then_read_delayed_objective(monkeypatch):
     spec = minigame_spec(12039)
     ui = _ui(spec)
@@ -304,3 +318,16 @@ def test_t26_direct_drive_no_via_or_unchecked_stuck(monkeypatch, status):
     assert ui.moves[0] == ((0, 8), False)
     assert len(ui.moves) == (2 if status == 'arrive' else 1)
     assert not ui.chest_detour
+
+
+def test_t28_reapproaches_the_reward_from_the_delivery_side():
+    spec = minigame_spec(11006)
+    ui = _ui(spec)
+    ui.is_field_combat = lambda: False
+    rows = iter([False, True])
+    ui.interact_until_gone = lambda *a, **k: next(rows)
+    with escort.on_foot(ui):
+        assert escort._open_reward(ui, spec, 'chest')
+    assert len(ui.moves) == 3 and ui.moves[0] == ui.moves[-1]
+    assert math.dist(ui.moves[0][:2], ui.moves[1][:2]) == pytest.approx(2.4)
+    assert ui.chest_count == 1

@@ -54,15 +54,48 @@ def _open_reward(ui: WorldMinigames, spec: MinigameSpec, tag: str) -> bool:
         ring = [(pos[0] + math.cos(i * math.pi / 12), pos[1] + math.sin(i * math.pi / 12), pos[2])
                 for i in range(24)]
         dest = max(ring, key=lambda p: min(math.dist(p[:2], other) for other in others))
-    if not ui._mg_move_to(spec.plane, dest, threshold=0.8, allow_fly=False, speed='walk', timeout=12.0):
+    # PL11006 grants the chest at 1.5 m. Its solid centre stops the player before 0.8 m.
+    # T26 keeps tighter separation from adjacent lower-tier chests.
+    radius = 1.6 if spec.type == 28 else 0.8
+    arrived = ui._mg_move_to(spec.plane, dest, threshold=radius, allow_fly=False, speed='walk', timeout=12.0)
+    if not arrived and spec.type != 28:
         return False
     here = ui.minimap.position
+    if not arrived:
+        for _ in ui.loop(skip_first=False, timeout=3.0):
+            if not ui.is_in_main() or ui.is_field_combat():
+                return False
+            fix = ui.minimap.update(ui.device.image, rotation=False)
+            if fix.position is not None and fix.similarity >= 0.68 and fix.inlier >= 0.42:
+                here = fix.position
+                break
+        else:
+            return False
     if here is None or math.dist(here, pos[:2]) > 1.8:
         return False
     if tag == 'chest_2' and any(math.dist(here, other) <= 2.0 for other in others):
         return False
     if not ui.interact_until_gone(CHEST_INTERACTIONS, wait=4.0, settle=0.6):
-        return False
+        if spec.type != 28 or not ui.is_in_main() or ui.is_field_combat():
+            return False
+        # A route can arrive on the lid with the character facing away (0 m indicator,
+        # no row). Approach from the safe zone, where the chest spawned during delivery.
+        end = spec.object_world_pos(spec.objects_by_tag('trigger03')[0])
+        distance = math.dist(pos[:2], end[:2])
+        if distance < 1:
+            return False
+        side = tuple(a + (b - a) * 2.4 / distance for a, b in zip(pos, end))
+        if not ui._mg_move_to(spec.plane, side, threshold=0.65, speed='walk', allow_fly=False, timeout=7.):
+            return False
+        ui._mg_move_to(spec.plane, pos, threshold=1.35, speed='walk', allow_fly=False, timeout=6.)
+        if not ui.is_in_main():
+            return False
+        fix = ui.minimap.update(ui.device.image, rotation=False)
+        if (fix.position is None or fix.similarity < 0.68 or fix.inlier < 0.42
+                or math.dist(fix.position, pos[:2]) > 1.8):
+            return False
+        if not ui.interact_until_gone(CHEST_INTERACTIONS, wait=3.0, settle=0.6):
+            return False
     ui.chest_count += 1
     return True
 
