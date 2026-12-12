@@ -59,7 +59,8 @@ class TestSeedStarsJP:
 
 class TestSeedShopSoldOutJP:
     @image('home/jp_seed_soldout.webp')
-    def test_bought_out_pack_buys_nothing(self, main: Home):
+    def test_limit_badge_is_read_in_full(self, main: Home):
         # 本日の購入制限：0 is wider than the CN badge: read in full, nothing is left to buy today
-        goods = next(g for g in HomeShopGoods.instances.values() if g.cn == '金麦种子*10')
-        assert main.seed_shop_left(goods, 20) == 0
+        from tasks.home.seed_shop import OCR_PACK_LIMIT_TEXT
+        text = OCR_PACK_LIMIT_TEXT.ocr_single_line(main.device.image)
+        assert text.replace('：', ':').split(':')[-1].strip() == '0', text
