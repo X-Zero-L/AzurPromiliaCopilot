@@ -70,6 +70,7 @@ def test_rest_stops_an_active_route_before_the_next_leg_or_plane(monkeypatch, tm
     monkeypatch.setattr(region_plan, 'log_region_plan', lambda *_a, **_kw: None)
 
     def route_run(_plan, _handler, *, enough, **_kw):
+        assert mg.chest_detour
         assert not enough()
         mg._mg_stats.record(11, False, time.time())
         assert enough()
@@ -80,5 +81,6 @@ def test_rest_stops_an_active_route_before_the_next_leg_or_plane(monkeypatch, tm
     mg.route_run = route_run
     rec = RouteRecord(ConfigFile('apc', 'route', folder=str(tmp_path)))
     mg.sweep_minigame_types([11], record=rec)
+    assert not mg.chest_detour
     assert opened == [100000]
     assert not rec.entries

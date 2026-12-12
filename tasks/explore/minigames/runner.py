@@ -2144,13 +2144,18 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
                     unreachable.extend(p_reg.unreachable)
             plan = RoutePlan(plane=pid, legs=ordered_legs, unreachable=unreachable)
             prev = self._collect_aerial_pass
+            prev_detour = self.chest_detour
             self._collect_aerial_pass = use_fly
+            # A distant HUD chest may be the challenge reward itself. Following its bearing
+            # instead of the known coordinates interrupted a 37 m approach for 255 s at PL11006.
+            self.chest_detour = True
             try:
                 # The sixth failure may be in the middle of a leg. Stop before the next flight,
                 # rather than walking to every remaining point only to skip it on arrival.
                 self.route_run(plan, self.collect_minigame, record=rec, deadline=limit, enough=all_resting)
             finally:
                 self._collect_aerial_pass = prev
+                self.chest_detour = prev_detour
             rec.save()
             if hasattr(self, 'config'):
                 sync_explore_dashboard(self.config, rec, panel_store=panel_store)

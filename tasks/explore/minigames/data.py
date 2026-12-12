@@ -454,7 +454,7 @@ def solve_t09_pillar_toggles(spec: MinigameSpec) -> Optional[list[MinigameObject
     return None
 
 
-def solve_t13_monument_square(spec: MinigameSpec) -> Optional[list[dict]]:
+def solve_t13_monument_square(spec: MinigameSpec, *, initially_raised: bool = True) -> Optional[list[dict]]:
     """
     Exact 3D chessboard reconstructor + BFS solver for `T13 遗碑方阵` (`guide_pic 7301/7302`).
 
@@ -511,7 +511,9 @@ def solve_t13_monument_square(spec: MinigameSpec) -> Optional[list[dict]]:
     za_cells = [_snap(z.dx, z.dz) for z in zas]
     n_za = len(za_cells)
 
-    start = (init_boxes, 0)
+    # The orange pillars start up. A tablet stops *before* one, not on it. On PL10166
+    # the far pillar blocks the goal row and the near one serves as the first backstop.
+    start = (init_boxes, (1 << n_za) - 1 if initially_raised else 0)
     q = deque([(start, [])])
     seen = {start}
     while q:

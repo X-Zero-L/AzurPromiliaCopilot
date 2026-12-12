@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 
+import cv2
 from alasio.logger import logger
 
 from assets.explore.asset import MG_SUBMAP_CHALLENGE_CHECK, MG_SUBMAP_RESTART
@@ -18,8 +19,19 @@ from tasks.map.world.world import DONE, FAILED
 OCR_MONUMENT_PROGRESS = Ocr((18, 248, 260, 276), name='OCR_MONUMENT_PROGRESS')
 START = ('开启玩法',)
 PUSH = ('推动',)
-RAISE = ('按压', '上升', '升起')
-LOWER = ('下降', '降下')
+PRESS = ('按压',)
+
+
+def pillar_up(image):
+    """The same 按压 row is present in both states. Check the lit surface by the player's feet."""
+    hsv = cv2.cvtColor(image[385:610, 426:844], cv2.COLOR_RGB2HSV)
+    orange = cv2.countNonZero(cv2.inRange(hsv, (3, 86, 150), (32, 255, 255)))
+    blue = cv2.countNonZero(cv2.inRange(hsv, (94, 68, 170), (132, 255, 255)))
+    if orange >= 3500 and orange > 2 * blue:
+        return True
+    if blue >= 3500 and blue > 2 * orange:
+        return False
+    return None
 
 
 def push_aligned(here, step):
@@ -50,7 +62,7 @@ class MonumentSquare:
         self.ui = ui
         self.spec = spec
         self.goals = {spec.object_world_pos(o)[:2] for o in spec.objects_by_tag('des')}
-        self.raised = set()
+        self.raised = {spec.object_world_pos(o) for o in spec.objects_by_spawner(6021500)}
         self.solved = 0
 
     def _active(self):
@@ -181,11 +193,24 @@ class MonumentSquare:
     def _toggle(self, point):
         if not self._walk(point, threshold=1.5):
             return False
-        before, after = (LOWER, RAISE) if point in self.raised else (RAISE, LOWER)
-        if not self._row(before, click=True) or not self._row(after):
+        before = point in self.raised
+        if not self._row(PRESS) or pillar_up(self.ui.device.image) is not before:
             return False
-        self.raised.symmetric_difference_update({point})
-        return True
+        if not self._row(PRESS, click=True):
+            return False
+        self.ui._mg_settle(1.0)
+        stable = 0
+        for _ in self.ui.loop(skip_first=False, timeout=4.0):
+            if not self.ui.is_in_main() or not self._active():
+                return False
+            if pillar_up(self.ui.device.image) is (not before):
+                stable += 1
+                if stable == 2:
+                    self.raised.symmetric_difference_update({point})
+                    return True
+            else:
+                stable = 0
+        return False
 
     def _check_slide(self, step):
         """Check release at the origin and count each newly occupied destination twice."""
