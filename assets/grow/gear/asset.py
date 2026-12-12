@@ -80,6 +80,10 @@ STAR_CANCEL = Asset(
             area=(804, 610, 836, 629), color=(107, 108, 109)
             # source='~r01_after_error.webp'
         ),
+        Template(
+            lang='jp', area=(749, 607, 859, 632), color=(83, 83, 84)
+            # source='~jp_star_confirm.webp'
+        ),
     )
 )
 # The confirm of 一键赐予: its button 一键赐予
@@ -91,6 +95,10 @@ STAR_CONFIRM = Asset(
             area=(1030, 609, 1092, 629), color=(95, 97, 96)
             # source='~r01_after_error.webp'
         ),
+        Template(
+            lang='jp', area=(1028, 605, 1093, 630), color=(88, 90, 89)
+            # source='~jp_star_confirm.webp'
+        ),
     )
 )
 # The confirm of 一键赐予: 完成星赐将消耗以下道具，是否进行一键星赐 (the runes, their effect and the cost)
@@ -100,6 +108,10 @@ STAR_CONFIRM_CHECK = Asset(
         Template(
             area=(505, 184, 700, 202), color=(203, 204, 205)
             # source='~r01_after_error.webp'
+        ),
+        Template(
+            lang='jp', area=(500, 173, 761, 195), color=(216, 217, 217)
+            # source='~jp_star_confirm.webp'
         ),
     )
 )
@@ -125,6 +137,10 @@ STAR_RESULT = Asset(
         Template(
             area=(606, 300, 674, 320), color=(188, 189, 192)
             # source='~r04_stuck3.webp'
+        ),
+        Template(
+            lang='jp', area=(596, 186, 684, 206), color=(81, 158, 183)
+            # source='~jp_star_result.webp'
         ),
     )
 )

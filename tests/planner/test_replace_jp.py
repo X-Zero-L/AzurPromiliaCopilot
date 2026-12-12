@@ -1,7 +1,9 @@
 import pytest
 from alasio.testing.screenshot import image
 
-from assets.grow.gear.asset import GEAR_ENHANCE_CHECK, GEAR_ONE_KEY, GEAR_QUICK_ON, STAR_ONE_KEY
+from assets.grow.gear.asset import (
+    GEAR_ENHANCE_CHECK, GEAR_ONE_KEY, GEAR_QUICK_ON, STAR_CANCEL, STAR_CONFIRM, STAR_CONFIRM_CHECK, STAR_ONE_KEY,
+    STAR_RESULT)
 from assets.planner.asset import (
     REPLACE_EQUIP, REPLACE_TAB_HAND, REPLACE_TAB_HEAD, REPLACE_TAB_SOUL, REPLACE_TAB_TOP, REPLACE_UNEQUIP)
 from module.base.lang import set_game_lang
@@ -56,3 +58,15 @@ class TestGearJP:
     @image('planner/jp_star_char2.webp')
     def test_one_key_star(self, main: UI):
         assert main.appear(STAR_ONE_KEY) is True
+
+    @image('planner/jp_star_confirm.webp')
+    def test_star_confirm_dialog(self, main: UI):
+        assert main.appear(STAR_CONFIRM_CHECK) is True
+        assert main.appear(STAR_CONFIRM) is True
+        assert main.appear(STAR_CANCEL) is True
+        assert main.appear(STAR_RESULT) is False
+
+    @image('planner/jp_star_result.webp')
+    def test_star_result(self, main: UI):
+        assert main.appear(STAR_RESULT) is True
+        assert main.appear(STAR_CONFIRM_CHECK) is False
