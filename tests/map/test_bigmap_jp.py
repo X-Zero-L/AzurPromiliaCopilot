@@ -34,3 +34,17 @@ class TestBigmapJP:
     @image('map/jp_bigmap_marker.webp')
     def test_marker_panel(self, main: UI):
         assert main.appear(BIGMAP_MARK_CHECK) is True
+
+
+class TestMountJP:
+    @image('map/jp_mount_roulette.webp')
+    def test_roulette_and_snack_entry(self, main: UI):
+        from assets.map.control.asset import MOUNT_ROULETTE_CHECK, MOUNT_ROULETTE_SNACK
+        assert main.appear(MOUNT_ROULETTE_CHECK) is True
+        assert main.appear(MOUNT_ROULETTE_SNACK) is True
+
+    @image('map/jp_snack_bag.webp')
+    def test_snack_bag(self, main: UI):
+        from assets.map.control.asset import SNACK_BAG_CHECK, SNACK_BAG_ONEKEY
+        assert main.appear(SNACK_BAG_CHECK) is True
+        assert main.appear(SNACK_BAG_ONEKEY) is True
