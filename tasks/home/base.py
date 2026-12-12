@@ -15,6 +15,10 @@ OCR_HUB_SATIETY = DigitCounter((816, 565, 922, 591), name='OCR_HUB_SATIETY')
 # Chips at the top left of the hub while something is free: "未派驻:3" "未开垦:12" "未放养:3"
 OCR_HUB_CHIPS = Ocr((20, 85, 230, 240), name='OCR_HUB_CHIPS')
 HUB_CHIPS = {'未派驻': 'workers', '未开垦': 'plots', '未放养': 'pasture'}
+# JP: 未派遣:13 seen live; the other two chips are read as the words the game would use (they show only while
+# something is free, none was free to see)
+HUB_CHIPS_JP = {'未派遣': 'workers', '未開墾': 'plots', '未開拓': 'plots', '未耕作': 'plots',
+                '未放牧': 'pasture', '未放養': 'pasture', '未飼育': 'pasture'}
 # The X of the filter popup of 劳作管理
 LABOUR_FILTER_CLOSE = ClickButton((1222, 105, 1255, 138), name='LABOUR_FILTER_CLOSE')
 # Level badge on top of the 收获物品 receipt
@@ -131,9 +135,10 @@ class HomeUI(UI):
         """
         out = dict.fromkeys(HUB_CHIPS.values(), 0)
         for result in OCR_HUB_CHIPS.detect_and_ocr(self.device.image):
-            res = re.search(r'(未派驻|未开垦|未放养)\D*(\d+)', result.ocr_text)
+            chips = {**HUB_CHIPS, **HUB_CHIPS_JP}
+            res = re.search('(' + '|'.join(chips) + r')\D*(\d+)', result.ocr_text)
             if res:
-                out[HUB_CHIPS[res.group(1)]] = int(res.group(2))
+                out[chips[res.group(1)]] = int(res.group(2))
         logger.attr('HubChips', out)
         return out
 
