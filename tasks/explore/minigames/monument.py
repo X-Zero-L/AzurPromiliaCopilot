@@ -24,13 +24,17 @@ PRESS = ('按压',)
 
 def pillar_up(image):
     """The same 按压 row is present in both states. Check the lit surface by the player's feet."""
-    hsv = cv2.cvtColor(image[385:610, 426:844], cv2.COLOR_RGB2HSV)
-    orange = cv2.countNonZero(cv2.inRange(hsv, (3, 86, 150), (32, 255, 255)))
-    blue = cv2.countNonZero(cv2.inRange(hsv, (94, 68, 170), (132, 255, 255)))
-    if orange >= 3500 and orange > 2 * blue:
-        return True
-    if blue >= 3500 and blue > 2 * orange:
-        return False
+    hsv = cv2.cvtColor(image[385:650, 280:1000], cv2.COLOR_RGB2HSV)
+    orange = cv2.inRange(hsv, (3, 86, 150), (32, 255, 255))
+    blue = cv2.inRange(hsv, (94, 68, 170), (132, 255, 255))
+    # Approaching from the side can put the pillar to either side of the character.
+    # Do not let a blue skill effect on the opposite side cancel an orange pillar.
+    for mask, other, state in ((orange, blue, True), (blue, orange, False)):
+        for start in (0, 180, 360):
+            area = slice(start, start + 360)
+            pixels = cv2.countNonZero(mask[:, area])
+            if pixels >= 3500 and pixels > 2 * cv2.countNonZero(other[:, area]):
+                return state
     return None
 
 
@@ -93,7 +97,10 @@ class MonumentSquare:
                     previous = last_camera = None
                     continue
                 direction = bearing(push['box_pos'], push['to_pos'])
-                if abs(angle_diff(fix.camera, direction)) > 16:
+                # Four orthogonal push directions have boundaries at 45 degrees. Keep half
+                # that margin: on PL10166 a steady 48° for the 31° push otherwise oscillates
+                # between 48° and 10° with even the shortest camera correction.
+                if abs(angle_diff(fix.camera, direction)) > 22:
                     # The next frame after a drag often predates that input. Two consecutive
                     # 17 degree drags on PL10166 swept the camera from 55 to 5 past a 31 degree
                     # target. Let the view settle and send just one correction per observation.

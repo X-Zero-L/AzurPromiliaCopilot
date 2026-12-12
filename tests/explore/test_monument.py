@@ -165,6 +165,8 @@ def test_monument_pillar_ignores_background_and_distinguishes_raised_from_lowere
     assert monument.pillar_up(frame) is True
     frame[419:560, 473:593] = (71, 151, 246)
     assert monument.pillar_up(frame) is False
+    frame[500:615, 868:980] = (242, 138, 67)
+    assert monument.pillar_up(frame) is True
 
 
 def test_monument_10166_uses_one_pillar_as_a_stop_and_lowers_the_other():
@@ -179,6 +181,8 @@ def test_monument_10166_uses_one_pillar_as_a_stop_and_lowers_the_other():
 @pytest.mark.parametrize('cameras, expected', [
     ((24, 78, 30, 31), True),  # pl=10166 second push. Correct after late camera drift.
     ((55, 55, 31, 31), True),  # One measured correction. Do not pan twice on delayed video.
+    ((84, 84, 48, 48), True),  # PL10166, against the south wall after lowering the pillar.
+    ((70, 70, 70, 70), False),
     ((24, 78, 78, 78), False),
     ((24, 37, 24, 37), False),  # close to target, but still swinging
     ((None, 31, None, 31), False),
