@@ -6,6 +6,7 @@ zero-attack guard, `ChestOpen`, and screenshot-driven state machines with zero `
 """
 import math
 import re
+import time
 from types import SimpleNamespace
 from typing import Callable, Iterable, Optional
 
@@ -49,6 +50,7 @@ from tasks.explore.minigames.data import (
     solve_t13_monument_square,
 )
 from tasks.explore.minigames.solvers_extra import ExtraMinigameSolversMixin
+from tasks.explore.minigames.stats import MinigameStats
 from tasks.map.control.waypoint import Waypoint
 from tasks.map.keywords import MapPlane
 from tasks.map.route.planner import RoutePlan, plan_route
@@ -1861,6 +1863,23 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         self._mg_safe_exit()
         return self._mg_claim_all_rewards(spec, require_chest=True)
 
+    def mg_stats(self) -> MinigameStats:
+        stats = getattr(self, '_mg_stats', None)
+        if stats is None:
+            name = getattr(getattr(self, 'config', None), 'config_name', None)
+            stats = self._mg_stats = MinigameStats.for_config(name) if name else MinigameStats()
+        return stats
+
+    def _mg_stats_record(self, spec: MinigameSpec, res: str) -> None:
+        if res not in (DONE, FAILED) or not hasattr(getattr(self, 'config', None), 'config_name'):
+            return
+        try:
+            stats = self.mg_stats()
+            stats.record(spec.type, res == DONE, time.time())
+            stats.save()
+        except Exception as e:
+            logger.warning(f'Minigame stats not kept: {e}')
+
     def solver_for_type(self, ptype: int) -> Optional[Callable[[MinigameSpec], str]]:
         return {
             1: self.solve_t01_wind_chest,
@@ -1919,6 +1938,9 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         if spec is None:
             logger.warning(f'WorldMinigames: unknown playable_id={pid} at {stop}')
             return SKIP
+        if getattr(self, 'mg_rest_enabled', True) and self.mg_stats().resting(spec.type, time.time()):
+            logger.info(f'WorldMinigames: type T{spec.type:02d} rests until the next server day, SKIP')
+            return SKIP
         solver = self.solver_for_type(spec.type)
         if solver is None:
             logger.info(f'WorldMinigames: type T{spec.type:02d} (pl={spec.id}) solver not yet registered, SKIP')
@@ -1948,6 +1970,7 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
                         self.device.click_record_clear()
                     if hasattr(self, 'ui_goto_main'):
                         self.ui_goto_main()
+        self._mg_stats_record(spec, res)
         if (
             res == DONE
             and self.chest_count == before_chests
@@ -2070,16 +2093,22 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         tier order (`MINIGAME_EASY_TO_HARD_TIERS`) across `planes`.
         """
         rec = record if record is not None else RouteRecord.for_config(self.config.config_name)
-        for tier_idx, tier_types in enumerate(MINIGAME_EASY_TO_HARD_TIERS, start=1):
+        # The kinds that clear first, one kind after the other; a kind that failed over and over today rests
+        order = self.mg_stats().order(MINIGAME_EASY_TO_HARD_TIERS, time.time())
+        logger.info(f'Explore Challenges order: {order}')
+        for ptype in order:
             if limit is not None and limit.reached():
                 break
-            logger.hr(f'Explore Challenges Tier {tier_idx}/{len(MINIGAME_EASY_TO_HARD_TIERS)}: {tier_types}', level=1)
+            logger.hr(f'Explore Challenges T{ptype:02d} (score {self.mg_stats().score(ptype):.2f})', level=1)
             self.sweep_minigame_types(
-                tier_types,
+                [ptype],
                 planes=planes,
                 record=rec,
                 limit=limit,
                 region_mode=region_mode,
                 regions=regions,
             )
+            if self.mg_stats().resting(ptype, time.time()):
+                logger.warning(f'Explore Challenges T{ptype:02d} failed {self.mg_stats().types[ptype]["failed_today"]} '
+                               f'times today without a clear, it rests until the next server day')
         return rec
