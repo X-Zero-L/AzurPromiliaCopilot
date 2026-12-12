@@ -150,6 +150,10 @@ BIGMAP_TRACK = Asset(
             area=(1052, 643, 1097, 667), color=(102, 103, 105)
             # source='~s1_node_locked.webp'
         ),
+        Template(
+            lang='jp', area=(1145, 640, 1189, 668), color=(95, 97, 99)
+            # source='~jp_marker_untracked.webp'
+        ),
     )
 )
 # Big map detail of a tracked node: 取消追踪 instead of 追踪
@@ -160,6 +164,10 @@ BIGMAP_UNTRACK = Asset(
         Template(
             area=(1038, 644, 1110, 664), color=(124, 125, 127)
             # source='~track_detail_after_1000003.webp'
+        ),
+        Template(
+            lang='jp', area=(1128, 640, 1206, 667), color=(102, 103, 105)
+            # source='~jp_marker_tracked.webp'
         ),
     )
 )

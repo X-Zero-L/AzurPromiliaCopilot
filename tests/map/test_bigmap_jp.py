@@ -48,3 +48,17 @@ class TestMountJP:
         from assets.map.control.asset import SNACK_BAG_CHECK, SNACK_BAG_ONEKEY
         assert main.appear(SNACK_BAG_CHECK) is True
         assert main.appear(SNACK_BAG_ONEKEY) is True
+
+
+class TestTrackJP:
+    @image('map/jp_marker_untracked.webp')
+    def test_untracked(self, main: UI):
+        from assets.map.bigmap.asset import BIGMAP_TRACK, BIGMAP_UNTRACK
+        assert main.appear(BIGMAP_TRACK) is True
+        assert main.appear(BIGMAP_UNTRACK) is False
+
+    @image('map/jp_marker_tracked.webp')
+    def test_tracked(self, main: UI):
+        # 追跡 is inside 追跡解除, as 追踪 is inside 取消追踪: the tracked state is asked first
+        from assets.map.bigmap.asset import BIGMAP_UNTRACK
+        assert main.appear(BIGMAP_UNTRACK) is True
