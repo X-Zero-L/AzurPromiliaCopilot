@@ -58,7 +58,11 @@ _STRIP_CHILD_ENV_EXACT = frozenset({
 
 def _safe_config_name(config_name: str) -> str:
     name = re.sub(r'[^A-Za-z0-9._-]+', '_', (config_name or 'apc').strip())
-    return name.strip('._') or 'apc'
+    name = name.strip('._') or 'apc'
+    # reject reserved path components that could still resolve to a parent directory
+    if name in ('.', '..'):
+        name = 'apc'
+    return name
 
 
 def cloud_profile_dir(config_name: str) -> str:
@@ -67,8 +71,12 @@ def cloud_profile_dir(config_name: str) -> str:
     Stored under `<project_root>/config/cloud_profile/<config_name>` (gitignored, preserved across updates).
     """
     root = str(env.PROJECT_ROOT) if getattr(env, 'PROJECT_ROOT', None) else os.getcwd()
-    raw = os.path.join(root, 'config', 'cloud_profile', _safe_config_name(config_name))
+    base = os.path.normpath(os.path.abspath(os.path.join(root, 'config', 'cloud_profile')))
+    raw = os.path.join(base, _safe_config_name(config_name))
     path = os.path.normpath(os.path.abspath(raw))
+    # ensure the resolved path never escapes the intended cloud_profile root
+    if os.path.commonpath([path, base]) != base:
+        path = os.path.join(base, 'apc')
     os.makedirs(path, exist_ok=True)
     return path
 
