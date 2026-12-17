@@ -84,6 +84,19 @@
       }
     }
   },
+  "card-Alas-Screenshot": {
+    "_info": {"group": "Screenshot", "arg": "_info", "card": "card-Alas-Screenshot"},
+    "Screenshot": {
+      "Method": {
+        "task": "Alas",
+        "group": "Screenshot",
+        "arg": "Method",
+        "dt": "select",
+        "value": "auto",
+        "option": ["auto", "ADB", "scrcpy"]
+      }
+    }
+  },
   "card-Alas-Emulator": {
     "_info": {"group": "Emulator", "arg": "_info", "card": "card-Alas-Emulator"},
     "Emulator": {

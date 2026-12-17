@@ -190,7 +190,8 @@ class DeviceCheck(UI):
         if self._is_cloud_web:
             logger.attr('ScreenshotMethod', 'CloudWeb (<video> canvas via CDP)')
         else:
-            logger.attr('ScreenshotMethod', self.config.Emulator.ScreenshotMethod)
+            method = getattr(self.device, 'screenshot_method_name', self.config.Emulator.ScreenshotMethod)
+            logger.attr('ScreenshotMethod', method)
         costs = []
         for n in range(1, self.SCREENSHOT_TOTAL + 1):
             start = time.perf_counter()

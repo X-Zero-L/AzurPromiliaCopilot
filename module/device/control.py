@@ -151,15 +151,21 @@ class TouchBuilder:
         self.delay += ms
         return self
 
+    def _device_point(self, x, y):
+        convert = getattr(self.device, 'to_device_point', None)
+        if convert is not None:
+            x, y = convert(x, y)
+        return ensure_int(x, y)
+
     def down(self, x, y, contact=None, pressure=100):
         contact = self.contact if contact is None else contact
-        x, y = ensure_int(x, y)
+        x, y = self._device_point(x, y)
         self.commands.append(f'd {contact} {x} {y} {pressure}\n')
         return self
 
     def move(self, x, y, contact=None, pressure=100):
         contact = self.contact if contact is None else contact
-        x, y = ensure_int(x, y)
+        x, y = self._device_point(x, y)
         self.commands.append(f'm {contact} {x} {y} {pressure}\n')
         return self
 
@@ -273,7 +279,14 @@ class Control(Connection):
             return 'ADB'
         return 'MaaTouch'
 
+    def _to_device_point(self, x, y):
+        convert = getattr(self, 'to_device_point', None)
+        if convert is not None:
+            x, y = convert(x, y)
+        return ensure_int(x, y)
+
     def click_adb(self, x, y):
+        x, y = self._to_device_point(x, y)
         self.adb_shell(f'input tap {x} {y}')
 
     def click_maatouch(self, x, y):
@@ -285,6 +298,7 @@ class Control(Connection):
 
     def long_click_adb(self, x, y, duration):
         ms = int(duration * 1000)
+        x, y = self._to_device_point(x, y)
         self.adb_shell(f'input swipe {x} {y} {x} {y} {ms}')
 
     def long_click_maatouch(self, x, y, duration):
@@ -295,6 +309,8 @@ class Control(Connection):
 
     def swipe_adb(self, p1, p2, duration):
         ms = int(duration * 1000)
+        p1 = self._to_device_point(*p1)
+        p2 = self._to_device_point(*p2)
         self.adb_shell(f'input swipe {p1[0]} {p1[1]} {p2[0]} {p2[1]} {ms}')
 
     def swipe_maatouch(self, p1, p2, duration=None):

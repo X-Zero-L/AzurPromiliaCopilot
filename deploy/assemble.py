@@ -12,7 +12,7 @@ the project root is the mod root, a "self mod"):
       AzurPromiliaCopilot.app/                       mac: the .app inside the project folder
       resources/app.asar                             = alasio/deploy_data/webapp/app.asar of the wheel
       toolkit/                                       python-build-standalone CPython + every dependency
-      gui.py, module/, tasks/, assets/, bin/MaaTouch the mod tree at --ref (git-tracked files only)
+      gui.py, module/, tasks/, assets/, bin/MaaTouch, bin/scrcpy-server.jar the mod tree at --ref (git-tracked files only)
       .pack/                                         update ledger, with --release-tree
       config/deploy.yaml                             prefilled: bundled python, 127.0.0.1:22467
       VERSION, BUILD-INFO.json
@@ -146,7 +146,7 @@ def shipped(path):
 
 def check_mod_tree(stage, source):
     for required in ('gui.py', 'module/main.py', 'config/deploy.template.yaml', 'bin/MaaTouch/maatouch',
-                     'requirements.txt', 'module/config/_index/mod_entry.yaml'):
+                     'bin/scrcpy-server.jar', 'requirements.txt', 'module/config/_index/mod_entry.yaml'):
         if not os.path.isfile(os.path.join(stage, required)):
             raise SystemExit(f'{required} is not in {source}')
 

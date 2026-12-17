@@ -13,6 +13,7 @@ APC（AzurPromiliaCopilot）以 **GPL-3.0** 发布（见仓库根目录 `LICENSE
 | Electron / Chromium | Electron 22.3.27（Alasio 固定的版本），由 electron-builder 26.18.0 打包 | MIT；Chromium 及其依赖见随附清单 | `LICENSE.electron.txt`、`LICENSES.chromium.html`（macOS 在 `.app/Contents/Resources/`） |
 | CPython | 3.13.18，[python-build-standalone](https://github.com/astral-sh/python-build-standalone) `20261124` 的 `install_only_stripped` 构建，SHA256 按上游 `SHA256SUMS` 校验 | PSF-2.0；构建内含的 OpenSSL、SQLite、zlib、xz、libffi 等按各自许可（构建脚本 MPL-2.0） | `toolkit/`，许可文本 `toolkit/lib/python3.13/LICENSE.txt`（Windows：`toolkit/LICENSE.txt`） |
 | MaaTouch | `bin/MaaTouch/maatouch`，取自 StarRailCopilot 仓库；原项目 [MaaAssistantArknights/MaaTouch](https://github.com/MaaAssistantArknights/MaaTouch) | Apache-2.0 | `bin/MaaTouch/` |
+| scrcpy-server | `bin/scrcpy-server.jar`，取自 [Genymobile/scrcpy](https://github.com/Genymobile/scrcpy) v5.1 发布包的 `scrcpy-server-v5.1` | Apache-2.0 | `bin/scrcpy-server.jar` |
 
 ### APC 对 Alasio 的修改
 
@@ -36,6 +37,7 @@ APC（AzurPromiliaCopilot）以 **GPL-3.0** 发布（见仓库根目录 `LICENSE
 | RapidOCR | 3.10.0 | Apache-2.0 | OCR；wheel 内含 PaddleOCR 的 PP-OCRv6 small 检测/识别模型与 PP-OCR 方向分类模型（PaddleOCR，Apache-2.0） |
 | ONNX Runtime | 1.23.2 | MIT | OCR 推理 |
 | OpenCV (opencv-python-headless) | 5.0.0.93 | Apache-2.0；wheel 内附带的第三方库按其各自许可 | 图像匹配 |
+| PyAV (av) | 15.1.0 | BSD-3-Clause；wheel 内附带的 FFmpeg 等第三方库按其各自许可 | scrcpy 视频流 H.264 解码 |
 | NumPy | 2.5.5 | BSD-3-Clause 等 | 图像数组 |
 | Pillow | 13.0.0 | MIT-CMU | 图像读写 |
 | Shapely / pyclipper | 2.2.0 / 1.4.0 | BSD-3-Clause / MIT | RapidOCR 文本框后处理 |

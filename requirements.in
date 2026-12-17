@@ -13,6 +13,8 @@ opencv-python-headless==5.0.0.93
 rapidocr==3.10.0
 # version APC's OCR is developed against; wheels for every target incl. macOS 13
 onnxruntime==1.23.2
+# scrcpy video stream decoding; 15.1.0 is the last line with macOS 13 arm64 wheels (16+ require macOS 14)
+av==15.1.0
 pillow
 # push notification when the scheduler stops on an error (Error.OnePushConfig)
 onepush

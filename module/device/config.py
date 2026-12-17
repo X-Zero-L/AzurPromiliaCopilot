@@ -20,5 +20,6 @@ class DeviceConfig(AlasioDeviceConfig):
         object.__setattr__(self, 'CloudGame_Quality', 'raw')
         object.__setattr__(self, 'CloudGame_Fps', '30')
         object.__setattr__(self, 'CloudGame_IdleExit', True)
+        object.__setattr__(self, 'Screenshot_Method', 'auto')
         super().__init__()
         self.__dict__.pop('_device_bind_keys', None)

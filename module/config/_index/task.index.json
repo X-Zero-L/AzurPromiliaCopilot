@@ -23,7 +23,8 @@
   "Alas": {
     "group": {
       "Game": {"file": "alas/alas_model.py", "cls": "Game", "task": "Alas"},
-      "CloudGame": {"file": "alas/alas_model.py", "cls": "CloudGame", "task": "Alas"}
+      "CloudGame": {"file": "alas/alas_model.py", "cls": "CloudGame", "task": "Alas"},
+      "Screenshot": {"file": "alas/alas_model.py", "cls": "Screenshot", "task": "Alas"}
     },
     "config": {"task": ["Alas"], "group": []}
   },
@@ -435,6 +436,7 @@
       "Optimization": {"file": "alasio/device_model.py", "cls": "Optimization", "task": "Device"},
       "Game": {"file": "alas/alas_model.py", "cls": "Game", "task": "Alas"},
       "CloudGame": {"file": "alas/alas_model.py", "cls": "CloudGame", "task": "Alas"},
+      "Screenshot": {"file": "alas/alas_model.py", "cls": "Screenshot", "task": "Alas"},
       "Stamina": {"file": "dashboard/dashboard_model.py", "cls": "Stamina", "task": "Dashboard"},
       "DailyActivity": {"file": "dashboard/dashboard_model.py", "cls": "DailyActivity", "task": "Dashboard"},
       "WeeklyActivity": {"file": "dashboard/dashboard_model.py", "cls": "WeeklyActivity", "task": "Dashboard"},

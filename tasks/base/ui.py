@@ -102,7 +102,8 @@ class UI(PopupHandler):
         # Unknown page. The scheduler restarts the game and reruns the task,
         # a page that survives restarts ends in a request for human takeover.
         logger.warning('Unknown ui page')
-        logger.attr('EMULATOR__SCREENSHOT_METHOD', self.config.Emulator.ScreenshotMethod)
+        logger.attr('EMULATOR__SCREENSHOT_METHOD',
+                    getattr(self.device, 'screenshot_method_name', self.config.Emulator.ScreenshotMethod))
         logger.attr('EMULATOR__CONTROL_METHOD', self.config.Emulator.ControlMethod)
         logger.warning(f'Supported page: {[str(page) for page in Page.iter_pages()]}')
         logger.warning('Supported page: Any page with an X or a return arrow at the upper-right')

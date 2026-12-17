@@ -18,6 +18,12 @@
         "en-US": "Cloud Game Settings"
       }
     },
+    "card-Alas-Screenshot": {
+      "i18n": {
+        "zh-CN": "截图方式",
+        "en-US": "Screenshot Method"
+      }
+    },
     "card-Alas-Emulator": {
       "i18n": {
         "zh-CN": "模拟器设置",

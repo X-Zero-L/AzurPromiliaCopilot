@@ -34,3 +34,10 @@ class CloudGame(a.GroupBase):
     Quality: LITERAL_CloudGame_Quality = 'raw'
     Fps: LITERAL_CloudGame_Fps = '30'
     IdleExit: bool = True
+
+
+LITERAL_Screenshot_Method = t.Literal['auto', 'ADB', 'scrcpy']
+
+
+class Screenshot(a.GroupBase):
+    Method: LITERAL_Screenshot_Method = 'auto'

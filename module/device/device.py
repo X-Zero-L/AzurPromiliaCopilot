@@ -232,9 +232,16 @@ class Device(StuckAndClickMixin, Screenshot, Control, AppControl):
         return super().screenshot()
 
     def on_idle(self):
-        # Release the touch stream, the connection is rebuilt on next use
+        # Release the touch and scrcpy streams, they are rebuilt on next use
         self.maatouch_release()
+        self.scrcpy_release(reset=True)
+        self._screen_transform = None
         super().on_idle()
+
+    def adb_reconnect(self):
+        self.scrcpy_release(reset=True)
+        self._screen_transform = None
+        super().adb_reconnect()
 
     def reconnect(self):
         self.adb_reconnect()

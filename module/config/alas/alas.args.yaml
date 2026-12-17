@@ -35,5 +35,11 @@ CloudGame:
       option: [ '30', '60' ]
     IdleExit: true
 
+Screenshot:
+  args:
+    Method:
+      value: auto
+      option: [ auto, ADB, scrcpy ]
+
 # Empty group to create group._info
 DataUpdate:

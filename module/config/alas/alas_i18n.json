@@ -177,6 +177,38 @@
       }
     }
   },
+  "Screenshot": {
+    "_info": {
+      "zh-CN": {
+        "name": "截图方式",
+        "help": "安卓设备取帧方式。默认 ADB 逐帧截屏；scrcpy 通过设备端视频流取帧，稳定后延迟更低，连接失败时自动回退 ADB"
+      },
+      "en-US": {
+        "name": "Screenshot Method",
+        "help": "Frame capture method for Android devices. ADB takes a screencap per frame; scrcpy decodes a video stream from the device for lower latency and falls back to ADB if it can not start"
+      }
+    },
+    "Method": {
+      "zh-CN": {
+        "name": "取帧方式",
+        "help": "auto 与 ADB 相同，使用 adb screencap 逐帧截屏；scrcpy 通过 scrcpy-server 视频流持续解码并复用最新帧，适合真机或需要更低截图耗时的场景",
+        "option_i18n": {
+          "auto": "自动（ADB）",
+          "ADB": "ADB screencap",
+          "scrcpy": "scrcpy 视频流"
+        }
+      },
+      "en-US": {
+        "name": "Screenshot Method",
+        "help": "auto keeps the classic ADB screencap behavior; scrcpy streams H.264 from scrcpy-server and reuses the latest decoded frame for lower capture latency",
+        "option_i18n": {
+          "auto": "Auto (ADB)",
+          "ADB": "ADB screencap",
+          "scrcpy": "scrcpy video stream"
+        }
+      }
+    }
+  },
   "DataUpdate": {
     "_info": {
       "zh-CN": {

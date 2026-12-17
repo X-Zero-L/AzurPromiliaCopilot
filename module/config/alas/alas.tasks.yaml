@@ -3,9 +3,11 @@ Alas:
   groups:
     Game:
     CloudGame:
+    Screenshot:
   displays:
     - Game
     - CloudGame
+    - Screenshot
     - [{ task: Device, group: Emulator }]
     - [{ task: Device, group: Error }]
     - [{ task: Device, group: Optimization }]
