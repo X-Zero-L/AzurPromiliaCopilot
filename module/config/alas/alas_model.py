@@ -8,7 +8,7 @@ import typing_extensions as e
 # This file was auto-generated, do not modify it manually. To generate:
 # ``` python -m module.config.gen ```
 
-LITERAL_Game_Platform = t.Literal['android', 'cloud_web']
+LITERAL_Game_Platform = t.Literal['android', 'cloud_web', 'scrcpy']
 LITERAL_Game_PackageName = t.Literal[
     'auto', 'com.manjuu.promilia', 'com.manjuu.promilia.bilibili', 'cn_bilibili_cloud', 'com.Yostar.AzurpromiliaJP',
     'custom',

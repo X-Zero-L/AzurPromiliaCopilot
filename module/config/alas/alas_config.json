@@ -8,7 +8,7 @@
         "arg": "Platform",
         "dt": "select",
         "value": "android",
-        "option": ["android", "cloud_web"]
+        "option": ["android", "cloud_web", "scrcpy"]
       },
       "PackageName": {
         "task": "Alas",

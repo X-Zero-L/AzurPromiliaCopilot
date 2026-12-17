@@ -13,18 +13,20 @@
     "Platform": {
       "zh-CN": {
         "name": "运行平台",
-        "help": "选择使用安卓模拟器 / 手机（ADB）还是官方《云·蓝色星原》网页端。选网页端时无需配置 ADB，只需在下方云游戏登录中完成账号登录即可",
+        "help": "选择使用安卓模拟器 / 手机（ADB）、官方《云·蓝色星原》网页端，或 scrcpy 监控手机（通过 scrcpy 视频流取帧，USB 手机自动走本机 adb server，控制沿用 ADB / MaaTouch）。选网页端时无需配置 ADB，只需在下方云游戏登录中完成账号登录即可",
         "option_i18n": {
           "android": "安卓模拟器 / 手机（ADB）",
-          "cloud_web": "云·蓝色星原（网页端）"
+          "cloud_web": "云·蓝色星原（网页端）",
+          "scrcpy": "scrcpy 监控手机（视频流）"
         }
       },
       "en-US": {
         "name": "Platform",
-        "help": "Run against an Android emulator / phone over ADB, or the official Cloud Game in a local browser (no ADB required; sign in via Cloud Login first)",
+        "help": "Run against an Android emulator / phone over ADB, the official Cloud Game in a local browser (no ADB required), or monitor a phone through the scrcpy video stream (USB phones use the local adb server; control stays ADB / MaaTouch)",
         "option_i18n": {
           "android": "Android Emulator / Phone (ADB)",
-          "cloud_web": "Cloud Game (Web Browser)"
+          "cloud_web": "Cloud Game (Web Browser)",
+          "scrcpy": "scrcpy Phone Monitor (Video Stream)"
         }
       }
     },

@@ -263,9 +263,14 @@ def create_device(config):
     - `Game.Platform == 'cloud_web'` & `CloudGame.Provider == 'bilibili'`
       -> BilibiliCloudDevice (native Bilibili v2 + Haima HMCP protocol, no browser or ADB)
     - `Game.Platform == 'cloud_web'` -> CloudWebDevice (browser CDP, no ADB required)
+    - `Game.Platform == 'scrcpy'` -> ScrcpyDevice (scrcpy video stream, USB via adb server)
     - `Game.Platform == 'android'` (default) -> Device (direct TCP ADB + MaaTouch)
     """
-    if getattr(config, 'Game_Platform', 'android') == 'cloud_web':
+    platform = getattr(config, 'Game_Platform', 'android')
+    if platform == 'scrcpy':
+        from module.device.scrcpy_device import ScrcpyDevice
+        return ScrcpyDevice(config)
+    if platform == 'cloud_web':
         provider = str(getattr(config, 'CloudGame_Provider', 'official') or 'official').strip().lower()
         if provider == 'bilibili':
             from module.device.bili_cloud import BilibiliCloudDevice

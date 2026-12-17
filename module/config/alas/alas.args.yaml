@@ -2,7 +2,7 @@ Game:
   args:
     Platform:
       value: android
-      option: [ android, cloud_web ]
+      option: [ android, cloud_web, scrcpy ]
     PackageName:
       value: auto
       option:
