@@ -23,5 +23,6 @@ __pycache__/
 /dist/
 /build/
 node_modules/
+/.tmp_proto/
 .env
 .env.*

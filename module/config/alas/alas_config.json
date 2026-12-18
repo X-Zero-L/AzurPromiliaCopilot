@@ -8,7 +8,7 @@
         "arg": "Platform",
         "dt": "select",
         "value": "android",
-        "option": ["android", "cloud_web"]
+        "option": ["android", "cloud_web", "scrcpy"]
       },
       "PackageName": {
         "task": "Alas",
@@ -81,6 +81,19 @@
         "arg": "IdleExit",
         "dt": "checkbox",
         "value": true
+      }
+    }
+  },
+  "card-Alas-Screenshot": {
+    "_info": {"group": "Screenshot", "arg": "_info", "card": "card-Alas-Screenshot"},
+    "Screenshot": {
+      "Method": {
+        "task": "Alas",
+        "group": "Screenshot",
+        "arg": "Method",
+        "dt": "select",
+        "value": "auto",
+        "option": ["auto", "ADB", "scrcpy"]
       }
     }
   },

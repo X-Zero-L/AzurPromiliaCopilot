@@ -5,6 +5,7 @@
 alasio==2.0.7
 anyio==4.16.0
 attrs==26.1.0
+av==15.1.0
 certifi==2026.11.20
 cffi==2.1.1 ; implementation_name != 'pypy' and os_name == 'nt'
 charset-normalizer==3.5.3

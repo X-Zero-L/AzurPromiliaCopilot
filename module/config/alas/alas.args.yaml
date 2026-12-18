@@ -2,7 +2,7 @@ Game:
   args:
     Platform:
       value: android
-      option: [ android, cloud_web ]
+      option: [ android, cloud_web, scrcpy ]
     PackageName:
       value: auto
       option:
@@ -34,6 +34,12 @@ CloudGame:
       value: '30'
       option: [ '30', '60' ]
     IdleExit: true
+
+Screenshot:
+  args:
+    Method:
+      value: auto
+      option: [ auto, ADB, scrcpy ]
 
 # Empty group to create group._info
 DataUpdate:

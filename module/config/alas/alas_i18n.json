@@ -13,18 +13,20 @@
     "Platform": {
       "zh-CN": {
         "name": "运行平台",
-        "help": "选择使用安卓模拟器 / 手机（ADB）还是官方《云·蓝色星原》网页端。选网页端时无需配置 ADB，只需在下方云游戏登录中完成账号登录即可",
+        "help": "选择使用安卓模拟器 / 手机（ADB）、官方《云·蓝色星原》网页端，或 scrcpy 监控手机（通过 scrcpy 视频流取帧，USB 手机自动走本机 adb server，控制沿用 ADB / MaaTouch）。选网页端时无需配置 ADB，只需在下方云游戏登录中完成账号登录即可",
         "option_i18n": {
           "android": "安卓模拟器 / 手机（ADB）",
-          "cloud_web": "云·蓝色星原（网页端）"
+          "cloud_web": "云·蓝色星原（网页端）",
+          "scrcpy": "scrcpy 监控手机（视频流）"
         }
       },
       "en-US": {
         "name": "Platform",
-        "help": "Run against an Android emulator / phone over ADB, or the official Cloud Game in a local browser (no ADB required; sign in via Cloud Login first)",
+        "help": "Run against an Android emulator / phone over ADB, the official Cloud Game in a local browser (no ADB required), or monitor a phone through the scrcpy video stream (USB phones use the local adb server; control stays ADB / MaaTouch)",
         "option_i18n": {
           "android": "Android Emulator / Phone (ADB)",
-          "cloud_web": "Cloud Game (Web Browser)"
+          "cloud_web": "Cloud Game (Web Browser)",
+          "scrcpy": "scrcpy Phone Monitor (Video Stream)"
         }
       }
     },
@@ -174,6 +176,38 @@
       "en-US": {
         "name": "Exit Cloud Session When Idle",
         "help": "Cleanly exit the cloud game session and close the browser while waiting for the next scheduled task, avoiding wasted cloud minutes and idle disconnects"
+      }
+    }
+  },
+  "Screenshot": {
+    "_info": {
+      "zh-CN": {
+        "name": "截图方式",
+        "help": "安卓设备取帧方式。默认 ADB 逐帧截屏；scrcpy 通过设备端视频流取帧，稳定后延迟更低，连接失败时自动回退 ADB"
+      },
+      "en-US": {
+        "name": "Screenshot Method",
+        "help": "Frame capture method for Android devices. ADB takes a screencap per frame; scrcpy decodes a video stream from the device for lower latency and falls back to ADB if it can not start"
+      }
+    },
+    "Method": {
+      "zh-CN": {
+        "name": "取帧方式",
+        "help": "auto 与 ADB 相同，使用 adb screencap 逐帧截屏；scrcpy 通过 scrcpy-server 视频流持续解码并复用最新帧，适合真机或需要更低截图耗时的场景",
+        "option_i18n": {
+          "auto": "自动（ADB）",
+          "ADB": "ADB screencap",
+          "scrcpy": "scrcpy 视频流"
+        }
+      },
+      "en-US": {
+        "name": "Screenshot Method",
+        "help": "auto keeps the classic ADB screencap behavior; scrcpy streams H.264 from scrcpy-server and reuses the latest decoded frame for lower capture latency",
+        "option_i18n": {
+          "auto": "Auto (ADB)",
+          "ADB": "ADB screencap",
+          "scrcpy": "scrcpy video stream"
+        }
       }
     }
   },

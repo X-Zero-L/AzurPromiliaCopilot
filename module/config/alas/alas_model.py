@@ -8,7 +8,7 @@ import typing_extensions as e
 # This file was auto-generated, do not modify it manually. To generate:
 # ``` python -m module.config.gen ```
 
-LITERAL_Game_Platform = t.Literal['android', 'cloud_web']
+LITERAL_Game_Platform = t.Literal['android', 'cloud_web', 'scrcpy']
 LITERAL_Game_PackageName = t.Literal[
     'auto', 'com.manjuu.promilia', 'com.manjuu.promilia.bilibili', 'cn_bilibili_cloud', 'com.Yostar.AzurpromiliaJP',
     'custom',
@@ -34,3 +34,10 @@ class CloudGame(a.GroupBase):
     Quality: LITERAL_CloudGame_Quality = 'raw'
     Fps: LITERAL_CloudGame_Fps = '30'
     IdleExit: bool = True
+
+
+LITERAL_Screenshot_Method = t.Literal['auto', 'ADB', 'scrcpy']
+
+
+class Screenshot(a.GroupBase):
+    Method: LITERAL_Screenshot_Method = 'auto'

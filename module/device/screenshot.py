@@ -9,10 +9,12 @@ from alasio.base.timer import Timer
 from alasio.logger import logger
 
 from module.device.connection import Connection
+from module.device.resolution import SCREEN_SIZE, fit_to_screen
+from module.device.scrcpy import ScrcpyStream
 from module.exception import RequestHumanTakeover
 
-# The resolution every asset of APC is made on
-SCREEN_SIZE = (1280, 720)
+# Seconds to wait for the first frame of a newly started scrcpy stream
+SCRCPY_FIRST_FRAME_TIMEOUT = 10
 
 
 class ScreenshotFormatError(Exception):
@@ -92,22 +94,82 @@ class Screenshot(Connection):
         data = self.adb_exec_out('screencap -p', timeout=10)
         return decode_png(data)
 
+    def scrcpy_release(self, reset=False):
+        """
+        Stop the scrcpy-server session, the next screenshot starts a new one
+
+        Args:
+            reset (bool): Also clear the fallback state, so scrcpy is tried again
+        """
+        stream = self.__dict__.pop('_scrcpy_stream', None)
+        if stream is not None:
+            try:
+                stream.close()
+            except Exception as e:
+                logger.warning(f'Failed to close scrcpy stream: {type(e).__name__}: {e}')
+        if reset:
+            self._scrcpy_failed = False
+
+    def screenshot_scrcpy(self):
+        """
+        Latest frame of the scrcpy video stream, falls back to ADB when scrcpy can not start.
+
+        Returns:
+            np.ndarray: RGB image
+        """
+        if getattr(self, '_scrcpy_failed', False):
+            return self.screenshot_adb()
+        try:
+            stream = self.__dict__.get('_scrcpy_stream')
+            if stream is None or not stream.is_alive():
+                self.scrcpy_release()
+                stream = ScrcpyStream(self)
+                stream.start()
+                self.__dict__['_scrcpy_stream'] = stream
+            return stream.get_image(timeout=SCRCPY_FIRST_FRAME_TIMEOUT)
+        except Exception as e:
+            if isinstance(e, RequestHumanTakeover):
+                raise
+            logger.warning(f'scrcpy screenshot failed: {type(e).__name__}: {e}, fallback to ADB')
+            self.scrcpy_release()
+            self._scrcpy_failed = True
+            self.__dict__['_screenshot_method_name'] = 'ADB (scrcpy fell back)'
+            return self.screenshot_adb()
+
     @property
     def screenshot_method(self):
         try:
             return self.__dict__['screenshot_method']
         except KeyError:
             pass
-        method = self.config.Emulator_ScreenshotMethod
-        if method not in ('auto', 'ADB'):
+        # The mod-owned option is `Screenshot.Method`; the hidden `Emulator.ScreenshotMethod` defaults to auto
+        method = getattr(self.config, 'Screenshot_Method', 'auto')
+        if method is None:
+            method = 'auto'
+        if method in ('auto', 'ADB'):
+            # `auto` keeps the original ADB behavior, scrcpy is opt-in
+            func = self.screenshot_adb
+            name = 'ADB'
+        elif method == 'scrcpy':
+            func = self.screenshot_scrcpy
+            name = 'scrcpy'
+        else:
             logger.warning(f'ScreenshotMethod "{method}" is not available yet, use ADB')
-        func = self.screenshot_adb
+            func = self.screenshot_adb
+            name = 'ADB'
+        self.__dict__['_screenshot_method_name'] = name
         self.__dict__['screenshot_method'] = func
         return func
 
     @screenshot_method.setter
     def screenshot_method(self, value):
         self.__dict__['screenshot_method'] = value
+
+    @property
+    def screenshot_method_name(self):
+        if '_screenshot_method_name' not in self.__dict__:
+            _ = self.screenshot_method
+        return self.__dict__.get('_screenshot_method_name', 'ADB')
 
     def screenshot(self):
         """
@@ -120,6 +182,7 @@ class Screenshot(Connection):
         for _ in range(2):
             image = self.screenshot_method()
             image = self._handle_orientated_image(image)
+            image = self._normalize_screen(image)
             if self.check_screen_size(image) and self.check_screen_black(image):
                 break
 
@@ -149,6 +212,47 @@ class Screenshot(Connection):
         if orientation == 3:
             return cv2.rotate(image, cv2.ROTATE_90_CLOCKWISE)
         return image
+
+    def _normalize_screen(self, image):
+        """
+        Convert a landscape screenshot of any resolution to 1280x720 and remember the mapping.
+
+        Args:
+            image (np.ndarray):
+
+        Returns:
+            np.ndarray: RGB image in 1280x720 for landscape frames, unchanged for portrait frames
+        """
+        height, width = image.shape[:2]
+        normalized, transform = fit_to_screen(image)
+        self._screen_transform = transform
+        if transform is not None and (width, height) != SCREEN_SIZE:
+            if getattr(self, '_screen_fit_source', None) != (width, height):
+                self._screen_fit_source = (width, height)
+                crop_x, crop_y, crop_width, crop_height = transform.crop_box
+                logger.info(
+                    f'Auto fit {width}x{height} -> {SCREEN_SIZE[0]}x{SCREEN_SIZE[1]} '
+                    f'(16:9 center crop {crop_width}x{crop_height} at {crop_x},{crop_y}, '
+                    f'touch coordinates mapped to device)'
+                )
+        return normalized
+
+    def to_device_point(self, x, y):
+        """
+        Convert a logical 1280x720 click coordinate to the raw device display coordinate.
+
+        Args:
+            x (int, float):
+            y (int, float):
+
+        Returns:
+            tuple[int, int]:
+        """
+        transform = getattr(self, '_screen_transform', None)
+        if transform is None:
+            return x, y
+        x, y = transform.to_source(x, y)
+        return int(round(x)), int(round(y))
 
     def screenshot_interval_set(self, interval=None):
         """
