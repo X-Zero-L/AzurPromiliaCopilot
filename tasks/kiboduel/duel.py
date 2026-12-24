@@ -30,6 +30,7 @@ from module.ocr.keyword import normalize
 from module.ocr.ocr import Ocr
 from tasks.base.guide import read_guide
 from tasks.base.page import page_duel_center, page_training
+from tasks.base.popup import DUEL_MAP_BLANK
 from tasks.base.rescue import read_dialog
 from tasks.kibo.box_record import BoxRecord
 from tasks.kibo.keywords import KiboSpecies
@@ -102,9 +103,6 @@ MAP_ROW_TOP = 113
 MAP_ROW_PITCH = 60.5
 MAP_ROWS = 9
 OCR_DUEL_MAP = Ocr((190, 110, 285, 670), name='OCR_DUEL_MAP')
-# A spot of the map right of the duelist list (9 rows reach y 657): a tap there closes the panel of the duelist
-# selected (JP 12-18)
-DUEL_MAP_BLANK = ClickButton((300, 655, 330, 685), name='DUEL_MAP_BLANK')
 
 
 def map_name_area(index):
@@ -975,7 +973,7 @@ class KiboDuelUI(WorldInteract):
 
     def duel_map_leave(self):
         """
-        The return arrow of the map shows only while no duelist is selected: the panel goes with the back key.
+        The return arrow of the map shows only while no panel is open: the panel goes with the back key.
 
         Pages:
             in: page_duel_map
@@ -985,7 +983,8 @@ class KiboDuelUI(WorldInteract):
         for _ in self.loop(timeout=30):
             if not self.appear(DUEL_MAP_CHECK):
                 break
-            if not self.appear(DUEL_REGION_CHECK) and self.appear_then_click(MENU_BACK, interval=3):
+            if self.is_duel_map_free():
+                self.click_interval(MENU_BACK, interval=3)
                 continue
             if back.reached():
                 self.duel_map_deselect()
@@ -1009,25 +1008,29 @@ class KiboDuelUI(WorldInteract):
             out: page_duel_map
         """
         logger.hr('Duel region claim', level=2)
+        area = self.duel_map_area()
         claimed = 0
         opened = False
-        tapped = False
-        # The showcase of a claimed kibo comes up seconds after the tap, the panel stays under it
+        taps = 0
+        opening = Timer(10).start()
+        # The list of the reward comes up a moment after the tap, the showcase of its kibo up to 3 s after that list.
+        # The panel stays under them
         settled = Timer(4, count=3).start()
         for _ in self.loop(timeout=90):
             if self.appear(GET_PET_CHECK):
                 self.appear_then_click(GET_PET_CLOSE, interval=2)
-                settled.reset()
+                settled = Timer(4, count=3).start()
                 continue
             if self.handle_reward():
-                settled.reset()
+                settled = Timer(4, count=3).start()
                 continue
             if self.appear(DUEL_REGION_CHECK):
                 opened = True
                 self.claims_forget(DUEL_REGION_CLAIM, pages=(GET_REWARD, GET_PET_CLOSE))
                 if self.appear_then_click(DUEL_REGION_CLAIM, interval=3):
                     claimed += 1
-                    settled.reset()
+                    # The reward is still to come
+                    settled = Timer(10, count=3).start()
                     continue
                 if self.appear(DUEL_REGION_CLAIM):
                     settled.reset()
@@ -1038,26 +1041,29 @@ class KiboDuelUI(WorldInteract):
                 continue
             settled.reset()
             if self.appear(DUEL_MAP_CHECK):
-                if self.appear_then_click(DUEL_REGION_DOT, interval=3):
-                    tapped = True
+                # The first opening took over 2.5 s on JP (12-25), a second tap would land on an emblem of the panel
+                if taps < 3 and self.appear_then_click(DUEL_REGION_DOT, interval=5):
+                    taps += 1
+                    opening.reset()
                     continue
-                # No red dot, nothing to claim; a dot tapped opens the panel in a moment
-                if not opened and not tapped:
+                # No red dot, nothing to claim
+                if not taps or opening.reached():
                     break
-        # The panel goes with the back key; over it MENU_BACK seems to show but does nothing
-        back = Timer(3)
-        for _ in self.loop(timeout=20):
-            if not self.appear(DUEL_REGION_CHECK):
-                break
-            if back.reached():
-                self.device.key_back()
-                back.reset()
         logger.attr('DuelRegionClaimed', claimed)
+        # The title out of sight is no panel closed: the reward may cover it (12-24, the panel stayed open under the
+        # reward and the task tapped at the covered arrow for two minutes)
+        if (opened or taps) and not self.duel_map_panel_close() and self.duel_map_open():
+            if self.duel_map_panel_close() and area:
+                self.duel_map_area_goto(area)
         return claimed
 
     def duel_map_panel_close(self):
         """
-        Close the panel of the duelist selected, the back key does; the emblem and the return arrow show then.
+        Close the panel over the map: of the duelist selected or 地区等级, the back key does. The emblem and the return
+        arrow show then, nothing else tells that it is closed. The reward of a region level may still come up over it.
+
+        Returns:
+            bool: If the map shows without a panel, False if it was left
 
         Pages:
             in: page_duel_map
@@ -1065,15 +1071,29 @@ class KiboDuelUI(WorldInteract):
         """
         # One back key per 3 s: a second one before the arrow shows leaves the map for 奇波对决中心
         back = Timer(3)
+        # The kibo of a reward shows up to 3 s after the list of the reward is closed, with neither page in between
+        away = Timer(8, count=5).start()
         # The tutorial of the first visit has twelve steps, a bubble without a button goes on with any tap
         for _ in self.loop(timeout=60):
+            if self.appear(GET_PET_CHECK):
+                self.appear_then_click(GET_PET_CLOSE, interval=2)
+                away.reset()
+                back.reset()
+                continue
+            if self.handle_reward():
+                away.reset()
+                back.reset()
+                continue
             if not self.appear(DUEL_MAP_CHECK):
-                logger.warning('Duel map left while closing its panel')
-                return False
+                if self.ui_page_appear(page_duel_center) or away.reached():
+                    logger.warning('Duel map left while closing its panel')
+                    return False
+                continue
+            away.reset()
             if self.handle_guide():
                 back.reset()
                 continue
-            if self.appear(MENU_BACK) and not self.appear(DUEL_REGION_CHECK):
+            if self.is_duel_map_free():
                 return True
             if back.reached():
                 self.duel_map_deselect()

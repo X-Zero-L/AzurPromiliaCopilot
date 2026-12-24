@@ -519,7 +519,7 @@ class UI(RescueHandler):
             return False
         if self.handle_duel_leftover():
             return True
-        if self.handle_duel_region():
+        if self.handle_duel_panel():
             return True
         if self.handle_world_revive():
             return True

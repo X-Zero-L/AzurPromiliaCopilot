@@ -2,19 +2,25 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from alasio.base.image.imfile import image_load
 from alasio.base.timer import Timer
 from alasio.testing.screenshot import image
 
 from assets.kiboduel.asset import (
     DUEL_CENTER_CHECK, DUEL_CHECK, DUEL_DEFEAT, DUEL_FIRST, DUEL_GOTO_MAP, DUEL_MAP_CHECK,
     DUEL_PAUSE, DUEL_RETRY, DUEL_VICTORY, DUEL_VICTORY_EXIT)
+from module.base.lang import set_game_lang
+from module.config.config import Config
 from tasks.base.page import page_duel_center, page_duel_map, page_duel_victory, page_main
+from tasks.base.popup import DUEL_MAP_BLANK
 from tasks.kibo.box_record import BoxKibo, BoxRecord
 from tasks.kiboduel.duel import OCR_FIRST_LARGE, OCR_FIRST_NAME, hand_card, levels_filled, parse_level
 from tasks.kiboduel.keywords import DuelArea, DuelStage
 from tasks.kiboduel.kiboduel import KiboDuel
 from tasks.kiboduel.plan import choose_stage, stage_of
 from tasks.kiboduel.record import DuelRecord
+from tests.home.test_sale import collection
+from tests.sim import SimDevice
 
 
 class FakeFile:
@@ -248,57 +254,70 @@ def test_choose_stage():
     assert choose_stage([(name, True) for name, _ in rows], 1, record, now=0) is None
 
 
-class RegionPanel(KiboDuel):
-    """The panel 地区等级 with `claims` levels to claim, each shows its kibo `pet_after` seconds later (0: no kibo)"""
+class RegionDevice(SimDevice):
+    """
+    The duel map with the panel 地区等级, drawn with real frames: 领取 brings the list of the reward `reward_after`
+    seconds later, closing it brings the kibo after 2.6 s, the panel lies open under both. Times of the owner's log
+    of 12-24, where the list came up while the back key was pressed.
+    """
 
-    def __init__(self, clock, claims, pet_after):
-        self.clock = clock
+    def __init__(self, clock, claims=1, reward_after=0.35, back_key=True, state='map'):
         self.claims = claims
-        self.pet_after = pet_after
-        self.panel = claims > 0
-        self.pet = False
-        self.pet_at = None
-        # Left while a kibo was still to come
-        self.left = False
-        self.clicked = {}
-        self.device = SimpleNamespace(key_back=self.key_back)
+        self.reward_after = reward_after
+        # JP 1.0.0 ignores the back key on this map
+        self.back_key = back_key
+        self.state = state
+        # Pages still to come: (time, state)
+        self.coming = []
+        # Clicks and keys for the page below, while a reward is on its way or shown
+        self.too_early = []
+        closed = frame('kiboduel/map_village_closed.webp')
+        claim = frame('kiboduel/region_claim.webp')
+        self.frames = {
+            'map': closed, 'map_dot': closed.copy(), 'panel_claim': claim, 'panel': claim.copy(),
+            'reward': frame('base/popup_get_reward.webp'), 'pet': frame('kibo/get_pet.webp'),
+            'center': frame('kiboduel/center.webp'), 'between': np.zeros_like(claim)}
+        # No level to claim: no red dot on the emblem, no yellow button
+        self.frames['map'][85:115, 1215:1245] = self.frames['map'][85:115, 1185:1215]
+        self.frames['panel'][632:698, 835:1215] = self.frames['panel'][560:626, 835:1215]
+        super().__init__(clock)
 
-    def loop(self, timeout=None, **kwargs):
-        end = self.clock.perf_counter() + timeout
-        while self.clock.perf_counter() < end:
-            self.clock.sleep(0.35)
-            if self.pet_at is not None and self.clock.perf_counter() > self.pet_at:
-                self.pet, self.pet_at = True, None
-            yield
+    def render(self):
+        if self.coming and self.clock.now >= self.coming[0][0]:
+            self.state = self.coming.pop(0)[1]
+        if self.state in ('map', 'panel') and self.claims:
+            return self.frames[{'map': 'map_dot', 'panel': 'panel_claim'}[self.state]]
+        return self.frames[self.state]
 
-    def key_back(self):
-        self.left = self.left or self.pet_at is not None or self.pet
-        self.panel = False
-
-    def handle_reward(self, **kwargs):
-        return False
-
-    def appear(self, button, interval=0, **kwargs):
-        name = button.name
-        if self.pet:
-            return name == 'GET_PET_CHECK' or name == 'GET_PET_CLOSE'
-        if self.panel:
-            return name in ('DUEL_REGION_CHECK', 'DUEL_MAP_CHECK') or (
-                name == 'DUEL_REGION_CLAIM' and self.claims > 0 and self.pet_at is None)
-        return name == 'DUEL_MAP_CHECK'
-
-    def appear_then_click(self, button, interval=0, **kwargs):
-        now = self.clock.perf_counter()
-        if not self.appear(button) or now - self.clicked.get(button.name, -99) < interval:
-            return False
-        self.clicked[button.name] = now
-        if button.name == 'GET_PET_CLOSE':
-            self.pet = False
-        elif button.name == 'DUEL_REGION_CLAIM':
+    def on_click(self, button):
+        if self.state in ('reward', 'pet') or self.coming:
+            closes = {'reward': 'GET_REWARD', 'pet': 'GET_PET_CLOSE'}.get(self.state)
+            if button.name != closes:
+                self.too_early.append(button.name)
+            elif self.state == 'reward':
+                self.state = 'between'
+                self.coming.append((self.clock.now + 2.6, 'pet'))
+            else:
+                self.state = 'panel'
+        elif self.state == 'map' and button.name == 'DUEL_REGION_DOT':
+            self.state = 'panel'
+        elif self.state == 'map' and button.name == 'MENU_BACK':
+            self.state = 'center'
+        elif self.state == 'panel' and button.name == 'DUEL_REGION_CLAIM':
             self.claims -= 1
-            if self.pet_after:
-                self.pet_at = now + self.pet_after
-        return True
+            self.coming.append((self.clock.now + self.reward_after, 'reward'))
+        elif self.state == 'panel' and button.name == 'DUEL_MAP_BLANK':
+            self.state = 'map'
+
+    def on_key_back(self):
+        if self.state in ('reward', 'pet') or self.coming:
+            self.too_early.append('KEY_BACK')
+        elif self.back_key:
+            self.state = {'panel': 'map', 'map': 'center'}.get(self.state, self.state)
+
+
+def frame(file):
+    return image_load(collection(file))
 
 
 class TestDuelRegion:
@@ -321,25 +340,80 @@ class TestDuelRegion:
         assert main.appear(DUEL_REGION_CHECK)
         assert main.appear(DUEL_REGION_CLAIM)
 
-    @pytest.mark.parametrize('claims, pet_after', [(0, 0), (1, 0), (1, 3), (2, 3)])
-    def test_claim_waits(self, clock, claims, pet_after):
-        # 12-24: the kibo of the reward came up after the claim had gone on, the panel was open under it
-        region = RegionPanel(clock, claims, pet_after)
-        assert region.duel_region_claim() == claims
-        assert not region.left
-        assert not region.panel and not region.pet
+    def test_panel_jp(self):
+        """エリアレベル with its grey 未達成: the pictures without text are those of CN"""
+        from assets.kiboduel.asset import DUEL_REGION_CHECK, DUEL_REGION_CLAIM
+        set_game_lang('jp')
+        try:
+            device = SimDevice()
+            device.set_image(frame('kiboduel/jp_region_level.webp'))
+            main = KiboDuel(Config('template'), device=device)
+            assert main.appear(DUEL_MAP_CHECK) and main.appear(DUEL_REGION_CHECK)
+            assert not main.appear(DUEL_REGION_CLAIM)
+            assert not main.is_duel_map_free()
+        finally:
+            set_game_lang('cn')
 
-    @image('kiboduel/region_claim.webp')
-    def test_left_open(self, main: KiboDuel):
-        # The return arrow does nothing over the panel
-        backs = []
-        main.device.key_back = lambda: backs.append(1)
-        assert main.handle_duel_region()
-        assert backs == [1]
+    @pytest.mark.parametrize('back_key', [True, False])
+    @pytest.mark.parametrize('claims, reward_after', [(0, 0), (1, 0.35), (1, 2), (1, 6), (2, 0.35)])
+    def test_claim_waits(self, clock, claims, reward_after, back_key):
+        # 12-24: the back key went out 0.35 s after 领取 and was lost on the reward, the panel stayed open under it
+        device = RegionDevice(clock, claims, reward_after, back_key)
+        main = KiboDuel(Config('template'), device=device)
+        assert main.duel_region_claim() == claims
+        assert device.too_early == []
+        assert device.state == 'map' and not device.coming
 
-    @image('kiboduel/map_village_closed.webp')
-    def test_nothing_open(self, main: KiboDuel):
-        assert not main.handle_duel_region()
+    @pytest.mark.parametrize('state', ['pet', 'reward'])
+    def test_reward_over_the_panel(self, clock, state):
+        """Closed is not what is out of sight"""
+        device = RegionDevice(clock, claims=0, state=state)
+        assert KiboDuel(Config('template'), device=device).duel_map_panel_close()
+        assert device.state == 'map' and device.too_early == []
+
+    def test_map_left(self, clock):
+        device = RegionDevice(clock, claims=0, state='center')
+        now = clock.now
+        assert not KiboDuel(Config('template'), device=device).duel_map_panel_close()
+        assert clock.now - now < 2
+
+    @pytest.mark.parametrize('back_key', [True, False])
+    def test_way_out(self, clock, back_key):
+        """The page graph gets out of a map with a panel open, whatever task left it so"""
+        device = RegionDevice(clock, claims=0, back_key=back_key, state='panel')
+        main = KiboDuel(Config('template'), device=device)
+        main.ui_goto(page_duel_center)
+        assert device.state == 'center'
+        assert [str(b) for b in device.clicks].count('MENU_BACK') <= 3
+
+    @pytest.mark.parametrize('file', ['region_claim', 'map_tier1', 'jp_duel_map'])
+    def test_left_open(self, file):
+        """地区等级 and the duelist selected"""
+        set_game_lang('jp' if file.startswith('jp') else 'cn')
+        try:
+            device = SimDevice()
+            device.set_image(frame(f'kiboduel/{file}.webp'))
+            main = KiboDuel(Config('template'), device=device)
+            assert main.handle_duel_panel()
+            assert not main.handle_duel_panel(), 'one try per interval'
+            main.interval_clear(DUEL_MAP_BLANK)
+            assert main.handle_duel_panel()
+        finally:
+            set_game_lang('cn')
+        assert device.keys == ['BACK'] and [str(b) for b in device.clicks] == ['DUEL_MAP_BLANK']
+
+    @pytest.mark.parametrize('file', ['map_village_closed', 'map_floris', 'map_sprout_done', 'center'])
+    def test_nothing_open(self, file):
+        """map_sprout_done: the white arrow is not seen on the bright map under it, the emblem of the area is"""
+        device = SimDevice()
+        device.set_image(frame(f'kiboduel/{file}.webp'))
+        main = KiboDuel(Config('template'), device=device)
+        assert not main.handle_duel_panel()
+        assert file == 'center' or main.is_duel_map_free()
+
+    def test_blank_is_no_button_of_the_showcase(self):
+        """The kibo of a reward may come up while the free map is tapped: 一键放生 stands at y 616-657"""
+        assert DUEL_MAP_BLANK.area[1] > 660
 
 
 def test_tier_of():

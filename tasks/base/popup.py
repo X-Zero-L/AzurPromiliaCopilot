@@ -4,7 +4,7 @@ from alasio.base.timer import Timer
 from alasio.ext.cache import cached_property
 from alasio.logger import logger
 
-from assets.base.page.asset import MENU_CLOSE
+from assets.base.page.asset import MENU_BACK, MENU_CLOSE
 from assets.base.popup.asset import (
     ADVENTURE_MAP_CHECK,
     APPEARANCE_CHECK,
@@ -25,8 +25,8 @@ from assets.base.popup.asset import (
 from assets.explore.asset import EXPLORE_PANEL_CHECK, MG_DRAWER_HEADER_JP
 from assets.freebies.asset import SIGNIN_CHECK
 from assets.kiboduel.asset import (
-    DUEL_FORFEIT_CHECK, DUEL_FORFEIT_CONFIRM, DUEL_GUIDE_DRAG, DUEL_GUIDE_NEXT, DUEL_GUIDE_REPLACE, DUEL_LEVEL_UP,
-    DUEL_PAUSE, DUEL_REGION_CHECK)
+    DUEL_AREA_FLORIS, DUEL_AREA_SPROUT, DUEL_AREA_VILLAGE, DUEL_FORFEIT_CHECK, DUEL_FORFEIT_CONFIRM, DUEL_GUIDE_DRAG,
+    DUEL_GUIDE_NEXT, DUEL_GUIDE_REPLACE, DUEL_LEVEL_UP, DUEL_MAP_CHECK, DUEL_PAUSE)
 from assets.map.control.asset import MOUNT_ROULETTE_CHECK, SNACK_BAG_CHECK, SNACK_BAG_CLOSE
 from assets.story.asset import (
     STORY_AUTO, STORY_HIDE, STORY_REMIND_OFF, STORY_SKIP, STORY_SKIP_QUESTION, STORY_SUMMARY_CHECK)
@@ -50,6 +50,9 @@ GUIDE_CARD_NEXT = ClickButton((1105, 295, 1155, 340), name='GUIDE_CARD_NEXT')
 STORY_SUMMARY_SKIP = '跳过剧情'
 # Seconds the tick on 本次登录不再提示 may take to show, then the question is confirmed as it is
 STORY_REMIND_WAIT = 5
+# A spot of the duel map right of the list of duelists (9 rows reach y 657): a tap there closes a panel of the map (JP
+# 12-18). Under the row with 一键放生 of a kibo's showcase (y 616-657), which can come up over the panel at that moment
+DUEL_MAP_BLANK = ClickButton((300, 668, 330, 694), name='DUEL_MAP_BLANK')
 # 返回 of the page that shows a new 外观, left of 前往更换
 APPEARANCE_BACK = ClickButton((800, 638, 994, 668), name='APPEARANCE_BACK')
 # Full-screen overlays with "点击空白处继续" / "点击空白处关闭" at bottom-center (e.g. 普罗米利亚奇波乘骑天赋)
@@ -121,6 +124,9 @@ MOUNT_ROULETTE_DISMISS = ClickButton((880, 160, 960, 220), name='MOUNT_ROULETTE_
 
 
 class PopupHandler(ModuleBase):
+    # Tries in a row to close the panel over the duel map
+    duel_panel_tries = 0
+
     def handle_reward(self, interval=2):
         """
         The "获得" popup that lists obtained items, closed by clicking the blank area below
@@ -448,19 +454,39 @@ class PopupHandler(ModuleBase):
             return True
         return False
 
-    def handle_duel_region(self, interval=3):
+    def is_duel_map_free(self):
         """
-        The panel 地区等级 left open over the duel map: MENU_BACK seems to show on it but does nothing, the back key
-        closes it.
+        Returns:
+            bool: If no panel lies over the right side of the duel map. The return arrow is white and not seen on a
+                bright map, the emblem of the area at the bottom right is
+
+        Pages:
+            in: page_duel_map
+        """
+        return any(self.appear(b) for b in (MENU_BACK, DUEL_AREA_SPROUT, DUEL_AREA_VILLAGE, DUEL_AREA_FLORIS))
+
+    def handle_duel_panel(self, interval=3):
+        """
+        A panel left open over the duel map (地区等级, the duelist selected) covers the return arrow of the map, and the
+        page graph would tap at the covered arrow until GameTooManyClickError (12-24, 27 taps). The back key and a tap
+        on the free map in turn: JP 1.0.0 ignores the back key on this map, the tap closed 地区等级 there (12-25).
 
         Returns:
-            bool: If closed
+            bool: If tried to close one
         """
-        if self.appear(DUEL_REGION_CHECK, interval=interval):
-            logger.info('Duel region panel left open: close it')
+        if not self.appear(DUEL_MAP_CHECK) or self.is_duel_map_free():
+            self.duel_panel_tries = 0
+            return False
+        if not self.interval_is_reached(DUEL_MAP_BLANK, interval=interval):
+            return False
+        self.interval_reset(DUEL_MAP_BLANK, interval=interval)
+        logger.info('A panel is left open over the duel map: close it')
+        if self.duel_panel_tries % 2:
+            self.device.click(DUEL_MAP_BLANK)
+        else:
             self.device.key_back()
-            return True
-        return False
+        self.duel_panel_tries += 1
+        return True
 
     @cached_property
     def click_blank_timer(self):

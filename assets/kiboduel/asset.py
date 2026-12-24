@@ -400,22 +400,24 @@ DUEL_PAUSE = Asset(
         ),
     )
 )
-# Title 地区等级 of the region level panel of the duel map
+# Left end of the line under the title of the region level panel of the duel map (地区等级). No text: CN and JP
 DUEL_REGION_CHECK = Asset(
     path=_path_, name='DUEL_REGION_CHECK',
     template=lambda: (
         Template(
-            area=(978, 57, 1075, 80), color=(185, 181, 176)
+            area=(808, 82, 850, 98), color=(233, 228, 221)
             # source='~d3_region.webp'
         ),
     )
 )
-# 领取, the yellow button of the region level panel once the level is reached (尚未达成 before)
+# The yellow button of the region level panel once the level is reached (领取), its left end. No text: CN and JP. It is dark grey before (尚未达成)
 DUEL_REGION_CLAIM = Asset(
     path=_path_, name='DUEL_REGION_CLAIM',
+    button=(900, 650, 1150, 680),
+    match=Template.match_template_color,
     template=lambda: (
         Template(
-            area=(1003, 655, 1048, 676), color=(187, 160, 83)
+            area=(844, 640, 890, 691), color=(236, 214, 129)
             # source='~d3_region.webp'
         ),
     )
