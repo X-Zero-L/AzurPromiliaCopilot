@@ -54,6 +54,46 @@ def ctc_scores(output, table, sizes):
     return result
 
 
+def ctc_places(output, indices):
+    """
+    Where each character of a line that was read stands: the likeliest way through the steps
+
+    Args:
+        output (np.ndarray): Likelihood of each character at each step, (steps, characters), the blank is 0
+        indices (np.ndarray): Of the line, as a row of _encoded()
+
+    Returns:
+        list[float]: Per character the middle of the steps that show it, .5 is that of the first step. Empty if the line
+            is longer than the steps
+    """
+    steps = np.log(output[:, indices] + 1e-9)
+    count, size = steps.shape
+    best = np.full(size, -np.inf)
+    best[:2] = steps[0, :2]
+    # Past the blank between two characters, unless they are the same
+    jump = np.zeros(size, bool)
+    jump[3::2] = indices[3::2] != indices[1:-2:2]
+    came = np.zeros((count, size), np.int64)
+    for step in range(1, count):
+        ways = np.stack([best, np.append(-np.inf, best[:-1]),
+                         np.where(jump, np.append((-np.inf, -np.inf), best[:-2]), -np.inf)])
+        came[step] = ways.argmax(axis=0)
+        best = ways.max(axis=0) + steps[step]
+    at = size - 1 if best[-1] >= best[-2] else size - 2
+    if not np.isfinite(best[at]):
+        return []
+    way = np.zeros(count, np.int64)
+    for step in range(count - 1, -1, -1):
+        way[step] = at
+        at -= came[step][at]
+    places = []
+    for char in range(1, size, 2):
+        shown = np.where(way == char)[0]
+        weight = output[shown, indices[char]] + 1e-9
+        places.append(float(((shown + .5) * weight).sum() / weight.sum()))
+    return places
+
+
 def _ctc_forward(steps, table, sizes):
     low = CTC_NONE
     state = np.full(table.shape, low)
@@ -139,6 +179,29 @@ class OcrModel:
         text = recognizer.postprocess_op(output)[0][0][0]
         own = ctc_scores(output[0], *_encoded(recognizer.postprocess_op, (text,)))[0] if text else CTC_NONE
         return text, float(own), ctc_scores(output[0], *_encoded(recognizer.postprocess_op, lines))
+
+    def rec_places(self, image, line):
+        """
+        Args:
+            image (np.ndarray): RGB image of a single line
+            line (str): What stands there, by rec_among()
+
+        Returns:
+            list[float]: Middle of each character of the line, px of the image. Empty if the model does not know one
+        """
+        recognizer = self.engine._load_rec_model()
+        height, width = image.shape[:2]
+        _, model_height, model_width = recognizer.rec_image_shape[:3]
+        ratio = max(model_width / model_height, width / height)
+        batch = recognizer.resize_norm_img(image, ratio)[None]
+        with self._lock:
+            output = recognizer.session(batch.astype(np.float32))
+        table, sizes = _encoded(recognizer.postprocess_op, (line,))
+        if not sizes[0]:
+            return []
+        # Of the picture that the model gets, wider than the line, one step is as wide as the next
+        step = ratio * height / output[0].shape[0]
+        return [place * step for place in ctc_places(output[0], table[0])]
 
     def det_rec(self, image):
         """

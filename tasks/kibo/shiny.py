@@ -76,6 +76,13 @@ NAME_MIDDLE_JP = {True: -14.9}
 NAME_GLYPH = 7.5
 NAME_GLYPH_JP = 6.5
 NAME_WIDE = 3.
+# Flowers and the text of a tracker beside the name are white strokes too and make the line wider: then the glyphs of
+# the name alone tell where it stands, on 23 of the 32 plates refused for the place at 12-25 19:23. Middle of the first
+# and the last one, how far it may be off as NAME_OFF_LEFT and NAME_OFF: on 115 plates that were read -2.6 to 1.7, some
+# .7 farther right than by the strokes. A hidden tag moves it 7.5 to the right, and 2.4 on a plate without the icon that
+# has a light where that would be. And px from one glyph to the next, 6.2 to 8.9 on the same plates
+NAME_OFF_GLYPHS = (-3.6, 1.)
+NAME_PITCH = (6., 9.2)
 # The name is white, whatever shines through: difference of the channels
 NAME_COLOUR = 70
 # How much the plate is enlarged, and the widest gap between two glyphs then
@@ -183,9 +190,9 @@ def _name_line(image, plate):
     The name line of a plate enlarged, its glyphs are 8 px high on a far one and read badly as they are.
 
     Returns:
-        tuple[tuple, float, float, bool]: Where the glyphs of the line are on the screen, their width, how far their
-            middle is off the middle of a plate, both on a plate of normal size, and if the icon is proven or surely
-            not there
+        tuple[tuple, float, float, bool, float]: Where the glyphs of the line are on the screen, their width, how far
+            their middle is off the middle of a plate, both on a plate of normal size, if the icon is proven or surely
+            not there, and that middle from the icon
         str: Why there is none: no glyphs, or the icon or the colour of the name is not that of an ordinary kibo
     """
     x, y = plate.icon
@@ -224,7 +231,7 @@ def _name_line(image, plate):
         return 'colour'
     box = [int(round(value / NAME_ZOOM * plate.scale)) for value in (first - 6, line.start, last + 7, line.stop)]
     box = (x + left + max(box[0], 0), y + top + box[1], x + left + box[2], y + top + box[3])
-    return box, (last - first + 1) / NAME_ZOOM, ((first + last) / 2 - centre) / NAME_ZOOM, sure
+    return box, (last - first + 1) / NAME_ZOOM, ((first + last) / 2 - centre) / NAME_ZOOM, sure, middle
 
 
 class OcrPlateSpecies(Ocr):
@@ -255,6 +262,36 @@ class OcrPlateSpecies(Ocr):
         fit, sure = float(fits[order[0]]), float(fits[order[0]] - next(others))
         self._log(f'{text}, {best} {fit:.1f}, {own - fit:.1f} behind the text, {sure:.1f} before the next', start)
         return text, best, fit, own - fit, sure
+
+
+def _is_name_in_place(image, plate, box, name, middle, sure):
+    """
+    If the glyphs of the name themselves stand where those of a name without a tag do. Only on CN, there are too few
+    plates of JP
+
+    Args:
+        image: Screenshot, RGB
+        plate (KiboPlate): Its scale is that of plate_scale()
+        box (tuple): Of the line, by _name_line()
+        name (str): That fits it best
+        middle (float): Where the middle of a name is on such a plate, from the icon
+        sure (bool): If the icon is proven or surely not there
+
+    Returns:
+        bool:
+    """
+    if game_lang() == 'jp' or len(name) < 2:
+        return False
+    line = OcrPlateSpecies(box, plate.scale)
+    places = OCR_MODEL.rec_places(line.pre_process(crop(image, box, copy=False)), name)
+    if not places:
+        return False
+    first, last = ((box[0] + place / line.zoom - plate.icon[0]) / plate.scale for place in (places[0], places[-1]))
+    off = (first + last) / 2 - middle
+    pitch = (last - first) / (len(places) - 1)
+    logger.info(f'Plate {name}: its glyphs {off:+.1f} off the middle, {pitch:.1f} apart')
+    return (NAME_OFF_GLYPHS[0] <= off <= (NAME_OFF_GLYPHS[1] if sure else NAME_OFF_ICON)
+            and NAME_PITCH[0] <= pitch <= NAME_PITCH[1])
 
 
 @lru_cache(maxsize=4)
@@ -291,7 +328,7 @@ def plate_reading(image, plate, names):
     found = _name_line(image, plate)
     if isinstance(found, str):
         return 0, '', found
-    box, width, off, sure = found
+    box, width, off, sure, middle = found
     text, name, fit, behind, before = OcrPlateSpecies(box, plate.scale).ocr_among(image, names)
     if fit < NAME_FIT or before < NAME_SURE:
         return 0, text, 'text'
@@ -305,8 +342,8 @@ def plate_reading(image, plate, names):
         return 0, name, 'text'
     glyph = NAME_GLYPH_JP if jp else NAME_GLYPH
     left = NAME_OFF if jp else NAME_OFF_LEFT
-    if (not -left <= off <= (NAME_OFF if sure else NAME_OFF_ICON)
-            or abs(width - len(name) * glyph) > NAME_WIDE):
+    if (not (-left <= off <= (NAME_OFF if sure else NAME_OFF_ICON) and abs(width - len(name) * glyph) <= NAME_WIDE)
+            and not _is_name_in_place(image, plate, box, name, middle, sure)):
         logger.info(f'Plate {name}: {width:.0f} wide, {off:+.1f} off the middle, icon proven: {sure}, something may '
                     f'stand before the name')
         return 0, name, 'place'
