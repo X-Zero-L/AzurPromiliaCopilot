@@ -164,6 +164,7 @@ def charged_roll(ui, timeout=6., charge=None, fits=None):
     builder.send()
     target = CHARGE if charge is None else charge
     peak = 0.
+    without = 0
     fill = None
     wait = 0.
     clock = Timer(timeout).start()
@@ -177,7 +178,8 @@ def charged_roll(ui, timeout=6., charge=None, fits=None):
             last = now
             fill = gauge_fill(ui.device.image)
             if fill is None:
-                if not peak and now > NO_GAUGE:
+                without += 1
+                if not peak and now > NO_GAUGE and without > 2:
                     logger.warning('T19: no gauge while the button is held')
                     cancelled = True
                     break

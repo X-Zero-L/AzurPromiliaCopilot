@@ -368,6 +368,7 @@ class Round:
         self.ui.is_in_main.return_value = False
         self.ui.appear.return_value = True
         self.ui._mg_is_challenge_hud.return_value = True
+        self.ui.loop.side_effect = lambda **kw: iter(range(6))
         self.pushed = False
 
         def rear_view(ui, yaw, total, left, knocked, reference, spec, released):
@@ -463,8 +464,29 @@ def test_she_stays_where_she_was_when_the_game_did_not_take_the_roll(monkeypatch
 def test_no_charge_when_the_push_ended_the_round(monkeypatch):
     game = Round(monkeypatch, [(0, 3, 27., 'a')], [30.])
     game.ui._mg_is_challenge_hud.return_value = False
+    game.ui.is_in_main.side_effect = [True, True]
     assert game.play() == ('finish', 0, None)
     assert not game.of('roll')
+
+
+def test_one_look_without_the_button_ends_nothing(monkeypatch):
+    game = Round(monkeypatch, [(0, 3, 27., 'a'), (2, 2, 27., 'b'), (3, 1, 27., 'c')], [30.] * 3)
+    shown = iter([False, False, True] + [True] * 9)
+    game.ui._mg_is_challenge_hud.side_effect = lambda: next(shown)
+    assert game.play() == ('finish', 3, True)
+    assert len(game.of('roll')) == 3
+
+
+def test_a_charge_without_a_gauge_is_no_roll(monkeypatch):
+    game = Round(monkeypatch, [(0, 3, 27., 'a'), (0, 3, 27., None), (2, 2, 27., 'b'), (3, 1, 27., 'c')], [30.] * 8,
+                 [(1., 1.)] * 8)
+    # Five times nothing is seen of the gauge
+    charged, first = plan.charged_roll, iter([False] * 5)
+    monkeypatch.setattr(plan, 'charged_roll', lambda ui, **kw: charged(ui, **kw) and next(first, True))
+    assert game.play() == ('finish', 3, True)
+    # The next view is one of the same roll, from where she stands
+    assert [left for _, left, _, _ in game.of('view')] == [3, 3, 2, 1]
+    assert game.of('view')[1][3] is None and game.of('place')[6][1] == (1., 1.)
 
 
 def test_all_down_ends_the_round(monkeypatch):
@@ -497,9 +519,9 @@ def test_without_a_view_three_stars_are_kept_by_a_weak_roll(monkeypatch):
 
 
 def test_no_push_and_no_charge_once_the_launch_is_gone(monkeypatch):
-    # The cross did not cancel the roll
+    # The cross did not cancel the roll: no launch on any look after it
     game = Round(monkeypatch, [(0, 3, 27., 'a'), (4, 2, 27., 'b'), (5, 1, 27., 'c')], [50., 30., 30.])
-    shown = iter((True, False, True, True, True, True))
+    shown = iter([True] + [False] * 6 + [True] * 5)
     game.ui._mg_is_challenge_hud.side_effect = lambda: next(shown)
     assert game.play() == ('finish', 5, True)
     assert len(game.of('roll')) == 3 and game.of('rolled')[0][1] == 77.

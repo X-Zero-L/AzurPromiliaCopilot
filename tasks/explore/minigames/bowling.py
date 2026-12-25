@@ -552,15 +552,14 @@ def _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place=(0., 0.)):
         place: Metres east and north of the launch where she stands
 
     Returns:
-        tuple[float, float] | None: Where she rolled from, None if there was no roll: the launch was gone
+        tuple[bool, tuple[float, float]]: If there was a roll, and where she stands
     """
     from tasks.explore.minigames.bowling_plan import (ENOUGH, PUSH, PUSH_GOES, SAFE_CHARGE, SAME_LANE, charged_roll,
                                                       turn_to)
     from tasks.explore.minigames.bowling_view import barrel_place
 
     if weak:
-        charged_roll(ui, charge=SAFE_CHARGE)
-        return place
+        return charged_roll(ui, charge=SAFE_CHARGE), place
     lane = None
     for enough in ENOUGH:
         before = lane
@@ -569,9 +568,9 @@ def _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place=(0., 0.)):
                     f'{after:.1f} down after it, {stays:.0%} inside')
         turn_to(ui, lane, yaw, PUSH)
         ui._mg_settle(.5)
-        if not _launch_shown(ui):
+        if not _launch_there(ui):
             logger.warning(f'T19 pl={spec.id}: the launch is gone, no roll')
-            return None
+            return False, place
         angle = math.radians(lane)
         place = place[0] + PUSH_GOES * math.sin(angle), place[1] + PUSH_GOES * math.cos(angle)
         seen = barrel_place(ui.device.image, spec, yaw, place, knocked)
@@ -591,14 +590,17 @@ def _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place=(0., 0.)):
 
         # Work it out before the charge
         rolls.share(place, lane)
-        if charged_roll(ui, fits=fits):
+        went = charged_roll(ui, fits=fits)
+        if went:
             break
         ui._mg_settle(.5)
-        if not _launch_shown(ui):
+        if not _launch_there(ui):
             logger.warning(f'T19 pl={spec.id}: the cancelled roll went')
+            went = True
             break
-    rolls.rolled(place, way)
-    return place
+    if went:
+        rolls.rolled(place, way)
+    return went, place
 
 
 def _planned_turns(ui, spec, total, rolls):
@@ -616,10 +618,12 @@ def _planned_turns(ui, spec, total, rolls):
     place = 0., 0.
     knocked, left = 0, 3
     # With three stars down a roll can only lose them: a weak one, unless the game turns out not to take such rolls
-    weak, taken = False, True
+    weak, taken, went = False, True, True
     # Rolls the game does not take come again, but not for ever
     for _ in range(5):
-        view = rear_view(ui, yaw, total, left, knocked, reference, spec, released)
+        # Without a roll she stands where the pushes brought her: neither the barrels as seen from the launch nor the
+        # last view tell anything
+        view = rear_view(ui, yaw, total, left, knocked, *((reference, spec) if went else (None, None)), released)
         if view is None:
             logger.warning(f'T19 pl={spec.id}: no settled rear view for roll {4 - left}')
             if ui.is_in_main():
@@ -628,9 +632,10 @@ def _planned_turns(ui, spec, total, rolls):
                 return FAILED
             weak = taken and knocked >= spec.target_3star_score
             logger.info(f'T19 pl={spec.id}: roll {4 - left} from the current view to finish the round')
-            charged_roll(ui, charge=SAFE_CHARGE if weak else None)
-            if not weak:
-                rolls.rolled((0., 0.))
+            place = 0., 0.
+            went = charged_roll(ui, charge=SAFE_CHARGE if weak else None)
+            if went and not weak:
+                rolls.rolled(place)
             reference = None
         else:
             ours = left
@@ -642,14 +647,18 @@ def _planned_turns(ui, spec, total, rolls):
                 taken = taken and not weak
             weak = taken and knocked >= spec.target_3star_score
             # After a roll she is back on the launch
-            place = place if left > ours else (0., 0.)
+            place = place if left > ours or not went else (0., 0.)
             seen = barrel_place(ui.device.image, spec, yaw, place, knocked)
             place, looks = (place, None) if seen is None else seen
             rolls.start(knocked, looks, went=left <= ours)
             logger.info(f'T19 pl={spec.id}: {knocked}/{total}, roll {4 - left}{", a weak one" if weak else ""}')
-            place = _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place)
-            if place is None:
+            went, place = _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place)
+        if not went:
+            # The counter and the world tell the next view if the round goes on
+            ui._mg_settle(1.)
+            if ui.is_in_main():
                 break
+            continue
         released = Timer(NOT_TAKEN).start()
         left -= 1
         if not left:
@@ -664,6 +673,16 @@ def _planned_turns(ui, spec, total, rolls):
 
 def _launch_shown(ui):
     return ui.appear(MG_BOWLING_ROLL) and ui._mg_is_challenge_hud()
+
+
+def _launch_there(ui):
+    """The launch with its button, looked for over 2 s. Nobody has seen the button right behind a push yet."""
+    for _ in ui.loop(skip_first=False, timeout=(2., 3)):
+        if _launch_shown(ui):
+            return True
+        if ui.is_in_main():
+            return False
+    return False
 
 
 def _play_turns(ui, spec, rolls):

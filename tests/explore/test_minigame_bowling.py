@@ -446,8 +446,9 @@ def test_t19_20202_three_declared_waves_cannot_create_extra_rolls_or_gold(monkey
     # A lower tier opens its own chests but can never report gold
     collect = Mock(side_effect=lambda ui, spec, gold: 'done' if gold else FAILED)
     monkeypatch.setattr(rewards, 'collect_result', collect)
-    # The frames follow each other at once, a real round shows its end for 12 s
+    # The frames follow each other at once, a real round shows its end for 12 s and the launch on many looks
     monkeypatch.setattr(bowling, 'ROUND_ENDS', 0.)
+    monkeypatch.setattr(bowling, '_launch_there', bowling._launch_shown)
     assert bowling._play_turns(ui, spec, spec_rolls(spec)) == ('done' if bad == 'late_gold' else FAILED)
     assert len(attempts) == {'same_roll': 1, 'score_regressed': 2, 'wrong_total': 0}.get(bad, 3)
     assert [remaining for _, remaining, _ in attempts] == [3, 2, 1][:len(attempts)]

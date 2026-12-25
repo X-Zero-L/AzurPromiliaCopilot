@@ -149,6 +149,7 @@ class Meadow:
         self.ui.is_in_main.return_value = False
         self.ui.appear.return_value = True
         self.ui._mg_is_challenge_hud.return_value = True
+        self.ui.loop.side_effect = lambda **kw: iter(range(3))
         for name in ('rear_view', 'turn_to', 'charged_roll'):
             monkeypatch.setattr(f'tasks.explore.minigames.bowling_plan.{name}', getattr(self, name))
         monkeypatch.setattr('tasks.explore.minigames.bowling_view.barrel_place', self.barrel_place)
