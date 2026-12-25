@@ -533,6 +533,18 @@ def test_scarecrow_the_attack_chain_goes_on_between_two_looks(monkeypatch):
     assert ui.touches == [f'w 300\nd 3 {x} {y} 100\nc\nw 40\nu 3\nc\n'] * 3
 
 
+def test_scarecrow_no_tap_ahead_with_an_unread_plate_in_view(monkeypatch):
+    # It may be far enough from the strike now, and in its way .3 s later
+    ui, spec, _ = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 7 + ['end'] * 3)
+    _name_plates(monkeypatch, lambda: 'unknown' if 6 <= ui.now <= 7 else None)
+    monkeypatch.setattr(scarecrow, '_hold_strike', lambda *a: None)
+    sent, attacks = [], []
+    ui.device.touch_send = lambda builder: sent.append(ui.now)
+    ui.control_step = lambda bars, no_burst=False: attacks.append(ui.now) or 'attack'
+    assert ui.solve_t23_defense_wave(spec) == DONE
+    assert set(attacks) - set(sent) == {6., 7.} and len(sent) >= 3
+
+
 def test_scarecrow_no_tap_goes_out_after_the_end_of_the_round(monkeypatch):
     ui, spec, _ = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 92)
     monkeypatch.setattr(scarecrow.OCR_GUARD_TIMER, 'ocr_single_line',

@@ -804,8 +804,8 @@ def defend_scarecrow(ui, spec):
             # The ultimate and the kibo (a taunting kibo on the combat squad, runner.mg_team_combat) are kept for
             # two birds and more on screen: a trio arriving, not the last bird of one
             action = ui.control_step(bars, no_burst=len(bars) < BURST_BARS)
-            # Nothing goes out after the end of the round
-            if action == 'attack' and deadline - now > LAST_TAP:
+            # No tap without a look at an unread plate, and none after the end of the round
+            if action == 'attack' and not unread and deadline - time.monotonic() > LAST_TAP:
                 taps.follow()
             if action in ('switch', 'ultimate', 'skill', 'kibo'):
                 logger.info(f'T23 pl={spec.id}: {action}, {len(bars)} visible bars')
