@@ -522,7 +522,14 @@ def test_scarecrow_keeps_the_ultimate_and_the_kibo_for_two_birds(monkeypatch):
     assert (0, True) in seen and (1, True) in seen and (2, False) in seen
 
 
+def _taps_at_once(monkeypatch):
+    """The taps ahead go out in the look they belong to, not whenever a thread gets its turn beside this clock"""
+    monkeypatch.setattr(scarecrow, 'threading', SimpleNamespace(Thread=lambda target, **kw: SimpleNamespace(
+        start=target, is_alive=lambda: False, join=lambda *a: None)))
+
+
 def test_scarecrow_the_attack_chain_goes_on_between_two_looks(monkeypatch):
+    _taps_at_once(monkeypatch)
     # 12-21 20396: one tap a look made .95 attacks a second, a third of what the fights in the dungeons make
     ui, spec, _ = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 6 + ['end'] * 3)
     steps = iter(['attack', 'skill', 'attack', 'switch', 'attack'])
@@ -534,6 +541,7 @@ def test_scarecrow_the_attack_chain_goes_on_between_two_looks(monkeypatch):
 
 
 def test_scarecrow_no_tap_ahead_with_an_unread_plate_in_view(monkeypatch):
+    _taps_at_once(monkeypatch)
     # It may be far enough from the strike now, and in its way .3 s later
     ui, spec, _ = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 7 + ['end'] * 3)
     _name_plates(monkeypatch, lambda: 'unknown' if 6 <= ui.now <= 7 else None)
@@ -546,6 +554,7 @@ def test_scarecrow_no_tap_ahead_with_an_unread_plate_in_view(monkeypatch):
 
 
 def test_scarecrow_no_tap_goes_out_after_the_end_of_the_round(monkeypatch):
+    _taps_at_once(monkeypatch)
     ui, spec, _ = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 92)
     monkeypatch.setattr(scarecrow.OCR_GUARD_TIMER, 'ocr_single_line',
                         lambda _: f'{int(90 - ui.now) // 60:02}:{int(90 - ui.now) % 60:02}:00')
