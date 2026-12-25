@@ -449,13 +449,24 @@ def test_the_last_push_rolls_whatever_it_is_worth(monkeypatch):
 
 def test_no_roll_out_of_the_area(monkeypatch):
     # It would lose the round with all that is down. A weak one keeps it, and the next one starts from the launch
-    game = Round(monkeypatch, [(3, 3, 27., 'a'), None, None], [30.] * 20, stays=.6)
-    game.play()
-    assert game.of('roll')[:8] == [(None, False)] * 7 + [(plan.SAFE_CHARGE, True)]
+    views = [(3, 3, 27., 'a'), (3, 2, 27., 'b'), (3, 1, 27., 'c')]
+    game = Round(monkeypatch, views, [30.] * 30, stays=.6)
+    # It cannot leave the area, so the end of the round has no time to keep: what is down counts
+    assert game.play() == ('finish', 3, False)
+    assert game.of('roll') == ([(None, False)] * 7 + [(plan.SAFE_CHARGE, True)]) * 3
     # At the last push a little risk is taken
     game = Round(monkeypatch, [(3, 3, 27., 'a'), None, None], [30.] * 20, stays=.85)
     game.play()
     assert [went for _, went in game.of('roll')][:7] == [False] * 6 + [True]
+
+
+def test_a_game_that_takes_no_weak_roll_gets_the_best_one(monkeypatch):
+    # Else the same weak roll comes again until the tries are used up, and the round never ends
+    views = [(3, 3, 27., 'a'), (3, 3, 27., 'a'), (4, 2, 27., 'b'), (4, 1, 27., 'c')]
+    game = Round(monkeypatch, views, [30.] * 40, stays=.6)
+    assert game.play() == ('finish', 4, True)
+    assert [charge for charge, went in game.of('roll') if went] == [plan.SAFE_CHARGE, None, None, None]
+    assert len(game.of('rolled')) == 3
 
 
 @pytest.mark.parametrize('line', (None, -93.))

@@ -541,7 +541,7 @@ def play_bowling(ui, spec):
             logger.warning(f'T19 pl={spec.id}: the round could not be left, no further challenge now')
 
 
-def _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place=(0., 0.), later=False):
+def _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place=(0., 0.), later=False, taken=True):
     """
     Turn her onto the best lane from where she stands and roll. The push for the turn moves her, so the place is read
     from the barrels after it, and the line on the ground tells if the roll from there is a good one.
@@ -551,9 +551,10 @@ def _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place=(0., 0.), later=False
         weak (bool): Roll no further than a few metres
         place: Metres east and north of the launch where she stands
         later (bool): Not the first roll. No line on the ground was seen at these
+        taken (bool): If the game takes weak rolls, as far as is known
 
     Returns:
-        tuple[bool, tuple[float, float]]: If there was a roll, and where she stands
+        tuple[bool, tuple[float, float], bool]: If there was a roll, where she stands, and if it was a weak one
     """
     from tasks.explore.minigames.bowling_plan import (ENOUGH, NEAR_LANE, PUSH, SAFE_CHARGE, SAME_LANE, STAYS_LAST,
                                                       WALKS, charged_roll, turn_to)
@@ -561,7 +562,7 @@ def _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place=(0., 0.), later=False
     from tasks.explore.minigames.bowling_view import barrel_place
 
     if weak:
-        return charged_roll(ui, charge=SAFE_CHARGE), place
+        return charged_roll(ui, charge=SAFE_CHARGE), place, True
     lane = way = None
     tries, walks = list(ENOUGH), WALKS
     while tries:
@@ -573,7 +574,7 @@ def _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place=(0., 0.), later=False
         ui._mg_settle(.5)
         if not _launch_there(ui):
             logger.warning(f'T19 pl={spec.id}: the launch is gone, no roll')
-            return False, place
+            return False, place, False
         # Something she stands at may have held her before the wall
         ends = rolls.pushed(place, lane), rolls.pushed(place, lane, PUSH_GOES / 2)
         seen = (barrel_place(ui.device.image, spec, yaw, ends[0], knocked)
@@ -609,11 +610,13 @@ def _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place=(0., 0.), later=False
             break
     else:
         # No way was good enough: a weak one keeps what is down, and the next one starts from the launch
-        logger.warning(f'T19 pl={spec.id}: no good way for this roll, a weak one')
-        return charged_roll(ui, charge=SAFE_CHARGE), place
+        logger.warning(f'T19 pl={spec.id}: no good way for this roll, {"a weak one" if taken else "it goes anyway"}')
+        if taken:
+            return charged_roll(ui, charge=SAFE_CHARGE), place, True
+        went = charged_roll(ui)
     if went:
         rolls.rolled(place, way)
-    return went, place
+    return went, place, False
 
 
 def _planned_turns(ui, spec, total, rolls):
@@ -665,7 +668,7 @@ def _planned_turns(ui, spec, total, rolls):
             place, looks = (place, None) if seen is None else seen
             rolls.start(knocked, looks, went=left <= ours)
             logger.info(f'T19 pl={spec.id}: {knocked}/{total}, roll {4 - left}{", a weak one" if weak else ""}')
-            went, place = _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place, later=left < 3)
+            went, place, weak = _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place, later=left < 3, taken=taken)
         if not went:
             # The counter and the world tell the next view if the round goes on
             ui._mg_settle(1.)
