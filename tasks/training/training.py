@@ -29,7 +29,6 @@ from module.base.lang import game_lang
 from module.base.server_day import server_day
 from module.ocr.keyword import normalize
 from module.ocr.ocr import Ocr
-from module.turns import turn_stopped
 from module.ui.draggable_list import DragList
 from tasks.abyss.abyss import gold_pixels
 from tasks.base.page import page_training
@@ -559,7 +558,7 @@ class Training(TrainingFight):
             out: page_training
         """
         wanted = self.training_open(group)
-        if not wanted or turn_stopped(self.config):
+        if not wanted:
             return
         self.training_tab_set(group)
         self.training_chest()
@@ -573,8 +572,6 @@ class Training(TrainingFight):
         for lesson in self.training_open(group):
             if lesson not in seen or lesson.id in self._fails and self.training_retried():
                 continue
-            if turn_stopped(self.config):
-                return
             self.device.screenshot()
             card = self.training_hero_find(lesson) if group == 2 else self.training_cards(group).get(lesson)
             if card is None:

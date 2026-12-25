@@ -5,7 +5,6 @@ from alasio.base.scheduler.task_entry import alasio_task
 from alasio.ext.cache import cached_property
 from alasio.logger import logger
 
-from module.turns import turn_stopped
 from tasks.daily.activity import ActivityUI
 from tasks.daily.keywords import ActivityQuest_3, ActivityQuest_4, ActivityQuest_5
 from tasks.grow.character import ROSTER_VISIBLE, UNI_PER_EXP, Stats
@@ -307,8 +306,6 @@ class Grow(GrowKibo, GrowStar, GrowSoul, ActivityUI):
         for row, level in sorted(kibo.items(), key=lambda x: (x[1], x[0])):
             if level >= target:
                 continue
-            if turn_stopped(self.config):
-                break
             self.kibo_team_enter(row)
             self.member(row).kibo = None
             before, after = self.kibo_feed(self.plan_fn(line, target, self.config.Grow.FruitReserve,
@@ -417,8 +414,6 @@ class Grow(GrowKibo, GrowStar, GrowSoul, ActivityUI):
             target = min(int(row.get('current_level') or 0), cap)
             if int(row.get('level') or 0) >= target:
                 continue
-            if turn_stopped(self.config):
-                break
             if not self.kibo_queue_enter(row):
                 continue
             before, after = self.kibo_feed(self.plan_fn(line, target, self.config.Grow.FruitReserve,
@@ -749,24 +744,21 @@ class Grow(GrowKibo, GrowStar, GrowSoul, ActivityUI):
         leveled = set()
         if self.config.Grow.TeamLevel and self.grow_team(player_level):
             leveled.add('hero')
-        if self.config.Grow.TeamGear and not turn_stopped(self.config):
+        if self.config.Grow.TeamGear:
             self.grow_team_gear(player_level)
-        if self.config.Grow.TeamSoul and not turn_stopped(self.config) \
-                and self.grow_team_soul({row: stats.hp for row, stats in before.items()}):
+        if self.config.Grow.TeamSoul and self.grow_team_soul({row: stats.hp for row, stats in before.items()}):
             leveled.add('soul')
-        if self.config.Grow.TeamStar and not turn_stopped(self.config):
+        if self.config.Grow.TeamStar:
             self.grow_team_star()
-        if self.config.Grow.TeamKibo and not turn_stopped(self.config) and self.grow_team_kibo(player_level):
+        if self.config.Grow.TeamKibo and self.grow_team_kibo(player_level):
             leveled.add('kibo')
-        if self.config.Grow.QueueKibo and not turn_stopped(self.config) and self.grow_queue_kibo(player_level):
+        if self.config.Grow.QueueKibo and self.grow_queue_kibo(player_level):
             leveled.add('kibo')
         if strength:
             for row, stats in before.items():
                 after = self.character_stats(row) if row in self.raised else 'as before'
                 logger.attr(f'Team row {row}', f'{stats} -> {after}')
-        # What it ran short of is only known at the end
-        stopped = turn_stopped(self.config)
-        if self.config.Grow.DailyQuest and not stopped:
+        if self.config.Grow.DailyQuest:
             if not done.get('hero') and 'hero' not in leveled:
                 self.grow_daily_hero(player_level)
             if not done.get('soul') and 'soul' not in leveled:
@@ -774,8 +766,7 @@ class Grow(GrowKibo, GrowStar, GrowSoul, ActivityUI):
             if not done.get('kibo') and 'kibo' not in leveled:
                 self.grow_daily_kibo(player_level)
         self.spending.log()
-        if not stopped:
-            grow_record(self.config, self.grow_short)
+        grow_record(self.config, self.grow_short)
         self.ui_goto_main()
         self.config.task_call('DailyQuest')
         self.config.task_call('BattlePass')

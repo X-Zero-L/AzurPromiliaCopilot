@@ -25,7 +25,6 @@ from assets.combat.state.asset import (
     COMBAT_APPROACH, COMBAT_AUTO_OFF, COMBAT_AUTO_ON, COMBAT_EXIT)
 from module.base.button import ClickButton
 from module.base.frames import save_frame
-from module.turns import turn_stopped
 from tasks.base.page import Page
 from tasks.combat.chest_goal import CombatChestGoal
 from tasks.combat.enemy import enemy_bars
@@ -593,7 +592,7 @@ class Combat(FieldCombat, CombatStamina, CombatChestGoal, ApproachWalk):
         remaining = self.combat_remaining(self.combat_resource)
         logger.info(f'Combat done {self.combat_done}, stamina left {self.combat_resource}, '
                     f'remaining runs {remaining}')
-        return remaining > 0 and not turn_stopped(self.config)
+        return remaining > 0
 
     def combat_finish(self, skip_first_screenshot=True):
         """

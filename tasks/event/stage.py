@@ -21,7 +21,6 @@ from module.base.button import ClickButton
 from module.base.server_day import server_date, server_day
 from module.base.words import has_word, variants
 from module.ocr.ocr import Ocr
-from module.turns import turn_stopped
 from module.ui.draggable_list import DragList
 from tasks.base.page import page_event_road, page_event_stage, page_main
 from tasks.combat.combat import Combat
@@ -549,7 +548,7 @@ class EventStageRun(EventStageCombat, CombatTeam):
             return 0
         self.event_read_left(event)
         potion = member = False
-        while self.dungeon_tiers.fights_left('event') and not turn_stopped(self.config):
+        while self.dungeon_tiers.fights_left('event'):
             if not self.event_stage_enter(event):
                 return 0
             bonus = self.event_read_bonus()

@@ -11,7 +11,6 @@ from assets.crisis.page.asset import CRISIS_TIER_SELECTED
 from module.base.button import ClickButton, get_button
 from module.base.server_day import server_date
 from module.ocr.ocr import BoxedResult, DigitCounter, Ocr
-from module.turns import turn_stopped
 from tasks.base.page import page_crisis
 from tasks.combat.combat import Combat
 from tasks.combat.stage_route import StageRoute
@@ -586,7 +585,7 @@ class Crisis(Combat):
         surprise = self.ticket_get(currency=412) or 0
         if surprise:
             for tier in range(top, 0, -1):
-                if not surprise or turn_stopped(self.config):
+                if not surprise:
                     break
                 if not self.crisis_tier_set(ROMAN[tier]):
                     continue
@@ -596,7 +595,7 @@ class Crisis(Combat):
                         continue
                     self.crisis_fight(stage, tiers, 'crisis_surprise', limit=1)
                     surprise = self.ticket_get(currency=412) or 0
-                    if not surprise or turn_stopped(self.config) or not self.crisis_tier_set(ROMAN[tier]):
+                    if not surprise or not self.crisis_tier_set(ROMAN[tier]):
                         break
 
         keys = self.ticket_get(currency=411)
@@ -611,7 +610,7 @@ class Crisis(Combat):
         tier = top
         # Tiers below without an open first clear
         done = set()
-        while left > 0 and tiers.fights_left('crisis') and not turn_stopped(self.config):
+        while left > 0 and tiers.fights_left('crisis'):
             cap = tiers.cap('crisis')
             if cap is not None:
                 tier = min(tier, cap)

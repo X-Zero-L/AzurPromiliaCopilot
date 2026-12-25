@@ -9,7 +9,6 @@ from module.base.button import ClickButton
 from module.base.lang import game_lang
 from module.ocr.keyword import names_of, normalize
 from module.ocr.ocr import Digit, DigitCounter, Ocr
-from module.turns import turn_delay, turn_stopped
 from tasks.base.page import page_weekly_remnant
 from tasks.combat.combat import Combat
 from tasks.combat.difficulty import DIFFICULTY_NAMES, CombatDifficulty, DifficultyBar
@@ -280,9 +279,6 @@ class Weekly(Combat, CombatDifficulty):
         while 1:
             if not tiers.fights_left('weekly'):
                 self.config.task_delay(server_update='04:00')
-                return
-            if turn_stopped(self.config):
-                turn_delay(self.config, more=True)
                 return
             self.ui_ensure(page_weekly_remnant)
             if not self.weekly_boss_set(boss):

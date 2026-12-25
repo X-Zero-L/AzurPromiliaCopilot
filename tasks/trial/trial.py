@@ -27,7 +27,6 @@ from assets.trial.asset import TRIAL_AUTO_EXIT
 from module.base.lang import game_lang
 from module.ocr.keyword import normalize
 from module.ocr.ocr import Ocr
-from module.turns import turn_stopped
 from module.ui.draggable_list import DragList
 from tasks.base.page import page_quest
 from tasks.combat.combat import Combat
@@ -290,8 +289,6 @@ class WorldTrial(TrialFight, SideJournal, World, MapLevel, WorldInteract, GrowCh
                 star = self.player_level_get()
             if quest.level > star:
                 logger.info(f'{quest.cn} opens at 星识 {quest.level}, now {star}')
-                break
-            if turn_stopped(self.config):
                 break
             result = self.trial_play(quest)
             self.ui_goto_main()

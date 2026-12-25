@@ -31,7 +31,6 @@ from alasio.logger import logger
 from assets.combat.prepare.asset import SETUP_CHECK
 from module.base.words import has_word
 from module.ocr.ocr import Ocr
-from module.turns import turn_stopped
 from tasks.abyss.abyss import gold_pixels
 from tasks.base.page import page_main, page_main_quest
 from tasks.combat.squad_record import team_level
@@ -347,7 +346,7 @@ class MainQuestClear(MainQuest, CombatTeam):
             waits = self.main_quest_waits()
             plan = [s for s in plan_stages(stars, waits, team_level, three_stars=conf.ThreeStars)
                     if s.code not in seen and not (first_blocked and not stars.get(s.code))]
-            if not plan or turn_stopped(self.config):
+            if not plan:
                 break
             stage = plan[0]
             seen.add(stage.code)

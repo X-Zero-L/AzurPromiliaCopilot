@@ -6,7 +6,6 @@ from alasio.base.timer import getnow
 from alasio.logger import logger
 
 from module.base.server_day import server_day
-from module.turns import turn_stopped
 from tasks.base.page import page_home, page_home_cook, page_home_produce
 from tasks.daily.calls import quests_call
 from tasks.home.base import home_arg, home_coin_guide, home_guide_leads, home_hours
@@ -146,33 +145,21 @@ class Home(HomeLoopRun, HomeCollect, HomeExpand, HomeFarm, HomeFeed, HomeLabour,
             self.sell_guide_goods(guide=guide_sale, surplus=self.config.Home.SellSurplus, goods=goods)
         if quest:
             quests_call(self.config)
-        # last what walks about the homestead for minutes (12-23: a search for ground kept the table without food)
-        self.home_walks(today)
+        # last what walks about the homestead for minutes (12-23: a search for ground kept the table without food).
+        # 家园扩建 opens new ground, then the buildings and the fields go on it, the totems found and raised
+        if self.config.HomeBuild.Enable:
+            self.expand()
+            self.build()
+            if self.config.HomeTotem.Day != today:
+                self.totem_scene()
+        self.config.HomeTotem.Day = today
+        if self.config.HomeFruitTree.Enable:
+            # the one-time tree seeds of 栗栗花小铺, planted on 良田
+            self.fruit_trees()
         self.loop_end('Home')
         minutes = self.config.Home.RunInterval * 60
         logger.info(f'Home done, next run in {minutes} min or after the server update')
         self.config.task_delay(minute=minutes, server_update=True)
-
-    def home_walks(self, today):
-        """
-        家园扩建 opens new ground, then the buildings and the fields go on it, the totems found and raised, and the
-        one-time tree seeds of 栗栗花小铺 planted on 良田. What a stop of the scheduler leaves out is not noted as done.
-
-        Args:
-            today (str): server_day()
-        """
-        if self.config.HomeBuild.Enable:
-            if turn_stopped(self.config):
-                return
-            self.expand()
-            self.build()
-            if self.config.HomeTotem.Day != today:
-                if turn_stopped(self.config):
-                    return
-                self.totem_scene()
-        self.config.HomeTotem.Day = today
-        if self.config.HomeFruitTree.Enable and not turn_stopped(self.config):
-            self.fruit_trees()
 
 
 class HomeCookTask(HomeLoopRun, HomeCook):

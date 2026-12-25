@@ -32,7 +32,6 @@ from module.base.button import ClickButton
 from module.base.words import has_any_word, variants
 from module.config.config_file import ConfigFile
 from module.ocr.ocr import Digit, DigitCounter, Ocr
-from module.turns import turn_stopped
 from tasks.base.page import page_kibo
 from tasks.grow.character import POPUP_BLANK
 from tasks.grow.kibo import KIBO_SPRITE, OCR_FEED_LEVEL, GrowKibo
@@ -759,8 +758,6 @@ class KiboGrow(GrowKibo):
             self.character_enter()
             rows = self.roster_team_rows()
             for row in rows:
-                if turn_stopped(self.config):
-                    break
                 log = self.grow_one(row, targets)
                 if log is not None:
                     logs.append(log)
