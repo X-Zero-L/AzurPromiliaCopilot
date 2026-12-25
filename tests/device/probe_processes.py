@@ -10,7 +10,7 @@ from tests.device.test_emulator import wait_for
 csc = Path(os.environ['WINDIR'], 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe')
 top = Path(tempfile.mkdtemp())
 exe = top / 'fake.exe'
-subprocess.run([str(csc), '/nologo', f'/out:{exe}', 'tests/device/fake_console.cs'], check=True)
+subprocess.run([str(csc), '/nologo', f'/out:{exe}', str(Path('tests/device/fake_console.cs').resolve())], check=True)
 opened = []
 popen = subprocess.Popen
 
