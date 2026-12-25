@@ -533,6 +533,17 @@ def test_scarecrow_the_attack_chain_goes_on_between_two_looks(monkeypatch):
     assert ui.touches == [f'w 300\nd 3 {x} {y} 100\nc\nw 40\nu 3\nc\n'] * 3
 
 
+def test_scarecrow_no_tap_goes_out_after_the_end_of_the_round(monkeypatch):
+    ui, spec, _ = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 92)
+    monkeypatch.setattr(scarecrow.OCR_GUARD_TIMER, 'ocr_single_line',
+                        lambda _: f'{int(90 - ui.now) // 60:02}:{int(90 - ui.now) % 60:02}:00')
+    sent, attacks = [], []
+    ui.device.touch_send = lambda builder: sent.append(ui.now)
+    ui.control_step = lambda bars, no_burst=False: attacks.append(ui.now) or 'attack'
+    ui.solve_t23_defense_wave(spec)
+    assert attacks[-1] == 89. and sent and max(sent) == 88.
+
+
 def test_scarecrow_no_taps_on_top_of_those_still_going_out():
     sent, go = [], threading.Event()
     ui = SimpleNamespace(device=SimpleNamespace(touch_send=lambda builder: sent.append(1) or go.wait(5.)))

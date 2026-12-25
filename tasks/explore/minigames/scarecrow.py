@@ -101,6 +101,8 @@ LOCK_CYCLE = 2.5
 # The attack chain takes a tap every CHAIN_GAP_MS, and a look at the defence takes longer: 12-21 20396 lasted 52 s with
 # 50 attacks in 85 looks, .95 a second. The fights that do 5,400 to 7,900 damage a second make 2.9
 CHAIN_TAPS = 2
+# Seconds before the end of the round without a tap ahead
+LAST_TAP = 1.
 # Seconds without a look for plates after one that found none: it takes a third of the whole look
 PLATE_EVERY = .5
 # Seconds a plate at the post is read before it is left, and seconds without it that count as gone
@@ -802,7 +804,8 @@ def defend_scarecrow(ui, spec):
             # The ultimate and the kibo (a taunting kibo on the combat squad, runner.mg_team_combat) are kept for
             # two birds and more on screen: a trio arriving, not the last bird of one
             action = ui.control_step(bars, no_burst=len(bars) < BURST_BARS)
-            if action == 'attack':
+            # Nothing goes out after the end of the round
+            if action == 'attack' and deadline - now > LAST_TAP:
                 taps.follow()
             if action in ('switch', 'ultimate', 'skill', 'kibo'):
                 logger.info(f'T23 pl={spec.id}: {action}, {len(bars)} visible bars')
