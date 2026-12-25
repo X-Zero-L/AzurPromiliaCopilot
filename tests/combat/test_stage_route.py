@@ -444,6 +444,8 @@ class TestEdges:
         now = [100.]
         monkeypatch.setattr('time.time', lambda: now[0])
         monkeypatch.setattr(StagePosition, 'heading', lambda self, now=None: (90., True, False))
+        # The drop of the test is not on the way to the root
+        monkeypatch.setattr(StagePosition, 'sky_known', lambda self: True)
         done = []
 
         def push(self, bearing, seconds, run=False):
@@ -475,7 +477,6 @@ class TestEdges:
         assert not find() and not find()
         position.x = position.x - ROUTE_VIEWS_AGAIN - 1
         monkeypatch.setattr(StagePosition, 'drop', lambda self, *args, **kwargs: 1.)
-        monkeypatch.setattr(StagePosition, 'sky_known', lambda self: True)
         assert find() and done[-1] == -25.
         # No table of the sky: another view tells nothing
         monkeypatch.setattr(StagePosition, 'sky_known', lambda self: False)

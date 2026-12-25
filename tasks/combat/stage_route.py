@@ -72,9 +72,10 @@ RISE_LEAST = 0.05
 # tells nothing. How much more than at the best place makes a spot count a third, and the least one counts: one picture
 # alone does not move her, the next one has to agree
 SKY_MOST, SKY_OFF, SKY_LEAST = 0.03, 0.01, 0.05
-# Up to SKY_AWAY at the best place it still tells that she is not where the spots are, if it is SKY_APART more there
-# (12-25, 10402: 12 % where the spots were, 4.4 % 20 m away, off the edge a moment later)
-SKY_AWAY, SKY_APART = 0.06, 0.04
+# Up to SKY_AWAY at the best place it still tells that she is not where the spots are, if it is SKY_APART more at that
+# share of them (12-25, 10402: 12 % where they were, 4.4 % 20 m away, off the edge a moment later). Not at all of them:
+# after one such picture some are at the best place, and the next one has to tell the rest
+SKY_AWAY, SKY_APART, SKY_DOUBT = 0.06, 0.04, 0.25
 # Seconds between two, and metres she went or degrees the view turned: what a picture has wrong the same one has again
 SKY_EVERY, SKY_MOVED, SKY_TURNED = 0.7, 1.5, 15.
 # Metres round the spots she may be instead, and degrees the camera looks down more or less there than at the spots
@@ -773,7 +774,7 @@ class StagePosition:
             least = wrong.min()
             if least > SKY_MOST:
                 spots = spots[np.isfinite(spots)]
-                if least > SKY_AWAY or not len(spots) or spots.min() < least + SKY_APART:
+                if least > SKY_AWAY or not len(spots) or (spots > least + SKY_APART).mean() < SKY_DOUBT:
                     return None
                 most = SKY_AWAY
             weight = np.exp(-(wrong - least) / SKY_OFF
