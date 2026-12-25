@@ -556,18 +556,19 @@ def _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place=(0., 0.), later=False
         tuple[bool, tuple[float, float]]: If there was a roll, and where she stands
     """
     from tasks.explore.minigames.bowling_plan import (ENOUGH, NEAR_LANE, PUSH, SAFE_CHARGE, SAME_LANE, STAYS_LAST,
-                                                      charged_roll, turn_to)
+                                                      WALKS, charged_roll, turn_to)
     from tasks.explore.minigames.bowling_rolls import PUSH_GOES, STAYS
     from tasks.explore.minigames.bowling_view import barrel_place
 
     if weak:
         return charged_roll(ui, charge=SAFE_CHARGE), place
     lane = way = None
-    for enough in ENOUGH:
+    tries, walks = list(ENOUGH), WALKS
+    while tries:
         before = lane
-        lane, last = rolls.push(place)
+        lane, looks = rolls.push(place, look=not walks)
         logger.info(f'T19 pl={spec.id}: from {place[0]:+.1f}, {place[1]:+.1f} m a push along {lane:.0f}°'
-                    f'{"" if last else " to a better place"}, view {yaw:.1f}°')
+                    f'{"" if looks else " to a better place"}, view {yaw:.1f}°')
         turn_to(ui, lane, yaw, PUSH)
         ui._mg_settle(.5)
         if not _launch_there(ui):
@@ -578,8 +579,10 @@ def _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place=(0., 0.), later=False
         seen = (barrel_place(ui.device.image, spec, yaw, ends[0], knocked)
                 or barrel_place(ui.device.image, spec, yaw, ends[1], knocked))
         place = ends[0] if seen is None else seen[0]
-        if not last:
+        if not looks:
+            walks -= 1
             continue
+        enough = tries.pop(0)
         way = lane
 
         def fits(line, place=place, enough=enough, before=before, lane=lane):

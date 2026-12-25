@@ -41,7 +41,7 @@ AIM_ERROR = 1.5
 BOUNCE_ERROR = 5.
 # How far beside the place read from the barrels she stands, metres (middle error east and north). At the end of a fence
 # this decides where a roll goes
-PLACE_ERROR = .2
+PLACE_ERROR = .3
 # Sets of such rebounds and places, and rounds played for a decision
 VARIANTS = 6
 ROUNDS = 600
@@ -55,7 +55,7 @@ SPREAD = .4
 ANOTHER = .06
 # The part of the simulated rounds in which a roll has to stay in the area, and what a round that is lost by it takes
 # away beside what is down: what the later rolls bring
-STAYS = .9
+STAYS = .94
 LOST = 1.5
 # How much a place without a barrel looks like one: the middle of 66 places beside the barrels of 12036
 NO_BARREL = .2
@@ -298,12 +298,13 @@ class Rolls:
         spots = np.arange(-math.floor(SIDE), math.floor(SIDE) + 1.)
         return spots, np.stack([self._worth((s * z + AHEAD * x, AHEAD * z - s * x)) for s in spots])
 
-    def push(self, place):
+    def push(self, place, look=False):
         """
         The next push of the stick.
 
         Args:
             place: Metres east and north of the launch where she stands
+            look (bool): Along a lane anyway
 
         Returns:
             tuple[float, bool]: Bearing, and if she looks along a lane after it. Else it only brings her to a place
@@ -330,7 +331,7 @@ class Rolls:
         first = np.arange(0, 360, 15)
         twice = ends_in(*self._end(side, ahead, first.astype(float))).max(1)
         self.best = float(max(once[lane], twice.max()))
-        if once[lane] >= twice.max() - ANOTHER * self.best:
+        if look or once[lane] >= twice.max() - ANOTHER * self.best:
             return float(self.bearings[lane]), True
         return float(first[twice.argmax()]), False
 

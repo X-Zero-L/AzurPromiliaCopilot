@@ -393,7 +393,8 @@ class Round:
             return went
 
         self.rolls = MagicMock()
-        self.rolls.push.side_effect = lambda place: self.calls.append(('lane', place)) or next(pushes, (57., True))
+        self.rolls.push.side_effect = lambda place, look=False: (
+            self.calls.append(('lane', place)) or ((57., True) if look else next(pushes, (57., True))))
         # Metres ahead and nothing to the side
         self.rolls.pushed.side_effect = lambda place, way, goes=2.: (place[0] + goes, place[1])
         # What a roll is worth: all along 57, nothing from 10 degrees beside it
@@ -482,6 +483,18 @@ def test_a_push_to_a_better_place_is_no_roll(monkeypatch):
     assert game.of('rolled')[0] == ((-2., 1.1), 57.)
     names = [c[0] for c in game.calls]
     assert names[:names.index('roll')].count('turn') == 2
+
+
+def test_the_ways_to_a_better_place_take_no_try_away_and_end(monkeypatch):
+    # Six lines that are not worth it, each after a push to another place, and the seventh roll goes
+    walks = [(285., False), (57., True)] * 7
+    game = Round(monkeypatch, [(0, 3, 27., 'a'), None, None], [40.] * 7 + [30.] * 2, pushes=walks)
+    game.play()
+    assert [went for _, went in game.of('roll')][:7] == [False] * 6 + [True]
+    # Not for ever: then along the best lane from where she is
+    game = Round(monkeypatch, [(0, 3, 27., 'a'), None, None], [30.] * 3, pushes=[(285., False)] * 50)
+    game.play()
+    assert [lane for lane, _, _ in game.of('turn')][:plan.WALKS + 1] == [285.] * plan.WALKS + [57.]
 
 
 def test_she_is_looked_for_on_the_way_when_she_did_not_get_to_the_end(monkeypatch):

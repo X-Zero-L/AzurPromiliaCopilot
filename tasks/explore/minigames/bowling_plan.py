@@ -29,6 +29,8 @@ PUSH = .6
 # A roll goes when its line on the ground is worth this part of the best one she can get to, and stays in the area, else
 # it is cancelled and she is pushed again. The last one goes if it stays in the area
 ENOUGH = .9, .9, .9, .85, .8, .7, 0.
+# Pushes before a roll that only bring her to a better place
+WALKS = 8
 STAYS_LAST = .8
 # Degrees between two pushes that go the same way
 SAME_LANE = 20.
