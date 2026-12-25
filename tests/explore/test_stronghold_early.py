@@ -82,7 +82,7 @@ def test_11020_fresh_shelf_pair_then_single_slant_and_verified_jump(monkeypatch,
         monkeypatch.setattr(ret, '_linked_walk', lambda *a, **k: False)
     if bad == 'no_floor':
         monkeypatch.setattr(load_walk(100000).mesh, '_bucket_candidates', lambda *a, **kw: [])
-    monkeypatch.setattr(ret, '_cones', lambda *a: (None if bad == 'cone' else 235.98, None))
+    monkeypatch.setattr(ret, 'cones', lambda *a: (None if bad == 'cone' else 235.98, None))
     ui.pulses = []
 
     def step(device, direction, ms):

@@ -13,8 +13,6 @@ tasks/explore/minigames/bowling.py::_pasture_entry::滚地飞犰
 tasks/explore/minigames/bowling.py::_transform_before_turn::奇波变身
 tasks/explore/minigames/bowling.py::_transform_before_turn::滚地飞犰
 tasks/explore/minigames/chick.py::_reply_icon::电
-tasks/explore/minigames/chick_rewards.py::_drops::尤尼
-tasks/explore/minigames/chick_rewards.py::_drops::普通的星结卡
 tasks/explore/minigames/count_cloud.py::_read_wave::第575波
 tasks/explore/minigames/dulu.py::retry_herd_dialogue::对话
 tasks/explore/minigames/dulu_fris_entry.py::fris_dialogue::对话

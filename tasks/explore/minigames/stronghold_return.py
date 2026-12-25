@@ -14,7 +14,7 @@ from tasks.explore.minigames import stronghold
 from tasks.explore.minigames.cage_route import _samples
 from tasks.explore.minigames.camp_boundary import PursuitStopped
 from tasks.explore.minigames.camps import _close_plate, _protected
-from tasks.explore.minigames.chick_camera import _cones
+from tasks.explore.minigames.cones import cones
 from tasks.explore.minigames.data import minigame_spec
 from tasks.explore.minigames.stronghold_ledge import _linked_walk
 from tasks.map.control.joystick import walk_pulse
@@ -150,7 +150,7 @@ def _pair(ui, spec, mesh, anchor, radius, bank, deadline, *, rejoining=False, eg
             if (not (fix.similarity >= .90 and fix.inlier >= .6 and 225. <= fix.camera <= 250.)
                     or fix.rotation is None or not 195. <= fix.rotation <= 225.):
                 return FAILED
-            inner, _ = _cones(ui.minimap, image, fix)
+            inner, _ = cones(ui.minimap, image, fix)
             if inner is None or not abs(angle_diff(inner, fix.camera)) <= 6.:
                 return FAILED
             fix = copy(fix)

@@ -55,6 +55,7 @@ def test_interrupted_chick_waits_for_world_without_pressing_back(monkeypatch, er
 
     ui.loop.side_effect = frames
     ui.appear.side_effect = appear
+    monkeypatch.setattr(chick, 'planner', lambda spec: Mock())
     monkeypatch.setattr(chick, '_engage', lambda *args: True)
     monkeypatch.setattr(chick.OCR_CHICK_TIME, 'ocr_single_line', lambda _: '01:55')
     monkeypatch.setattr(chick, '_start', lambda *args: True)

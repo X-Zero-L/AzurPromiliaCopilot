@@ -10,7 +10,7 @@ from assets.base.popup.asset import GET_REWARD, POPUP_CONFIRM
 from module.base.lang import game_lang
 from tasks.explore.minigames.cage_route import _clear_pad, _floor, _samples
 from tasks.explore.minigames.camp_chest import _saddle_colour
-from tasks.explore.minigames.chick_camera import _cones
+from tasks.explore.minigames.cones import cones
 from tasks.explore.minigames.data import minigame_spec
 from tasks.explore.minigames.photo_arrow import _arrow
 from tasks.map.control.joystick import walk_pulse
@@ -110,7 +110,7 @@ def face_east_side(ui, spec, pillar, here):
         tracked = ui.nav_height_here(p)
         if tracked is None or not abs(tracked - pillar[2]) <= .4:
             return False
-        inner, _ = _cones(ui.minimap, image, fix)
+        inner, _ = cones(ui.minimap, image, fix)
         rotation = _arrow(ui.minimap, image)
         if (inner is None or not abs(angle_diff(inner, fix.camera)) <= 6. or rotation is None
                 or (fix.rotation is not None and not abs(angle_diff(rotation, fix.rotation)) <= 6.)):

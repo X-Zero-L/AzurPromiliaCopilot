@@ -49,7 +49,7 @@ def test_10200_turn_only_on_the_lower_bank_and_never_repeat_the_nudge(monkeypatc
     monkeypatch.setattr('tasks.explore.minigames.camps._close_plate', lambda _: False)
     monkeypatch.setattr(entry, 'time', SimpleNamespace(monotonic=lambda: ui.clock))
     monkeypatch.setattr(entry, '_saddle_colour', lambda _: 'white')
-    monkeypatch.setattr(entry, '_cones', lambda *a: (295. if bad == 'camera' else 151., None))
+    monkeypatch.setattr(entry, 'cones', lambda *a: (295. if bad == 'camera' else 151., None))
     monkeypatch.setattr(entry, '_arrow', lambda *a: None if bad == 'no_heading' else
                         270. if bad == 'wrong_heading' else fix.rotation)
     if bad == 'water':
