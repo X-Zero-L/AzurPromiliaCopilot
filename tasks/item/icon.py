@@ -65,9 +65,9 @@ class ItemIcon:
         Args:
             item (ItemBase): An Item or a Currency keyword with an exported icon
         """
-        if not item.icon_file:
-            raise ValueError(f'{item} has no icon in {os.path.dirname(ICON_INDEX)}')
         self.item = item
+        if not self.icon_file:
+            raise ValueError(f'{item} has no icon in {os.path.dirname(ICON_INDEX)}')
         self.name = item.name
         self._image = None
         self._templates = {}
@@ -79,13 +79,25 @@ class ItemIcon:
     __repr__ = __str__
 
     @property
+    def source_size(self):
+        """
+        Returns:
+            tuple[int, int]: (width, height) of the game's sprite
+        """
+        return IconIndex.source_size(self.item.icon)
+
+    @property
+    def icon_file(self):
+        return self.item.icon_file
+
+    @property
     def image(self):
         """
         Returns:
             tuple[np.ndarray, np.ndarray]: RGB image and alpha
         """
         if self._image is None:
-            file = os.path.join(str(env.PROJECT_ROOT), self.item.icon_file)
+            file = os.path.join(str(env.PROJECT_ROOT), self.icon_file)
             data = cv2.imdecode(np.fromfile(file, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
             self._image = cv2.cvtColor(data[:, :, :3], cv2.COLOR_BGR2RGB), data[:, :, 3]
         return self._image
@@ -103,7 +115,7 @@ class ItemIcon:
         except KeyError:
             pass
         rgb, alpha = self.image
-        width, height = IconIndex.source_size(self.item.icon)
+        width, height = self.source_size
         size = (max(1, round(width * scale)), max(1, round(height * scale)))
         rgb = cv2.resize(rgb, size, interpolation=cv2.INTER_AREA)
         alpha = cv2.resize(alpha, size, interpolation=cv2.INTER_AREA)

@@ -243,7 +243,8 @@ class GrowGear(GrowSoul):
     def gear_equip(self, row):
         """
         Setting GearEquip. 一键装备 picks by the numbers of each piece alone: it takes sets apart and puts on weapons
-        of a foreign element, so by default only a member with an empty slot gets it.
+        of a foreign element, so by default only a member with an empty slot gets it, and with `plan` too: the pieces
+        of its gear plan come after that, see GrowWear.
 
         Returns:
             bool: If it was pressed: pieces have moved
@@ -255,7 +256,7 @@ class GrowGear(GrowSoul):
         mode = self.config.Grow.GearEquip
         if mode == 'keep':
             return False
-        if mode == 'empty' and not self.gear_has_empty_slot(row):
+        if mode in ('empty', 'plan') and not self.gear_has_empty_slot(row):
             logger.info(f'Character {row} has no empty slot to fill, its gear stays')
             return False
         self.gear_one_key(row)

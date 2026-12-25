@@ -1,5 +1,6 @@
 """
-Generate tasks/grow/keywords/gear_advice.py: the gear the game itself recommends for each character.
+Generate tasks/grow/keywords/gear_advice.py: the gear the game itself recommends for each character. With --icons also
+assets/grow/icons, the pictures of the pieces.
 
 - accessory_set: the gear sets, with the skills of their 2 and 4 piece effect;
 - accessory_recommend: per character and 星识等级 (15, 30, 45) one piece of gear for each slot.
@@ -9,16 +10,22 @@ the generated module is committed (docs/DATA.md).
 
     python -m dev_tools.gear_extract --tables /path/to/tables-35614636 [--tables-jp /path/to/tables-jp-3538220]
     python -m dev_tools.gear_extract --tables ... --check      # exit 1 if gear_advice.py is outdated
+    python -m dev_tools.gear_extract --tables ... --icons /path/to/export
+
+The export has icons.json, one entry per accessory.texture with the keys `accessory:<id>`, and the sprites as PNG.
 """
 import argparse
+import hashlib
+import io
 import json
 import os
 import sys
 
-from dev_tools.keyword_extract import Module
+from dev_tools.keyword_extract import ICON_SIZE, Module
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTPUT = 'tasks/grow/keywords/gear_advice.py'
+ICONS = 'assets/grow/icons'
 
 
 def load(folder, name):
@@ -59,12 +66,50 @@ def generate(tables, tables_jp=None):
     return content, len(rows)
 
 
+def write_icons(export):
+    """
+    Args:
+        export (str): Folder with icons.json
+
+    Returns:
+        int: Pieces with a picture, one each (147 of 147 differ)
+    """
+    from PIL import Image
+    with open(os.path.join(export, 'icons.json'), encoding='utf-8') as f:
+        records = [r for r in json.load(f) if r['status'] == 'exported']
+    folder = os.path.join(ROOT, ICONS)
+    os.makedirs(folder, exist_ok=True)
+    index = {}
+    for record in records:
+        with open(os.path.join(export, record['file']), 'rb') as f:
+            data = f.read()
+        name = hashlib.sha256(data).hexdigest()[:16] + '.webp'
+        with Image.open(io.BytesIO(data)) as image:
+            image = image.convert('RGBA')
+            size = list(image.size)
+            image.thumbnail((ICON_SIZE, ICON_SIZE), Image.LANCZOS)
+            image.save(os.path.join(folder, name), format='WEBP', lossless=True, exact=True)
+        for key in record['keys']:
+            index[key.split(':')[1]] = {'file': name, 'source_size': size}
+    used = {entry['file'] for entry in index.values()}
+    for file in os.listdir(folder):
+        if file.endswith('.webp') and file not in used:
+            os.remove(os.path.join(folder, file))
+    with open(os.path.join(folder, 'index.json'), 'w', encoding='utf-8', newline='\n') as f:
+        json.dump({'icons': dict(sorted(index.items()))}, f, indent=1)
+        f.write('\n')
+    return len(index)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--tables', required=True, help='folder with tables/accessory_recommend.json')
     parser.add_argument('--tables-jp', help='the same of the JP client, for the Japanese names')
     parser.add_argument('--check', action='store_true', help='only report if the generated file is outdated')
+    parser.add_argument('--icons', help='export with icons.json and the sprites, writes assets/grow/icons')
     args = parser.parse_args(argv)
+    if args.icons:
+        print(f'{ICONS}: written, {write_icons(args.icons)} pieces')
     content, count = generate(args.tables, args.tables_jp)
     path = os.path.join(ROOT, OUTPUT)
     old = open(path, encoding='utf-8').read() if os.path.exists(path) else None

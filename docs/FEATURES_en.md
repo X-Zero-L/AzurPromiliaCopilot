@@ -311,6 +311,7 @@ APC visits the homestead every few hours ("Run interval", 4 by default) and does
 - Levels one character, one 灵子 and one kibo a day for the activity quests, then raises the characters and kibo of the team that lag behind.
 - Gear, 灵子 and 星赐 have their own switches, all off by default. 星赐 gives the runes of the current rank only. While one of them is not in the bag it gives none and never presses the game's button 补齐材料; the log names the rune. With "Team 临阶" also on, a character with all five runes rises to the next rank, its reward is claimed and the next runes follow. This cannot be undone and spends 尤尼 and boss materials. Ranks after VI also take boss materials, spent only with "临阶 with Boss Materials" on.
 - Gear is raised in the order guides advise: weapon, earring and ring of the damage dealer and the rings of the others first, the rest later. Pieces the recommended set will replace are not raised all the way. The growth plan gathers materials in the same order.
+- With 一键装备 set to "Wear the plan", team members put on the pieces the growth plan recommends once they are in the bag. This costs nothing and never takes a piece somebody wears. By default nothing is changed, the daily report only names the pieces left in the bag.
 - Always keeps the amounts you set.
 
 **Kibo Plan**
