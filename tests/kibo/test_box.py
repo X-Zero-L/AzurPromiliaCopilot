@@ -15,14 +15,15 @@ from module.config.config_file import ConfigFile
 from tasks.base.page import page_kibo
 from tasks.base.ui import UI
 from tasks.kibo import box as box_module
-from tasks.kibo import box_inspector
+from tasks.kibo import box_full, box_inspector
 from tasks.kibo.box import INVENTORY_DAYS, KiboBox, species_named
 from tasks.kibo.box_inspector import KIBO_BOX_NEXT, KIBO_BOX_PREV, KiboBoxInspector
-from tasks.kibo.box_full import KiboBoxFull
+from tasks.kibo.box_full import KiboBoxFull, kibo_box_free, kibo_box_room, kibo_room_unknown
 from tasks.kibo.box_record import BoxRecord
 from tasks.kibo.keywords import KiboSpecies
 from tasks.kibo.release import needed_families
 from tests.home.test_sale import collection
+from tests.conftest import MemoryFile
 from tests.kibo.test_box_inspector import BoxSim, SimBox, plain
 from tests.sim import SimDevice
 
@@ -181,6 +182,16 @@ class TestStrategy:
         for left, full in ((5, True), (3, False)):
             main.run()
             assert (count(main), KiboBoxFull(kibo_box_file).full) == (left, full)
+
+    def test_a_count_that_was_cut_short_is_no_full_house(self, make, monkeypatch, kibo_box_file):
+        monkeypatch.setattr(box_module, 'PET_BOX_LIMIT', 5)
+        for cut in (True, False):
+            main = make({1: row(5)})
+            main.box_fill_scan, main.box_cut = lambda: {1: 5}, cut
+            main.run()
+            assert KiboBoxFull(kibo_box_file).full != cut
+            assert (main.config.KiboBoxFill.Value == 5) != cut
+            assert bool(BoxRecord.for_config(main.config).fill) != cut
 
     def test_the_first_run_of_new_settings_only_lists(self, make):
         main = make({1: row(5)}, ReleaseMode='always', ReleasePerRun=2)
@@ -912,7 +923,35 @@ class TestTurning:
     @pytest.mark.parametrize('lag, round', [(0.5, True), (3., True), (3., False)])
     def test_every_box_is_counted_whole(self, clock, monkeypatch, lag, round):
         main, device = self.make(clock, monkeypatch, lag=lag, box=3, round=round)
-        assert main.box_fill_scan() == {n: device.count(n) for n in range(1, 21)}
+        assert main.box_fill_scan() == {n: device.count(n) for n in range(1, 21)} and not main.box_cut
+
+    @pytest.mark.parametrize('known', [False, True])
+    @pytest.mark.parametrize('unread', [None, 1, 2, 12, 19, 20])
+    def test_a_number_that_is_not_to_be_read(self, clock, monkeypatch, kibo_box_file, unread, known):
+        """Not the last box: the ones before it are full, and the house would count as full"""
+        device = SlowHouses(clock, monkeypatch)
+        file = MemoryFile()
+        if known:
+            file.save({'houses': {str(n): {'time': 1, 'kibo': []} for n in range(1, 21)}})
+        monkeypatch.setattr(BoxRecord, 'for_config', classmethod(lambda cls, config: cls(file)))
+        monkeypatch.setattr(box_full, 'ConfigFile', lambda config, name: file)
+        monkeypatch.setattr(KiboBox, 'box_index', lambda self: None if device.box == unread else device.box)
+        device.screenshot()
+        config = Config('template')
+        config.override(SpecialKibo_KeepRoom=5)
+        ui = SimpleNamespace(config=config, device=device, ui_ensure=lambda page: None, ui_goto_main=lambda: None)
+        assert kibo_room_unknown(config)
+        # Unknown lets the tasks go on, only a sure number keeps places
+        assert kibo_box_room(ui, kept=True) and not KiboBoxFull(kibo_box_file).full
+        assert (kibo_room_unknown(config), kibo_box_free(config)) == ((False, 33) if unread is None else (True, None))
+
+    @pytest.mark.parametrize('unread, full', [(None, False), (20, None)])
+    def test_a_look_that_ends_at_such_a_number(self, clock, monkeypatch, unread, full):
+        """From box 1 back over the end: that one may have room"""
+        main, device = self.make(clock, monkeypatch)
+        device.count = lambda box: 30
+        main.box_index = lambda: None if device.box == unread else device.box
+        assert main.box_free_look() is full
 
     def test_a_box_turned_over_is_counted_after_all(self, clock, monkeypatch):
         main, device = self.make(clock, monkeypatch, lag=1.)

@@ -510,7 +510,7 @@ class BossDaily(BossCatchMixin, KiboFarmMixin, BossCountMixin, FieldWorldGuard, 
         if kibo_room_kept(self.config):
             catch_goal = 1
         if self.boss_daily_should_catch(boss, action, catch_goal, catch_record) \
-                and not kibo_box_is_full(self.config):
+                and not kibo_box_is_full(self.config, ordinary=True):
             # catch() writes the catch into the record itself
             outcome = self.farm_boss_spot(spot, card, reserve, max_throws, 'abort')
             if outcome.status != 'box_full' or outcome.shiny_name:

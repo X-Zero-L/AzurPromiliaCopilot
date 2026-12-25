@@ -216,9 +216,9 @@ SpecialKibo:
     CatchMinutes:
       value: 15
       range: 0~60
-    # Places of 奇波小屋 kept for special kibo, 珍迹 and the first catch of a species (tasks/kibo/box_full.py
-    # kibo_room_kept). They are counted by KiboBox, else by the first task that wants to catch, once in FILL_HOURS. 0
-    # keeps none
+    # Places of 奇波小屋 kept for special kibo, 珍迹 and the first catch of a species, the last one without the first
+    # catches (tasks/kibo/box_full.py kibo_room_kept, kibo_room_special). They are counted by KiboBox, else by the first
+    # task that wants to catch, once in FILL_HOURS. 0 keeps none
     KeepRoom:
       value: 5
       range: 0~60

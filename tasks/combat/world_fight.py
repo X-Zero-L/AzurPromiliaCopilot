@@ -268,7 +268,8 @@ class WorldFight(BossCatchMixin, BossCountMixin, FieldWorldGuard, FieldCombat, W
         if not self.world_fight_team_ok():
             raise WorldFightOver('team low')
         boss = elite_boss(elite)
-        if self.config.WorldFight.CatchBoss and is_boss_catchable(boss) and not kibo_box_is_full(self.config):
+        if self.config.WorldFight.CatchBoss and is_boss_catchable(boss) \
+                and not kibo_box_is_full(self.config, ordinary=True):
             self._world_fight_follower_away()
             outcome = self.boss_weaken_and_catch(
                 boss,

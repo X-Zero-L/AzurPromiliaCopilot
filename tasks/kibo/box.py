@@ -178,16 +178,16 @@ class KiboBox(KiboBoxInspector):
             logger.info(f'KiboBox: box {house} counted again, {count} and now {fill[house]} kibo')
         return steady
 
-    @staticmethod
-    def box_uncounted(record: BoxRecord, fill: dict) -> set:
+    def box_uncounted(self, record: BoxRecord, fill: dict) -> set:
         """
         The count may end early or leave a house out: the game has no fewer houses than it had, and the next count may
-        be short as well.
+        be short as well. Without a record only the end of the count tells that one is missing.
 
         Returns:
             set[int]: Houses that are not in `fill`
         """
-        return (set(record.houses) | set(range(1, max(fill) + 1))) - set(fill)
+        cut = {max(fill) + 1} if self.box_cut else set()
+        return (set(record.houses) | set(range(1, max(fill) + 1)) | cut) - set(fill)
 
     def box_count(self):
         """
@@ -539,12 +539,15 @@ class KiboBox(KiboBoxInspector):
         record = BoxRecord.for_config(self.config)
         steady = self.box_recount(record, fill)
         occupied, capacity = sum(fill.values()), len(fill) * PET_BOX_LIMIT
-        self.config.KiboBoxFill.set(occupied, capacity)
-        full = capacity > 0 and occupied >= capacity
+        uncounted = self.box_uncounted(record, fill)
+        # A house that was left out may have room
+        full = capacity > 0 and occupied >= capacity and not uncounted
+        if not uncounted:
+            self.config.KiboBoxFill.set(occupied, capacity)
         known = KiboBoxFull.for_config(self.config)
-        if not full:
+        if occupied < capacity:
             known.room()
-        elif not known.full:
+        elif full and not known.full:
             known.add()
         if full:
             logger.warning(f'奇波小屋已满 ({occupied}/{capacity})：星结与孵化会停下，请整理')
@@ -552,7 +555,6 @@ class KiboBox(KiboBoxInspector):
             logger.warning(f'奇波小屋快满了 ({occupied}/{capacity})')
 
         # What is recorded of a house that was left out stays
-        uncounted = self.box_uncounted(record, fill)
         if steady and not uncounted:
             record.filled(fill, capacity, start)
             record.save()
@@ -563,7 +565,8 @@ class KiboBox(KiboBoxInspector):
             # The second look at a house saw more of them
             fill.update(more)
             occupied = sum(fill.values())
-            self.config.KiboBoxFill.set(occupied, capacity)
+            if not uncounted:
+                self.config.KiboBoxFill.set(occupied, capacity)
             if steady and not uncounted:
                 record.filled(fill, capacity, start)
                 record.save()

@@ -835,9 +835,9 @@ class TestHome:
             assert home.hatch_collect() == 4
         assert names(home) == ['HATCH_COLLECT', 'SHOWCASE_CLOSE'] * 16
 
-    @pytest.mark.parametrize('new', [None, 2])
-    def test_eggs_while_the_last_places_are_kept(self, clock, monkeypatch, new):
-        """Each hatched egg is looked at once, only the one of a new species is taken"""
+    @pytest.mark.parametrize('new, last', [(None, False), (2, False), (2, True)])
+    def test_eggs_while_the_last_places_are_kept(self, clock, monkeypatch, new, last):
+        """Each hatched egg is looked at once, only the one of a new species is taken, the last place stays free"""
         from tasks.home import hatch as module
         from tasks.home.home import HomeHatchTask
         home = make(HomeHatchTask, clock, 'HomeHatch')
@@ -864,11 +864,13 @@ class TestHome:
         monkeypatch.setattr(home, 'hatch_showcase_note', lambda: None)
         monkeypatch.setattr(home, 'on_page', lambda page: 'SHOWCASE_CLOSE' not in home.screen)
         monkeypatch.setattr(module.OCR_HATCH_TOAST, 'ocr_single_line', lambda image: '')
+        monkeypatch.setattr(module, 'kibo_room_special', lambda config: last and new not in rows)
         for _ in range(4 if new is None else 1):
             looks.clear()
             card[0] = 0
             assert home.hatch_collect() == (new is not None)
-        assert looks == ([0, 0, 1, 2, 3] if new is None else [0, 0, 1, 2, 0, 0, 1, 3])
+        # With the last place left the others are not looked at
+        assert looks == ([0, 0, 1, 2, 3] if new is None else [0, 0, 1, 2, 0] + [0, 1, 3] * (not last))
         assert names(home).count('HATCH_COLLECT') == (new is not None)
 
     @pytest.mark.parametrize('fades', [True, False])

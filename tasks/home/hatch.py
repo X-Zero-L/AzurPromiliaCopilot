@@ -21,7 +21,7 @@ from tasks.home.building import (
     BUILDING_LIST, BUILDING_LIST_DRAG, LABEL_NUMBER, LIST_COLUMN_DX, LIST_COLUMNS, LIST_LABEL, LIST_ROW_DY,
     LIST_ROW_PITCH, TILE_LABEL_NEAR, HomeBuildingList)
 from tasks.home.keywords import HomeBuilding
-from tasks.kibo.box_full import NUMBER_ROOM, KiboBoxFull, kibo_room_kept
+from tasks.kibo.box_full import LAST_ROOM_TEXT, NUMBER_ROOM, KiboBoxFull, kibo_room_kept, kibo_room_special
 from tasks.kibo.card import CARDS
 from tasks.kibo.catch_record import KiboCatchRecord, first_catches
 from tasks.kibo.keywords import KiboEgg, KiboSpecies
@@ -437,7 +437,10 @@ class HomeHatch(HomeBuildingList):
                     continue
                 if not self.hatch_room_for_egg():
                     # Another one of the queue may hatch a species that is new
-                    rows = self.match_multi(HATCH_READY, search=None) if rows is None else rows
+                    if kibo_room_special(self.config):
+                        rows = []
+                    elif rows is None:
+                        rows = self.match_multi(HATCH_READY, search=None)
                     if not rows:
                         self.device.click_record_remove(HATCH_READY)
                         break
@@ -480,13 +483,16 @@ class HomeHatch(HomeBuildingList):
         """
         Returns:
             bool: False if the last places of the house are kept (kibo_room_kept()) and the egg on the card cannot
-                hatch a species that was never star-linked. It stays where it is
+                hatch a species that was never star-linked, or if only the last one is left. It stays where it is
 
         Pages:
             in: page_home_hatch, a hatched egg selected
         """
         if not kibo_room_kept(self.config):
             return True
+        if kibo_room_special(self.config):
+            logger.warning(LAST_ROOM_TEXT)
+            return False
         title = OCR_EGG_TITLE.ocr_single_line(self.device.image)
         eggs = egg_candidates(title)
         if not eggs or any(egg.id in self.hatch_first_eggs() for egg in eggs):

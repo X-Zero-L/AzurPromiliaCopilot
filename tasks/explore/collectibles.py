@@ -5116,7 +5116,7 @@ class WorldCollectibles(BossCatchMixin, FieldWorldGuard, FieldCombat, ChestOpen,
             return SKIP
         if getattr(self, '_boss_cards_below_reserve', False) or getattr(self, '_kibo_box_full', False):
             want_catch = False
-        if want_catch and kibo_box_is_full(self.config):
+        if want_catch and kibo_box_is_full(self.config, ordinary=True):
             want_catch = False
         logger.info(f'Collect world boss: {label} (catch={want_catch}, reserve={card_reserve})')
 

@@ -716,7 +716,7 @@ class KiboCollect(KiboCatch, KiboCodexDetailUI, Gather):
             return
 
         # Without room nothing is worth the way: a hatched kibo needs its place like a caught one
-        full = not (room or kibo_box_room(self, kept=unknown or kibo_room_special(self.config)))
+        full = not (room or kibo_box_room(self, kept=unknown or kibo_room_kept(self.config)))
         if full:
             logger.warning('[KiboCollect] 奇波小屋满了，等有空位再抓 / no room for kibo, nothing to do until there is')
         elif kibo_room_special(self.config):

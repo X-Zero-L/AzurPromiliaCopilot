@@ -568,9 +568,9 @@ class BossCatchMixin:
             self.field_unproven_log(f'头目 {boss.cn}', f'Boss {boss.cn}')
             return BossCatchOutcome(status='avoid')
 
-        if kibo_box_is_full(self.config):
+        if kibo_box_is_full(self.config, ordinary=True):
             # Before it is weakened: nothing can be caught
-            logger.warning(f'奇波小屋满了，不抓 {boss.cn} / The kibo house is full, {boss.cn} is not caught')
+            logger.warning(f'奇波小屋没有能用的空位，不抓 {boss.cn} / No place in the kibo house for {boss.cn}')
             return BossCatchOutcome(status='box_full')
 
         stock = self.kibo_card_stock() if hasattr(self, 'kibo_card_stock') else CardStockRecord.for_config(self.config)

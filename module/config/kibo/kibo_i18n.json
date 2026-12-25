@@ -2204,15 +2204,15 @@
     "KeepRoom": {
       "zh-CN": {
         "name": "给特殊奇波留的空位",
-        "help": "奇波小屋只剩这么多空位时，不再抓星结过的普通奇波，它们的蛋孵好了也先不领。特殊奇波、珍迹和第一次抓的种类照常，「奇波收集」抓到只剩 2 个空位为止。只剩 20 个空位时，先停下只为凑数的：每天、每周的抓捕目标，和孵不出新种类的蛋。空位由「奇波小屋整理」每天清点；没开它时，要抓奇波或领蛋的任务自己去清点，约 30 小时一次，每次约半分钟。填 0 不留"
+        "help": "奇波小屋只剩这么多空位时，不再抓星结过的普通奇波，它们的蛋孵好了也先不领。特殊奇波、珍迹和第一次抓的种类照常，最后一个空位只留给特殊奇波和珍迹。只剩 20 个空位时，先停下只为凑数的：每天、每周的抓捕目标，和孵不出新种类的蛋。空位由「奇波小屋整理」每天清点；没开它时，要抓奇波或领蛋的任务自己去清点，约 30 小时一次，每次约半分钟。填 0 不留"
       },
       "en-US": {
         "name": "Free slots kept for special kibo",
-        "help": "With this many slots left in the kibo boxes, ordinary kibo you have star-linked before are no longer caught, and their hatched eggs are not taken yet. Special kibo, 珍迹 and the first catch of a species go on, Kibo Collection stops with 2 slots left. From 20 free slots on, what only fills a number stops first: the daily and weekly catch targets, and eggs that cannot hatch a new species. Kibo Box Organizer counts the slots every day; while it is off, a task about to catch kibo or take eggs counts them itself, about once in 30 hours, half a minute each time. 0 keeps none"
+        "help": "With this many slots left in the kibo boxes, ordinary kibo you have star-linked before are no longer caught, and their hatched eggs are not taken yet. Special kibo, 珍迹 and the first catch of a species go on; the very last slot is only for special kibo and 珍迹. From 20 free slots on, what only fills a number stops first: the daily and weekly catch targets, and eggs that cannot hatch a new species. Kibo Box Organizer counts the slots every day; while it is off, a task about to catch kibo or take eggs counts them itself, about once in 30 hours, half a minute each time. 0 keeps none"
       },
       "ja-JP": {
         "name": "特殊キボのために空けておく枠",
-        "help": "キボ小屋の空きがこの数まで減ると、捕獲したことのある普通のキボは捕獲せず、孵化したタマゴも受け取りません。特殊キボ・珍種と、初めて捕獲する種類は続けます（「キボ収集」は空きが残り2枠になると止まります）。空きが 20 になった時点で、数を満たすだけのもの（毎日・毎週の捕獲目標と、新しい種類が生まれないタマゴ）を先に止めます。空きの数は「キボ小屋整理」が毎日数えます。オフのときは、キボを捕獲する前やタマゴを受け取る前にタスク側で数えます（約30時間に1回、毎回30秒ほど）。0 にすると空けておきません。"
+        "help": "キボ小屋の空きがこの数まで減ると、捕獲したことのある普通のキボは捕獲せず、孵化したタマゴも受け取りません。特殊キボ・珍種と、初めて捕獲する種類は続けます（最後の1枠は特殊キボと珍種だけに残します）。空きが 20 になった時点で、数を満たすだけのもの（毎日・毎週の捕獲目標と、新しい種類が生まれないタマゴ）を先に止めます。空きの数は「キボ小屋整理」が毎日数えます。オフのときは、キボを捕獲する前やタマゴを受け取る前にタスク側で数えます（約30時間に1回、毎回30秒ほど）。0 にすると空けておきません。"
       }
     },
     "Unproven": {

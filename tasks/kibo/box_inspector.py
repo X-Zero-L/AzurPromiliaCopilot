@@ -635,6 +635,11 @@ class KiboBoxInspector(UI):
     # If the last box_slots_still() saw all of them stand still, and the boxes of the last box_fill_scan() where not
     slots_steady = True
     box_unsteady = frozenset()
+    # If the last box_turn() ended without a number of a box to be read. An arrow that does not turn is the last box,
+    # this is not
+    box_lost = False
+    # If box_fill_scan() ended so: more boxes may come, and nobody knows how many
+    box_cut = False
     # Boxes of the game once a count went round from the last one to the first, 0 before: box_goto() takes the short way
     boxes = 0
     # The question of the game about a kibo box_release_select() tapped, '' if there was none
@@ -1187,7 +1192,8 @@ class KiboBoxInspector(UI):
             index: Number of the box on screen
 
         Returns:
-            int | None: Number of the box turned to, None if the arrow did not turn (first / last box)
+            int | None: Number of the box turned to, None if the arrow did not turn (first / last box), or if no number
+                is to be read any more, `box_lost`
 
         Pages:
             in: page_kibo
@@ -1197,6 +1203,7 @@ class KiboBoxInspector(UI):
         first = Timer(0)
         late = None
         taps = 0
+        self.box_lost = False
         for _ in self.loop(timeout=(6 * BOX_TURN_WAIT, 8)):
             now = self.box_index()
             if now is None:
@@ -1221,6 +1228,10 @@ class KiboBoxInspector(UI):
                 first.start()
                 tap.reset()
                 taps += 1
+        else:
+            self.box_lost = True
+            logger.warning(f'KiboBox: no number of a box to be read after box {index}')
+            return None
         logger.info(f'KiboBox: {button} stays on box {index}')
         return None
 
@@ -1326,7 +1337,7 @@ class KiboBoxInspector(UI):
         """
         index = self.box_index_still()
         button = KIBO_BOX_PREV
-        seen = set()
+        seen, lost = set(), False
         for _ in range(PET_BOX_MAX):
             if index is None:
                 return None
@@ -1336,6 +1347,7 @@ class KiboBoxInspector(UI):
                     logger.info(f'KiboBox: room in box {index}')
                     return True
             turned = self.box_turn(button, index)
+            lost |= self.box_lost
             if turned is None and button is KIBO_BOX_PREV:
                 # It stops at the first one: on from there the other way
                 button = KIBO_BOX_NEXT
@@ -1343,8 +1355,8 @@ class KiboBoxInspector(UI):
             if turned is None or (button is KIBO_BOX_PREV and turned in seen):
                 break
             index = turned
-        # One that was turned over may be the one with room
-        full = seen == set(range(1, max(seen) + 1))
+        # One that was turned over, or has no number to be read, may be the one with room
+        full = not lost and seen == set(range(1, max(seen) + 1))
         logger.info(f'KiboBox: boxes {sorted(seen)} are full')
         return False if full else None
 
@@ -1363,7 +1375,7 @@ class KiboBoxInspector(UI):
         self.box_goto_first()
         index = self.box_index_still()
         fill, unsteady = {}, set()
-        self.box_unsteady = unsteady
+        self.box_unsteady, self.box_cut = unsteady, False
         if index is None:
             logger.warning('KiboBox: no number of a box to be read, nothing is counted')
             return fill
@@ -1377,6 +1389,7 @@ class KiboBoxInspector(UI):
                 unsteady.add(index)
             turned = self.box_turn(KIBO_BOX_NEXT, index)
             if turned is None:
+                self.box_cut = self.box_lost
                 break
             index = turned
         # A box that was turned over is looked at on its own

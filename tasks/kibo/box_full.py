@@ -19,9 +19,11 @@ BOX_FULL_DELAY = 120
 # Hours a count of all houses tells how many places are free, with what came in since: that of 奇波盘点, once a day,
 # else that of the first run that asks (kibo_room_unknown). What the player or a gift of the game put in is not known
 FILL_HOURS = 30
-# Places of SpecialKibo.KeepRoom that the first catches of KiboCollect leave free as well: it takes a species after the
-# other until none is left
-SPECIAL_ROOM = 2
+# Places of SpecialKibo.KeepRoom that first catches and hatched eggs leave free as well. On 12-26 they had taken all of
+# them, and a special kibo seen seven minutes later could not be caught
+SPECIAL_ROOM = 1
+LAST_ROOM_TEXT = ('奇波小屋最后一个空位只留给特殊奇波和珍迹 / '
+                  'The last place of the kibo house is only for special and 珍迹 kibo')
 # With this many places left nothing goes in any more that only makes a number: the catches of the daily and the weekly
 # target, and eggs of species star-linked before. On 12-25 they took the places the first catches of the evening needed
 NUMBER_ROOM = 20
@@ -113,19 +115,20 @@ class KiboBoxFull:
                 'full', 'told', 'signs', 'waiting', 'called', 'came', 'kept', 'looked')})
 
 
-def kibo_box_is_full(config, old=False) -> bool:
+def kibo_box_is_full(config, old=False, ordinary=False) -> bool:
     """
     No look at the game, for the middle of a run.
 
     Args:
         old (bool): If a sign counts too that is not recent, or that a throw is to prove, see kibo_box_room(). For a
             珍迹: it is hit before the first card, so there must be room for sure
+        ordinary (bool): For a kibo that is not special: the last place is not for it, see kibo_room_special()
 
     Returns:
         bool: If the house is known to be full
     """
     record = KiboBoxFull.for_config(config)
-    return record.full and (old or record.is_recent())
+    return record.full and (old or record.is_recent()) or ordinary and kibo_room_special(config)
 
 
 def kibo_box_fill(config) -> dict:
@@ -180,12 +183,12 @@ def kibo_room_kept(config, least=0) -> bool:
 def kibo_room_special(config) -> bool:
     """
     Returns:
-        bool: If only the last SPECIAL_ROOM of the kept places are left, for special kibo and 珍迹 alone. False if it is
+        bool: If no more than SPECIAL_ROOM of the kept places are left, for special kibo and 珍迹 alone. False if it is
             not known how many are left, or if the player keeps none
     """
-    keep = min(getattr(getattr(config, 'SpecialKibo', None), 'KeepRoom', 0), SPECIAL_ROOM)
+    keep = getattr(getattr(config, 'SpecialKibo', None), 'KeepRoom', 0)
     free = kibo_box_free(config) if keep else None
-    return free is not None and free <= keep
+    return free is not None and free <= SPECIAL_ROOM
 
 
 def kibo_room_unknown(config) -> bool:

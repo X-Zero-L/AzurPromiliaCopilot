@@ -58,8 +58,8 @@ ROUTES_PLANNED = 6
 COMPARE_SECONDS = 1800
 # Kibo caught at one stop
 STOP_CATCHES = 6
-SPECIAL_ROOM_TEXT = ('[KiboCollect] 奇波小屋只剩最后几个空位，留给特殊奇波和珍迹，这一轮结束 / '
-                     'the last places are left to special and 珍迹 kibo, the round ends')
+SPECIAL_ROOM_TEXT = ('[KiboCollect] 奇波小屋最后一个空位只留给特殊奇波和珍迹，这一轮结束 / '
+                     'the last place is only for special and 珍迹 kibo, the round ends')
 # Seconds before a stop is looked at again: found empty, and a kibo that got away from the throws
 EMPTY_RETRY = 2700
 MISSED_RETRY = 300
