@@ -1,4 +1,5 @@
 import math
+import threading
 from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock
@@ -19,7 +20,9 @@ def _scene(monkeypatch, spec, frames):
     ui.is_in_main = lambda: True
     ui.actions = []
     ui.device = SimpleNamespace(click=ui.actions.append, image=None, screenshot_interval_set=Mock(),
-                                stuck_record_clear=Mock())
+                                stuck_record_clear=Mock(),
+                                touch_send=lambda builder: ui.touches.append(''.join(builder.commands)))
+    ui.touches = []
     ui.field_special_kibo = lambda: 'special' if ui.device.image == 'special' else None
     ui.field_kibo_plates = lambda: []
     ui.appear = lambda a, **kw: a == scarecrow.MG_SUBMAP_CHALLENGE_CHECK and ui.device.image in ('quiet', 'wave')
@@ -517,6 +520,49 @@ def test_scarecrow_keeps_the_ultimate_and_the_kibo_for_two_birds(monkeypatch):
     ui.control_step = lambda bars, no_burst=False: seen.append((len(bars), no_burst)) or 'attack'
     ui.solve_t23_defense_wave(spec)
     assert (0, True) in seen and (1, True) in seen and (2, False) in seen
+
+
+def test_scarecrow_the_attack_chain_goes_on_between_two_looks(monkeypatch):
+    # 12-21 20396: one tap a look made .95 attacks a second, a third of what the fights in the dungeons make
+    ui, spec, _ = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 6 + ['end'] * 3)
+    steps = iter(['attack', 'skill', 'attack', 'switch', 'attack'])
+    ui.control_step = lambda bars, no_burst=False: next(steps, 'wait')
+    assert ui.solve_t23_defense_wave(spec) == DONE
+    x, y = scarecrow.FIGHT_ATTACK
+    # The device waits for the swing before it, the look goes on
+    assert ui.touches == [f'w 300\nd 3 {x} {y} 100\nc\nw 40\nu 3\nc\n'] * 3
+
+
+def test_scarecrow_no_taps_on_top_of_those_still_going_out():
+    sent, go = [], threading.Event()
+    ui = SimpleNamespace(device=SimpleNamespace(touch_send=lambda builder: sent.append(1) or go.wait(5.)))
+    taps = scarecrow.AttackTaps(ui)
+    taps.follow()
+    taps.follow()
+    go.set()
+    taps.done()
+    taps.follow()
+    taps.done()
+    assert len(sent) == 2
+
+
+def test_scarecrow_looks_for_plates_twice_a_second_and_always_with_one_there(monkeypatch):
+    ui, spec, _ = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 40)
+    looks = []
+    monkeypatch.setattr(scarecrow, '_plates', lambda ui, spec: looks.append(round(ui.now, 1)) or [])
+    _name_plates(monkeypatch, lambda: 'ordinary' if 6. <= ui.now <= 6.9 else None)
+    stream = ui.loop
+
+    def quick(**kw):
+        for frame in stream(**kw):
+            # Five looks a second once the defence runs
+            ui.now -= .8 if ui.now > 5 else 0.
+            yield frame
+
+    ui.loop = quick
+    ui.solve_t23_defense_wave(spec)
+    before, during = [t for t in looks if 5. < t < 6.], [t for t in looks if 6. <= t <= 6.9]
+    assert len(before) <= 2 and len(during) >= 4
 
 
 def test_scarecrow_steps_off_a_flat_post_it_stands_on(monkeypatch):
