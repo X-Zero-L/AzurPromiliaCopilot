@@ -1,6 +1,7 @@
 import math
 import time
 
+import cv2
 from alasio.base.timer import Timer
 from alasio.logger import logger
 
@@ -122,6 +123,10 @@ BOSS_NAME_OCR_INTERVAL = 1.5
 # What a second look confirms (a bar, the name of a boss, its HP to catch) is at least this many seconds old: an effect
 # lasts longer than a quick look
 FIELD_CONFIRM = 0.6
+# OpenCV threads during a fight. A look is made of a few hundred searches in small pictures: spread over all cores they
+# wait for each other on a host that renders the game too, 0.49 s a look against 0.31 s with one and twice the CPU
+# (12-26, load 16), with the same results
+FIELD_CV_THREADS = 1
 
 
 def ring_fill(image, center, radius, threshold=190):
@@ -827,6 +832,8 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
         pauses = FightPauses()
         prev_disable_hp_lock = getattr(self, '_control_disable_hp_lock', False)
         self._control_disable_hp_lock = True
+        cv_threads = cv2.getNumThreads()
+        cv2.setNumThreads(FIELD_CV_THREADS)
         try:
             for _ in self.loop(skip_first=skip_first_screenshot and self.device.has_cached_screenshot()):
                 pauses.look()
@@ -1204,6 +1211,7 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
                 engage = Timer(3.5 + LOCK_SECONDS if provoke else 6, count=2 if provoke else 3).start()
                 continue
         finally:
+            cv2.setNumThreads(cv_threads)
             self._field_starting = False
             if fought:
                 self._special_fight_at = time.time()

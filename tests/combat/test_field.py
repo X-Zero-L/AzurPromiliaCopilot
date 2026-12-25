@@ -1,6 +1,7 @@
 import os
 import time
 
+import cv2
 import pytest
 
 from alasio.base.image.imfile import image_load
@@ -281,6 +282,32 @@ class TestKiboFight:
         main.field_fight(timeout=4)
         kinds = [kind for kind, *_ in main.inputs]
         assert ('tap', 'FIGHT_LOCKON') in main.inputs and 'attack' in kinds
+
+    @pytest.mark.parametrize('error', [None, RuntimeError])
+    def test_one_thread_of_opencv(self, clock, error):
+        # Spread over all cores a look took half as long again on a host that renders the game too. Set back however
+        # the fight ends
+        before, seen = cv2.getNumThreads(), []
+
+        def next_frame():
+            seen.append(cv2.getNumThreads())
+            if error is not None and len(seen) == 3:
+                raise error
+            return frame('combat/field_elite')
+
+        cv2.setNumThreads(3)
+        try:
+            main = field(clock, next_frame)
+            seen.clear()
+            if error is None:
+                main.field_fight(timeout=4)
+            else:
+                with pytest.raises(error):
+                    main.field_fight(timeout=4)
+            assert set(seen) == {1}
+            assert cv2.getNumThreads() == 3
+        finally:
+            cv2.setNumThreads(before)
 
     @staticmethod
     def round_look(clock, behind=None, back_after=None):
