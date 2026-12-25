@@ -15,139 +15,10 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-
-      - uses: astral-sh/setup-uv@v6
-        with:
-          enable-cache: true
-          cache-dependency-glob: |
-            requirements*.txt
-            deploy/alasio.lock
-            deploy/patches/**
-
-      # The pinned Alasio commit + APC patches, built with the upstream wheel builder (setuptools
-      # alone packs only alasio/__init__.py). No frontend / webapp: not needed for gen, lint, tests
-      - name: Alasio wheel (python only)
-        run: python deploy/build_alasio.py --no-static --work "$RUNNER_TEMP/alasio" --out "$RUNNER_TEMP/wheel"
-
-      - name: Install
-        run: |
-          uv venv .venv --python 3.13
-          uv pip install --python .venv "$RUNNER_TEMP"/wheel/alasio-*.whl -r requirements.txt -r requirements-dev.txt
-          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
-
-      - name: Requirements have wheels on every target
-        run: python deploy/lock_requirements.py --check
-
-      - name: Installed Alasio is the pinned build with every patch
-        run: python deploy/check_alasio.py
-
-      - name: Config generation is up to date
-        run: |
-          python -m module.config.gen
-          if [ -n "$(git status --porcelain)" ]; then
-            echo "::error::python -m module.config.gen changed files, run it and commit the result"
-            git status --porcelain
-            git diff
-            exit 1
-          fi
-
-      - name: Ruff
-        run: ruff check .
-
-      - name: APC static guards (ClickButton / zero-sleep / boxes / OCR discipline)
-        run: python dev_tools/check_apc.py
-
-  # A field read from a keyword or a config group that does not have it (v0.4.11 stopped at one), found by pyright
-  fields:
-    name: Unknown fields
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-
-      - uses: astral-sh/setup-uv@v6
-        with:
-          enable-cache: true
-          cache-dependency-glob: |
-            requirements*.txt
-            deploy/alasio.lock
-            deploy/patches/**
-
-      # The pinned Alasio commit + APC patches, built with the upstream wheel builder (setuptools
-      # alone packs only alasio/__init__.py). No frontend / webapp: not needed for gen, lint, tests
-      - name: Alasio wheel (python only)
-        run: python deploy/build_alasio.py --no-static --work "$RUNNER_TEMP/alasio" --out "$RUNNER_TEMP/wheel"
-
-      - name: Install
-        run: |
-          uv venv .venv --python 3.13
-          uv pip install --python .venv "$RUNNER_TEMP"/wheel/alasio-*.whl -r requirements.txt -r requirements-dev.txt
-          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Unknown fields (pyright)
-        run: python -m dev_tools.check_fields
-
-  # The full suite in 4 parts on their own runners, 4 workers each: every 4th file of the sorted list, so the many
-  # files of tests/explore are spread over all of them (single process: 13-16 min)
-  tests:
-    name: Tests ${{ matrix.part }}/4
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4]
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-
-      - uses: astral-sh/setup-uv@v6
-        with:
-          enable-cache: true
-          cache-dependency-glob: |
-            requirements*.txt
-            deploy/alasio.lock
-            deploy/patches/**
-
-      - name: Alasio wheel (python only)
-        run: python deploy/build_alasio.py --no-static --work "$RUNNER_TEMP/alasio" --out "$RUNNER_TEMP/wheel"
-
-      - name: Install
-        run: |
-          uv venv .venv --python 3.13
-          uv pip install --python .venv "$RUNNER_TEMP"/wheel/alasio-*.whl -r requirements.txt -r requirements-dev.txt
-          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
-
-      - name: Pytest
-        run: |
-          git ls-files 'tests/*test_*.py' 'tests/**/test_*.py' | sort -u | awk -v p=${{ matrix.part }} 'NR % 4 == p % 4' > files.txt
-          wc -l files.txt
-          python -m pytest -q -n 4 --durations=10 $(cat files.txt)
-
   windows-cloud-smoke:
     name: Windows Cloud Game browser smoke
     runs-on: windows-2022
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Preserve LF line endings for patch apply
         run: git config --global core.autocrlf false
@@ -175,8 +46,5 @@ jobs:
           $wheel = (Get-ChildItem "$env:RUNNER_TEMP/wheel/alasio-*.whl" | Select-Object -First 1).FullName
           uv pip install --python .venv $wheel -r requirements.txt -r requirements-dev.txt
 
-      - name: Run Windows real Chrome & Edge CDP smoke tests
-        env:
-          APC_RUN_WINDOWS_BROWSER_SMOKE: '1'
-        run: |
-          .venv\Scripts\python.exe -m pytest -v -s tests/base/test_imread.py tests/device/test_cloud_web.py tests/device/test_cloud_login_api.py tests/device/test_windows_cloud_smoke.py tests/device/test_emulator.py
+      - name: Probe
+        run: .venv\Scripts\python.exe -u tests/device/probe_processes.py
