@@ -18,7 +18,7 @@ jobs:
   windows-cloud-smoke:
     name: Windows Cloud Game browser smoke
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - name: Preserve LF line endings for patch apply
         run: git config --global core.autocrlf false

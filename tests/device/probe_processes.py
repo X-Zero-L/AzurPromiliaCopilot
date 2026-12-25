@@ -108,7 +108,7 @@ n = missed = 0
 stop = time.monotonic() + 50
 while time.monotonic() < stop:
     n += 1
-    look = player.look()
+    look = BlueStacks5('', 'Pie64', path / 'HD-Player.exe').look()
     if look.state != OPEN:
         missed += 1
         try:
@@ -124,3 +124,15 @@ for p in burning:
     p.kill()
 if mine.poll() is None:
     mine.kill()
+
+# The test itself, over and over with the computer busy
+burning = burners(2 * os.cpu_count())
+red = 0
+for n in range(1, 41):
+    out = subprocess.run([sys.executable, '-m', 'pytest', '-q', 'tests/device/test_emulator.py', '-k', 'bluestacks'], capture_output=True, text=True)
+    if out.returncode:
+        red += 1
+        print(f'TEST round {n}', out.stdout[-3000:], flush=True)
+print(f'TESTS {n}, red {red}: {out.stdout.splitlines()[-1]}', flush=True)
+for p in burning:
+    p.kill()
