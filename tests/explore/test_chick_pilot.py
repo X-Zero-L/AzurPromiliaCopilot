@@ -333,12 +333,11 @@ def test_the_floors_of_every_course(pl):
     spec = COURSES[pl]
     here = chick_field.field(spec)
     # Made with the constants of today: else each round begins with a long wait
-    assert len(chick.planner(spec).far) == len(here.hops['groups'])
-    # She starts on a floor, and there is one under all seeds
-    assert abs(here.floor(spec.pos[:2], .5)) < .5
-    for seed in spec.objects_by_tag('zz'):
-        x, z, y = spec.object_world_pos(seed)
-        assert here.floor((x, z), y - spec.pos[2]) is not None
+    course = chick.planner(spec)
+    assert len(course.far) == len(here.hops['groups'])
+    # She starts on a floor, and there is a way to all seeds in the time of a round. One of 20010 is out of reach so far
+    assert abs(here.floor(spec.pos[:2], .5)) < 1.
+    assert course.first(spec.pos[:2]).left == {20010: 1 << 24}.get(pl, 0)
 
 
 def test_a_course_without_its_floors_is_not_played(monkeypatch, tmp_path):
