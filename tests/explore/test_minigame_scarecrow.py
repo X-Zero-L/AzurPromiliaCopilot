@@ -42,6 +42,8 @@ def _scene(monkeypatch, spec, frames):
     # The frame-level tests below were written for holding the post; 'tag' has its own tests
     monkeypatch.setattr(scarecrow, 'GUARD_MODE', {spec.id: 'hold'})
     monkeypatch.setattr(scarecrow, 'PLAYED', True)
+    # Most posts are left out because of the wild kibo around them, the fight itself is tested on all
+    monkeypatch.setattr(scarecrow, '_wild_places', lambda spec, anchor: [])
     ui.now = 0.
     monkeypatch.setattr(scarecrow, 'time', SimpleNamespace(monotonic=lambda: ui.now))
     monkeypatch.setattr(scarecrow.OCR_GUARD_TIMER, 'ocr_single_line', lambda _: f'01:{30 - int(ui.now):02}:00')
@@ -611,8 +613,9 @@ def test_scarecrow_steps_off_a_flat_post_it_stands_on(monkeypatch):
     assert math.dist(point[:2], dummy[:2]) == pytest.approx(scarecrow.STEP_OFF)
 
 
-@pytest.mark.parametrize('kind, held', [('attacker', False), ('ordinary', False), ('unknown', True)])
-def test_scarecrow_only_an_unread_plate_holds_the_strike(monkeypatch, kind, held):
+@pytest.mark.parametrize('kind, held', [('attacker', False), ('ordinary', True), ('unknown', True)])
+def test_scarecrow_every_plate_but_an_attackers_holds_the_strike(monkeypatch, kind, held):
+    # A 闪光 kibo has the name of any other, so the name of another species is no permission
     ui, spec, _ = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 7 + ['end'] * 3)
     _name_plates(monkeypatch, lambda: kind if 6 <= ui.now <= 7 else None)
     assert ui.solve_t23_defense_wave(spec) == DONE
@@ -633,3 +636,65 @@ def _name_plates(monkeypatch, kind):
 
     monkeypatch.setattr(PlateReader, 'look', lambda self, plates, now: (
         [(KiboPlate((600, 200), .8), kind())] if kind() else []))
+
+
+WILD_PLACES = scarecrow._wild_places
+
+
+def _post(pid):
+    spec = minigame_spec(pid)
+    return spec, spec.object_world_pos(spec.objects_by_tag('dummy')[0])
+
+
+def test_scarecrow_posts_beside_a_wild_kibo_are_left_out(monkeypatch):
+    played = []
+    for spec in minigame_specs(types=[23]):
+        ui, spec, _ = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 3 + ['end'] * 3, spec.id)
+        monkeypatch.setattr(scarecrow, '_wild_places', WILD_PLACES)
+        if ui.solve_t23_defense_wave(spec) == DONE:
+            played.append(spec.id)
+        else:
+            assert ui.actions == []
+    assert played == [20355, 20356, 20394, 20396]
+
+
+def test_scarecrow_the_nearest_wild_kibo_of_the_posts():
+    for pid, metres in ((20355, 27.6), (20394, 22.8), (20396, 19.6), (20395, 12.5)):
+        spec, post = _post(pid)
+        assert min(math.dist(w, post[:2]) for w in WILD_PLACES(spec, post)) == pytest.approx(metres, abs=.1)
+
+
+def test_scarecrow_strikes_nothing_near_the_place_of_a_wild_kibo(monkeypatch):
+    # 20355: 13 m out towards the wild kibo 27.6 m away she is 14.6 m from it, within the 14 m she may fight in
+    ui, spec, anchor = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 7 + ['end'] * 3, 20355)
+    wild = min(WILD_PLACES(spec, anchor), key=lambda w: math.dist(w, anchor[:2]))
+    monkeypatch.setattr(scarecrow, '_wild_places', WILD_PLACES)
+    out = 13. / math.dist(wild, anchor[:2])
+    near = tuple(a + (w - a) * out for a, w in zip(anchor[:2], wild))
+    ui.minimap.update = lambda *a, **k: SimpleNamespace(
+        position=near if 6 <= ui.now <= 7 else anchor[:2], similarity=.95, inlier=.8, camera=0., local=True,
+        plane=spec.plane)
+    back = []
+    monkeypatch.setattr(scarecrow, '_return_step', lambda ui, fix, target, distance: back.append((ui.now, target)))
+    assert ui.solve_t23_defense_wave(spec) == DONE
+    assert ui.actions == ['repair'] + ['quiet'] * 4 + ['chest']
+    assert back == [(6., anchor), (7., anchor)]
+
+
+def test_scarecrow_strikes_nothing_while_her_place_is_not_known(monkeypatch):
+    ui, spec, anchor = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 8 + ['end'] * 3)
+    ui.minimap.update = lambda *a, **k: SimpleNamespace(
+        position=None if 6 <= ui.now <= 8 else anchor[:2], similarity=.95, inlier=.8, camera=0., local=True,
+        plane=spec.plane)
+    assert ui.solve_t23_defense_wave(spec) == DONE
+    # The place read at 5 s counts at 6, not at 7 and 8
+    assert ui.actions == ['repair'] + ['quiet'] * 5 + ['chest']
+
+
+def test_scarecrow_stays_at_the_post_if_a_lane_ends_beside_a_wild_kibo(monkeypatch):
+    ui, spec, anchor = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 5 + ['end'] * 3, 20355)
+    monkeypatch.setattr(scarecrow, 'GUARD_MODE', {})
+    monkeypatch.setattr(scarecrow, '_wild_places', WILD_PLACES)
+    ui._mg_move_to = Mock(return_value=True)
+    assert ui.solve_t23_defense_wave(spec) == DONE
+    assert all(math.dist(c.args[1][:2], anchor[:2]) < 3. for c in ui._mg_move_to.call_args_list)
