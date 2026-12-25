@@ -2,7 +2,7 @@ import json
 
 from module.config.config_file import ConfigFile
 from tasks.codex.keywords import EggHatch
-from tasks.codex.plan import LABOUR_PRIORITY, egg_rank, hatch_card, labour_best, labour_order
+from tasks.codex.plan import LABOUR_PRIORITY, egg_gains, egg_rank, hatch_card, labour_best, labour_order
 from tasks.codex.record import CodexRecord
 from tasks.kibo.card import CARDS
 from tasks.kibo.keywords import KiboEgg
@@ -42,6 +42,32 @@ class TestData:
         # 40-60 in 伐木 / 浇水 / 燃火 / 耕作
         assert [labour_best(s) for s in (500020, 500261, 500244, 500258)] == [60, 60, 60, 60]
         assert labour_best(198003) == 0
+
+
+class TestEggGains:
+    def test_open_species(self):
+        # 燃喵 and 稚牙虎 of 弗利斯城邦 were never star-linked, 稚牙虎 brings its region more
+        gains = egg_gains({500214: 0.8, 500254: 1.1})
+        fire, ice, water = (KiboEgg.find_all(f'普通奇波蛋·{element}') for element in '火冰水')
+        assert gains[ice[0].id] > gains[fire[0].id] > 0 and water[0].id not in gains
+        # Nothing on the card tells the egg of 新芽山谷 from the one of 弗利斯城邦
+        assert len(ice) == 2 and gains[ice[0].id] == gains[ice[1].id]
+        assert egg_gains({}) == {}
+
+    def test_only_equal_eggs_change(self):
+        r = record([])
+        gains = egg_gains({500254: 1.})
+        ice = KiboEgg.find_all('普通奇波蛋·冰')[0]
+        rich = KiboEgg.find('稀有的丰壤奇波蛋')
+        assert sorted([FIRE, ice], key=lambda e: egg_rank(e, r)) == [FIRE, ice]
+        assert sorted([FIRE, ice], key=lambda e: egg_rank(e, r, gains=gains)) == [ice, FIRE]
+        # Rarity, a named species and the plan of the player stay before it
+        eggs = [RANDOM, ice, rich, HINT, SPARROW, WOLF]
+        plain = sorted(eggs, key=lambda e: egg_rank(e, r)[:5])
+        assert [egg_rank(e, r, gains=gains)[:5] for e in sorted(eggs, key=lambda e: egg_rank(e, r, gains=gains))] == [
+            egg_rank(e, r)[:5] for e in plain]
+        assert egg_rank(FIRE, r, priority={FIRE.id: 1.}, gains=gains) < egg_rank(ice, r, priority={FIRE.id: 1.},
+                                                                              gains=gains)
 
 
 class TestEggRank:

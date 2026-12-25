@@ -83,7 +83,7 @@ FILES = {
     'recipes': (recipes, {'lists': {'cn:1:0': {'cells': [['a', 'b', [1, 2, 3, 4], 1, 1, 1, 1]], 'whole': ''}}}),
     'turns': (turns, {'day': '', 'used': {'Chest': 3}}),
     'boss_daily_state': (boss_daily_state, {
-        'date': server_day(), 'losses': {'1001002': 1}, 'skipped': {'1001003': 'shiny'},
+        'date': server_day(), 'losses': {'1001002': 1}, 'beaten': {'1001002': 1}, 'skipped': {'1001003': 'shiny'},
         'unreachable': {'1001001': 1},
         'last_max_loss_day': {'1001004': '2026-12-24'}, 'paused_until': {'1011001': '2027-01-01'}}),
 }

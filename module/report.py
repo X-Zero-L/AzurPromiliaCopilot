@@ -66,6 +66,7 @@ STATION_TEXT = {
     'material': ('缺材料', 'no material'), 'row': ('没有空位', 'no free row'), 'order': ('没有订单', 'no order'),
     'egg': ('缺奇波蛋', 'no eggs'), 'card': ('缺奇波卡', 'no kibo cards'),
     'not_visited': ('没来得及去收', 'not visited in time'),
+    'not_started': ('去过但没有开工', 'visited, nothing was started'),
 }
 STATIONS = 3
 
@@ -164,6 +165,8 @@ def undone(config, row, lang, current=True, folder=None, now=None):
         out.append(text(lang, f'奇波对决：完成支线任务「{names}」后开放下一地区等级{f"（{why[0]}）" if why else ""}',
                         f'Kibo duel: the next region level opens with the side quest {names}'
                         f'{f" ({why[1]})" if why else ""}'))
+    out += _loose_gear(config, _side_file(config, 'grow', folder), row['day'], lang)
+    out += _ready_kibo(_side_file(config, 'grow', folder), _side_file(config, 'team', folder), row['day'], lang)
     out += _side_quests(_side_file(config, 'side_story', folder), row['day'], lang)
     out += _events(config, _side_file(config, 'events', folder).get('events') or {}, row['day'], lang, now)
     unproven = (_side_file(config, 'tiers', folder).get('unproven') or {}).get('crisis') or {}
@@ -174,6 +177,83 @@ def undone(config, row, lang, current=True, folder=None, now=None):
                         f'Choose the stage by hand to try it'))
     out += _stations(_side_file(config, 'home_loop', folder), row['day'], lang)
     return out
+
+
+def _ready_kibo(data, team, day, lang):
+    """
+    Kibo of TeamSet's leveling queue that have reached the level of the kibo a team member carries: only a run of
+    TeamSet, a tool the player starts, swaps them
+
+    Args:
+        data (dict): config/<config>.grow.json, of the last Grow run. `kibo` is of Grow.kibo_ready()
+        team (dict): config/<config>.team.json, `kibo_targets` is the queue now, without those swapped since
+        day (str): Of the report
+
+    Returns:
+        list[str]:
+    """
+    if server_day(int(data.get('time') or 0)) < day:
+        return []
+    queue = {(row.get('member'), row.get('kibo')) for row in team.get('kibo_targets') or []}
+    return [text(lang, f'给{row["member"]}准备的{row["kibo"]}已经升到 Lv{row["level"]}，可以换下{row["current"]}了：'
+                       f'在工具「编队配置」里选「只换奇波」运行一次',
+                 f'{row["kibo"]} for {row["member"]} is Lv{row["level"]} now and can replace {row["current"]}: '
+                 f'run Team Setup once with "Kibo only"')
+            for row in data.get('kibo') or [] if (row['member'], row['kibo']) in queue]
+
+
+def _loose_gear(config, data, day, lang):
+    """
+    Pieces the gear plans of the team name and the bag has, but nobody wears, and what they would do
+
+    Args:
+        config (Config):
+        data (dict): config/<config>.grow.json, of the last Grow run. `loose` is of GrowWear.gear_left()
+        day (str): Of the report
+
+    Returns:
+        list[str]:
+    """
+    loose = data.get('loose') or {}
+    if not loose.get('pieces') or server_day(int(data.get('time') or 0)) < day:
+        return []
+
+    def listed(names):
+        return text(lang, '、', ', ').join(names)
+
+    def does(note):
+        """全队伤害约 ×1.02，源千代生命 ×0.61"""
+        out = text(lang, f'全队伤害约 ×{note["damage"]:.2f}', f'squad damage about x{note["damage"]:.2f}')
+        if note['hp'] < 0.99:
+            out += text(lang, f'，{note["who"]}生命 ×{note["hp"]:.2f}', f', HP of {note["who"]} x{note["hp"]:.2f}')
+        return out
+
+    wear = config.cross_get('Grow', 'Grow', 'GearEquip', '') == 'plan'
+    names = text(lang, '；', '; ').join(f'{name}{text(lang, "：", ": ")}{listed(pieces)}'
+                                       for name, pieces in loose['pieces'].items())
+    out = text(lang, f'背包里有规划的装备没穿（{names}）。', f'Planned gear lies in the bag ({names}). ')
+    better, whole, after = loose.get('better'), loose.get('whole'), loose.get('next')
+    if better:
+        out += text(lang, f'按计算换上{listed(better["pieces"])}后{does(better)}，',
+                    f'By calculation, with {listed(better["pieces"])} on: {does(better)}. ')
+        out += text(lang, '这次没换上，下次养成再试', 'It was not put on this time, the next Growth run tries again') \
+            if wear else text(lang, '可以手动换上，或把养成的「一键装备」改为「按规划穿戴」',
+                              'Put it on by hand, or set 一键装备 of Growth to "Wear the plan"')
+        return [out]
+    if whole:
+        out += text(lang, f'按计算现在换上还不划算（{does(whole)}），先不换。',
+                    f'By calculation it does not pay yet ({does(whole)}), so it stays off. ')
+    if after:
+        out += text(lang, f'下一步是{listed(after["pieces"])}：{does(after)}',
+                    f'Next would be {listed(after["pieces"])}: {does(after)}')
+        missing = listed([f'{name} {amount}' for name, amount in after['missing'].items()]
+                         + [text(lang, f'{name}（库存还没读到）', f'{name} (stock not read yet)')
+                            for name in after['unread']])
+        if missing:
+            out += text(lang, f'，还缺{missing}。手动熔炼不用的装备会全额返还它的强化材料',
+                        f'; still missing: {missing}. Smelting gear you no longer use, by hand, gives back all of its '
+                        f'enhancement materials')
+    return [out.rstrip('。 ')]
 
 
 def _side_quests(data, day, lang):
@@ -309,6 +389,9 @@ def _stations(data, day, lang):
             name = name.get(lang) or name.get('zh-CN') or ''
         causes = station.get('causes') or {}
         cause = max(causes, key=causes.get) if causes else ''
+        if cause == 'not_used':
+            # no task opens it on any day: nothing to tell every day
+            continue
         why = text(lang, *STATION_TEXT.get(cause, (cause, cause)))
         lacks = station.get('lacks') or {}
         if cause == 'material' and lacks:

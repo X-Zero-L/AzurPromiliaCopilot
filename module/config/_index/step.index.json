@@ -348,6 +348,18 @@
       "zh-CN": "家园：循环试算",
       "en-US": "Homestead: loop dry run"
     },
+    "Loop production": {
+      "zh-CN": "家园：循环生产",
+      "en-US": "Homestead: loop production"
+    },
+    "Loop cooking": {
+      "zh-CN": "家园：循环做饭",
+      "en-US": "Homestead: loop cooking"
+    },
+    "Loop milling": {
+      "zh-CN": "家园：循环磨粉",
+      "en-US": "Homestead: loop milling"
+    },
     "Home hatch": {
       "zh-CN": "家园：孵化桩",
       "en-US": "Homestead: hatchery"
@@ -747,6 +759,10 @@
     "Kibo stop {} {}": {
       "zh-CN": "奇波收集点：{}",
       "en-US": "Kibo stop: {}"
+    },
+    "Kibo nest {} {}": {
+      "zh-CN": "顺路的野外奇波蛋",
+      "en-US": "Wild kibo egg on the way"
     },
     "Codex star-link counts of {} species": {
       "zh-CN": "读取 {} 种奇波的星结次数",

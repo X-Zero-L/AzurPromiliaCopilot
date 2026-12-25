@@ -17,6 +17,7 @@ from tasks.combat.boss_daily import (
 from tasks.combat.field import FieldWorldGuard
 from tasks.kibo.catch_record import KiboCatchRecord
 from tasks.kibo.farm import BOSS_DAILY_LIMIT, BossDailyRecord, FarmState
+from tasks.kibo.kibo import KiboCatch
 from tasks.map.keywords import Teleport
 from tasks.world.keywords import WorldBoss
 
@@ -461,6 +462,108 @@ def test_not_healed_as_long_as_the_hp_bar_is_away(monkeypatch):
     assert runner.boss_daily_heal_at_star_node(100000) is False
 
 
+def _panel_reads(runner, monkeypatch, reads):
+    """The way to a boss opens the big map, the panels there show these numbers, by boss"""
+    monkeypatch.setattr(runner, 'boss_count_look', lambda boss, prior=None: reads[boss.id].pop(0))
+    monkeypatch.setattr(runner, 'bigmap_reopen', lambda plane: True)
+    for name in ('ui_goto_main', 'bigmap_detail_close', '_map_clicks_forget', 'bigmap_view_at'):
+        monkeypatch.setattr(runner, name, lambda *args: None)
+    monkeypatch.setattr(runner, 'farm_goto_spot', lambda spot: runner.bigmap_on_teleport(spot.teleport) is not False)
+
+
+@pytest.mark.parametrize('round_one_only', [False, True])
+@pytest.mark.parametrize('read, clears, fights', [
+    (5, 1, 1), (None, 1, 1),
+    # Beaten by hand before: those clears are among the ones the player wants
+    (4, 1, 0), (4, 2, 1), (2, 5, 2), (0, 5, 0),
+])
+def test_clears_by_hand_count_by_the_panel(tmp_path, monkeypatch, read, clears, fights, round_one_only):
+    clock = [_ts(2026, 12, 25)]
+    runner, _, daily, _, _, visits = _make_runner(tmp_path, monkeypatch, {}, clock)
+    reads = {1001001: [read]}
+    _panel_reads(runner, monkeypatch, reads)
+    assert _sweep(runner, clock, ('WorldBoss_1001001',), clears_per_boss=clears,
+                  round_one_only=round_one_only) == fights
+    assert len(visits) == fights and not reads[1001001]
+    assert runner.boss_daily_all_done is True
+    assert daily.count(1001001, now=clock[0]) == max(clears, BOSS_DAILY_LIMIT - (5 if read is None else read))
+
+
+def test_round_one_is_over_for_a_boss_beaten_by_hand(tmp_path, monkeypatch):
+    clock = [_ts(2026, 12, 25)]
+    runner, _, daily, _, _, visits = _make_runner(tmp_path, monkeypatch, {}, clock)
+    _panel_reads(runner, monkeypatch, {1001001: [4], 1001002: [5]})
+    bosses = ('WorldBoss_1001001', 'WorldBoss_1001002')
+    assert _sweep(runner, clock, bosses, clears_per_boss=3, round_one_only=True) == 1
+    assert [v[0] for v in visits] == [1001002] and runner.boss_daily_all_done is False
+    assert daily.count(1001001, now=clock[0]) == daily.count(1001002, now=clock[0]) == 1
+
+
+def test_the_game_is_asked_again_after_nobody_was_there(tmp_path, monkeypatch):
+    clock = [_ts(2026, 12, 25)]
+    runner, _, _, _, _, visits = _make_runner(
+        tmp_path, monkeypatch, {1001001: [BossCatchOutcome(status='none')]}, clock)
+    reads = {1001001: [5, 0]}
+    _panel_reads(runner, monkeypatch, reads)
+    assert _sweep(runner, clock, ('WorldBoss_1001001',)) == 0
+    assert len(visits) == 1 and not reads[1001001]
+    assert runner.boss_daily_all_done is True
+
+
+def test_an_absent_boss_does_not_hold_up_round_two(tmp_path, monkeypatch):
+    clock = [_ts(2026, 12, 25)]
+    absent = [BossCatchOutcome(status='none') for _ in range(9)]
+    runner, state, daily, _, _, visits = _make_runner(tmp_path, monkeypatch, {1001001: absent}, clock)
+    bosses = ('WorldBoss_1001001', 'WorldBoss_1001002')
+    # Round 1: looked for twice, then the turn goes on to the other tasks, not to sleep until its next look
+    assert _sweep(runner, clock, bosses, clears_per_boss=2, round_one_only=True) == 1
+    assert [v[0] for v in visits].count(1001001) == 2
+    assert runner.boss_daily_next is None and runner.boss_daily_all_done is False
+    # The next turn: still no clear of it, and the other one gets its second
+    assert _sweep(runner, clock, bosses, clears_per_boss=2, round_one_only=True) == 1
+    assert daily.count(1001002, now=clock[0]) == 2
+    # Now it is the only one left, and waited for
+    assert runner.boss_daily_next == pytest.approx(state.ready['boss:1001001'], abs=1)
+    assert [v[0] for v in visits].count(1001001) == 2
+
+
+@pytest.mark.parametrize('second, paused', [(True, '2027-01-01'), (False, '')])
+def test_only_lost_fights_pause_for_a_week(tmp_path, second, paused):
+    cfg = _DummyConfig()
+    file = ConfigFile(cfg, 'boss_daily_state', folder=str(tmp_path))
+    for now, expected in ((_ts(2026, 12, 24), ''), (_ts(2026, 12, 25), paused)):
+        assert BossDailyState(file, now=now).record_loss(1001004, now=now) == (1, False, '')
+        state = BossDailyState(file, now=now)
+        state.record_loss(1001004, now=now)
+        # The count is kept between two runs of a day
+        state.save()
+        state = BossDailyState(file, now=now)
+        # A retreat and a missed star-link end the day as two retreats do
+        assert state.record_loss(1001004, now=now, beaten=second) == (2, True, expected)
+        assert state.skip_reason(1001004, now=now)
+        state.save()
+
+
+@pytest.mark.parametrize('kind, in_main, looks', [
+    ('boss', True, ['away', 'walk']), ('fight', True, ['walk']),
+    # The big map is still open after a teleport that failed: nothing there is the button of the kibo
+    ('boss', False, ['walk']),
+])
+def test_the_own_kibo_is_put_away_before_the_walk_to_a_boss(monkeypatch, kind, in_main, looks):
+    runner = BossDaily.__new__(BossDaily)
+    calls = []
+    monkeypatch.setattr(runner, 'farm_is_at_spot', lambda spot: False)
+    monkeypatch.setattr(runner, 'is_in_main', lambda: in_main)
+    monkeypatch.setattr(runner, 'kibo_follower_away', lambda: calls.append('away'))
+    monkeypatch.setattr(runner, 'kibo_goto', lambda *args, **kwargs: calls.append('walk') or True)
+    boss = WorldBoss.instances[1001004]
+    spot = SimpleNamespace(kind=kind, boss=boss, plane=boss.plane_id, position=boss.position[:2], detail='')
+    assert runner.farm_goto_spot(spot) is True
+    assert calls == looks
+    # The kibo farm walks the same way
+    assert BossDaily.farm_goto_spot is KiboCatch.farm_goto_spot
+
+
 def _run_task(runner, monkeypatch, clock, bosses, **settings):
     """run() of the task on the clock of the test"""
     runner.config.BossDaily = SimpleNamespace(**{
@@ -484,6 +587,7 @@ def _run_task(runner, monkeypatch, clock, bosses, **settings):
     ({'ClearsPerBoss': 5}, 'died', 1, [4]),
     ({'ClearsPerBoss': 5, 'Action': 'look_only'}, 'looked', 0, [1]),
     ({'ClearsPerBoss': 5, 'Action': 'look_only'}, 'looked', 1, [1]),
+    ({'Action': 'look_only'}, 'looked', 1, [1]),
 ])
 def test_a_locked_boss_does_not_end_the_others(tmp_path, monkeypatch, settings, status, before, runs):
     # 森彩灵蝶 behind a region that is not open: run() counts it, without a clear for ever, the sweep has no way to it
@@ -507,3 +611,18 @@ def test_a_run_that_went_nowhere_is_not_due_at_once(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, '_farm_select', lambda *args: (None, 0.))
     assert _run_task(runner, monkeypatch, clock, ('WorldBoss_1001002',)) == {'minute': 30, 'server_update': True}
     assert not visits
+
+
+@pytest.mark.parametrize('action, status, by_hand, visited', [
+    ('kill', 'died', 1, 0),
+    # Only looked at: how often it is to be beaten says nothing, but after the fifth it does not come back
+    ('look_only', 'looked', 1, 1), ('look_only', 'looked', BOSS_DAILY_LIMIT, 0),
+])
+def test_look_only_goes_to_a_boss_beaten_by_hand(tmp_path, monkeypatch, action, status, by_hand, visited):
+    clock = [time.time()]
+    runner, _, daily, _, _, visits = _make_runner(
+        tmp_path, monkeypatch, {1001002: [BossCatchOutcome(status=status)]}, clock)
+    daily.add(1001002, delta=by_hand, now=clock[0])
+    delay = _run_task(runner, monkeypatch, clock, ('WorldBoss_1001002',), Action=action)
+    assert len(visits) == visited
+    assert delay == {'server_update': True}

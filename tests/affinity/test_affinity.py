@@ -305,6 +305,7 @@ class TestCombatToast:
         monkeypatch.setattr(main, 'affinity_visit', visit, raising=False)
         monkeypatch.setattr(main, 'affinity_leave_combat', leave, raising=False)
         main.device = type('D', (), {'image': None})()
+        main.config = type('C', (), {'turn': None})()
         assert main.affinity_pass(Record()) == {}
         # out of the fight once, tried again once, then the pass gives up
         assert calls == {'leave': 1, 'visit': 2}

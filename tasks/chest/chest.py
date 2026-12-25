@@ -2273,8 +2273,8 @@ class Chest(FieldWorldGuard, FieldCombat, ChestOpen, ActivityUI):
         if not open_all:
             current, total = self.chest_weekly_progress()
         self.ui_goto_main()
-        self.config.task_call('DailyQuest')
-        self.config.task_call('BattlePass')
+        self.config.task_call('DailyQuest', force_call=False)
+        self.config.task_call('BattlePass', force_call=False)
         if open_all:
             if daily:
                 # Empty locations checked before 04:00 may have respawned during this sweep.

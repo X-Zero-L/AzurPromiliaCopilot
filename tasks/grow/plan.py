@@ -108,7 +108,7 @@ def team_target(levels, recommended=0, target=0):
 
     Args:
         levels (list[int]): Levels of the team members
-        recommended (int): Highest recommended level of the content the config runs
+        recommended (int): Level automatic aims for, unless a member is higher
         target (int): Level set by the user, 0 for automatic
 
     Returns:

@@ -78,8 +78,9 @@ MINIMAP_SIMILARITY = 0.80
 # On the mount it is always there, in a fight too, which hides the marker on the screen. Every second a yellow ring runs
 # over it: 26 of the 53 pictures of 12-23 with one are read, 45 are at least this similar. Without one 8 of 110 are
 MINIMAP_DOUBT = 0.6
-# Pixels from the player: a kibo farther than the minimap shows stands here (58.7 for one at about 65 m, live 12-23)
-MINIMAP_RIM = 55.
+# Pixels from the player: a kibo farther than the minimap shows stands here. 54.9 to the west to 59.3 to the east on the
+# 27 pictures of 12-22 to 12-25, the farthest one in between was at 38.2
+MINIMAP_RIM = 53.
 MINIMAP_FIRST_SCALES = (0.29,)
 MINIMAP_FIRST_CANDIDATES = 4
 # The marker above the crosshair while a kibo is locked: the ring and the rate of the lock cover its lower part, the

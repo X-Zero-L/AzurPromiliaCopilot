@@ -60,6 +60,21 @@ def fruit_cells(image, minus_buttons):
     return out
 
 
+def kibo_by_label(text):
+    """
+    Args:
+        text (str): Label with the name of a kibo, its level before it or not: '80/影蝠'. 星彩 kibo (another colouring)
+            carry the word before the species' name: 星彩小黑小白
+
+    Returns:
+        KiboSpecies | None:
+    """
+    from tasks.kibo_grow.grow import cjk
+    from tasks.kibo_grow.plan import species_by_name
+    text = cjk(text)
+    return species_by_name(text[2:] if text.startswith('星彩') else text)
+
+
 class GrowKibo(GrowCharacter):
     def fruit_cells(self):
         return fruit_cells(self.device.image, self.match_multi(FRUIT_MINUS, search=None))
@@ -141,8 +156,7 @@ class GrowKibo(GrowCharacter):
             in: Any
             out: 奇波喂食 of the kibo if True, page_kibo else
         """
-        from tasks.kibo_grow.grow import BOX_COLUMNS, BOX_ROWS, OCR_BOX_NAME, OCR_FEED_NAME, cjk
-        from tasks.kibo_grow.plan import species_by_name
+        from tasks.kibo_grow.grow import BOX_COLUMNS, BOX_ROWS, OCR_BOX_NAME, OCR_FEED_NAME
         name, house = row.get('kibo') or '', int(row.get('house') or 0)
         index = int(row.get('row') or 0) * 10 + int(row.get('col') or 0)
         if not name or not house or index >= len(BOX_ROWS) * len(BOX_COLUMNS):
@@ -152,10 +166,9 @@ class GrowKibo(GrowCharacter):
             return False
         x, y = BOX_COLUMNS[index % len(BOX_COLUMNS)], BOX_ROWS[index // len(BOX_COLUMNS)] - 40
         cell = ClickButton((x - 30, y - 30, x + 30, y + 30), name=f'BOX_QUEUE_{name}')
+
         def read(ocr):
-            # 星彩 kibo (another colouring) carry the word before the species' name: 星彩小黑小白
-            text = cjk(ocr.ocr_single_line(self.device.image))
-            return species_by_name(text[2:] if text.startswith('星彩') else text)
+            return kibo_by_label(ocr.ocr_single_line(self.device.image))
 
         species = None
         for _ in self.loop(timeout=10):

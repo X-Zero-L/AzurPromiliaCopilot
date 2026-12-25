@@ -43,6 +43,7 @@ from module.base.private import PrivateSheet
 from module.config.config_file import ConfigFile
 from module.turns import TurnLimit, turn_delay, turn_stopped
 from tasks.chest.indicator import SCREEN_CENTRE_X
+from tasks.combat.boss_count import BossCountMixin, BossUsedUp
 from tasks.combat.enemy import enemy_bars
 from tasks.combat.field import FIELD_RETREAT_HP, KIBO_QUIET, FieldCombat, FieldWorldGuard
 from tasks.combat.keywords import CharacterKit
@@ -209,12 +210,20 @@ class ParticleFarmOver(Exception):
     pass
 
 
+def particle_leg_elites(leg):
+    """
+    Returns:
+        list[WorldBoss]: The elites a leg goes to, [] for a leg to camps
+    """
+    return [elite_boss(t) for t in leg.targets if is_elite(t)]
+
+
 class ParticleSpecialStop(Exception):
     """A special kibo near during a camp fight: no further input, the camp is left"""
     pass
 
 
-class ParticleFarm(FieldWorldGuard, FieldCombat, World, ParticleUI):
+class ParticleFarm(BossCountMixin, FieldWorldGuard, FieldCombat, World, ParticleUI):
     # Camp kibo start their fight within a few metres, a walk blocked closer than 12 m fights from there
     STOP_THRESHOLD = 3.
     STOP_BLOCKED = 12.
@@ -1491,9 +1500,15 @@ class ParticleFarm(FieldWorldGuard, FieldCombat, World, ParticleUI):
                     logger.info(f'Farming starts, {deadline.limit / 60:.0f} min')
                     deadline.start()
                 self.particle_leg_targets, self.particle_looked = leg.targets, {}
-                run = self.route_run(RoutePlan(plane=plane.id, legs=[leg], unreachable=[]),
-                                     self.particle_stop, record=self.particle_record, deadline=deadline,
-                                     enough=self.particle_enough)
+                try:
+                    # In the opening of the big map for its teleport: how often the elite can still be fought today
+                    with self.boss_count_on_way(particle_leg_elites(leg),
+                                                lambda: BossDailyRecord.for_config(self.config)):
+                        run = self.route_run(RoutePlan(plane=plane.id, legs=[leg], unreachable=[]),
+                                             self.particle_stop, record=self.particle_record, deadline=deadline,
+                                             enough=self.particle_enough)
+                except BossUsedUp:
+                    continue
                 self.ui_goto_main()
                 if run.done:
                     misses = 0
@@ -1514,11 +1529,23 @@ class ParticleFarm(FieldWorldGuard, FieldCombat, World, ParticleUI):
 
     def particle_elite_left(self, leg):
         """
+        After a kill. When our own count says it was the last one of the day, the game is asked.
+
         Returns:
             bool: If a leg goes to an elite that comes back today
+
+        Pages:
+            in: page_main
+            out: page_main
         """
-        return any(is_elite(t) and BossDailyRecord.for_config(self.config).remaining(elite_boss(t).id)
-                   for t in leg.targets)
+        record = BossDailyRecord.for_config(self.config)
+        for elite in particle_leg_elites(leg):
+            if record.remaining(elite.id):
+                return True
+            self.boss_count_forget(elite)
+            if self.boss_left_today(elite, record):
+                return True
+        return False
 
     def particle_wait(self, seconds, deadline):
         """

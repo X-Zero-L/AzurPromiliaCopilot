@@ -7,15 +7,19 @@ from types import SimpleNamespace
 
 import pytest
 
+from alasio.ext.path import PathStr
+
 from module.base.server_day import SERVER_TZ, server_day
-from tasks.home.keywords import HomeProduct
+from tasks.home.keywords import HomeCooking, HomeProduct
 from tasks.home.loop.catalog import CRAFT_SATIETY
 from tasks.home.loop.daily import HomeDaily, game_days
 from tasks.home.loop.economy import BASE_SATIETY
 from tasks.home.loop.plan import (
-    HomeParams, Ledger, LoopPlan, Outlook, farm_until, food_need, horizon_hours, loop_plan, next_visit, station_cause,
-    station_recipes)
+    HomeParams, Ledger, LoopPlan, Outlook, farm_until, food_need, horizon_hours, idle_cause, loop_plan, next_visit,
+    station_cause, station_recipes)
 from tasks.home.loop.state import Count, HomeState, Station, fits
+from tasks.home.order_plan import OrderRecord
+from tasks.planner.model import Need, Plan, plan_save
 
 HOUR = 3600
 T = int(datetime(2026, 12, 22, 12, tzinfo=SERVER_TZ).timestamp())
@@ -206,6 +210,34 @@ class TestRules:
         assert station_cause(recipes, stocked, state, 4, 60)[0] == 'not_visited'
         assert station_cause(recipes, stocked, state, 0, 60) == ('row', '')
 
+    def test_idle_cause(self, state):
+        # 料理铺 on 12-24: its queue was done at 01:22, five visits opened it and began nothing
+        state.note_started(2027, 9102001, 100, 10, now=T)
+        assert idle_cause(state.stations[2027], T + 60) == 'not_visited'
+        assert idle_cause(state.stations[2027], T + 9 * HOUR) == 'not_visited'
+        state.note_rows(2027, [], 4, now=T + 10 * HOUR)
+        assert idle_cause(state.stations[2027], T + 10 * HOUR) == 'not_started'
+        # 元素石炉: only seen in the list
+        state.note_ribbon(2009, True, 4, now=T)
+        assert idle_cause(state.stations[2009], T + HOUR) == 'not_used'
+
+    def test_ribbon(self, state):
+        state.note_ribbon(2009, False, 4, now=T)
+        assert 2009 not in state.stations
+        state.note_ribbon(2009, True, 4, now=T)
+        state.note_ribbon(2009, True, 4, now=T + 5 * HOUR)
+        station = state.stations[2009]
+        assert (station.until, station.free, station.seen, station.time) == (T, 4, T + 5 * HOUR, 0)
+        plan = loop_plan(state, T + 6 * HOUR, buildings=[2009], player_level=60)
+        assert plan.outlooks[0].stopped(T + 6 * HOUR) and 'station:2009' not in plan.unread
+        # the player began something there
+        state.note_ribbon(2009, False, 4, now=T + 7 * HOUR)
+        assert station.until == T + 7 * HOUR
+        # its panel says until when the queue lasts, the ribbon does not end that
+        state.note_rows(2020, [HOUR], 4, now=T)
+        state.note_ribbon(2020, True, 4, now=T + 60)
+        assert state.stations[2020].until == T + HOUR
+
     def test_farm(self):
         # 368 金麦 of 15 min on 92 plots
         assert farm_until([(1, 368)], 92, T) == T + 4 * 900
@@ -344,6 +376,9 @@ class Chores:
     def produce_building(self, building, plan):
         return self.panel_finish_times()
 
+    def cook_card_seen(self, recipe, materials, stars):
+        pass
+
     def get_hub_satiety(self):
         return self.satiety
 
@@ -423,6 +458,52 @@ class TestNotes:
         _, plan = self.visit(main)
         assert plan is None and main.loop_state is None
 
+    def test_other_records(self, tmp_path, monkeypatch):
+        # 星质原液 and 凝形晶核 are on no card of the chores: the bag as Planner read it, 月麻 as the board showed it
+        monkeypatch.setattr('module.config.config_file.env.PROJECT_ROOT', PathStr(str(tmp_path)))
+        (tmp_path / 'config').mkdir()
+        now = int(time.time())
+        main = task('dry_run', tmp_path, monkeypatch)
+        record = OrderRecord(main.config)
+        record.update({('common_item', 305901): 82, ('common_item', 302011): 4, ('common_item', 353005): 7},
+                      now=now - 3 * HOUR)
+        record.save()
+        plan = Plan(time=now - HOUR, stock={('common_item', 302011): 902, ('common_item', 302024): 9803,
+                                            ('common_item', 1520005): 24},
+                    needs=[Need(('common_item', ident), amount, 'a', 'gear')
+                           for ident, amount in ((302024, 40), (302024, 32), (1520005, 9), (353005, 6))],
+                    spent={('common_item', 302011): 2})
+        plan_save(main.config, plan)
+        main.loop_begin()
+        main.loop_state.note_count('common_item:302024', 9500, now=now)
+        main.loop_records()
+        counts = {key: main.loop_state.count(key) for key in main.loop_state.counts}
+        # an ingot is made here, its cards know it better; what was read after the record stays
+        assert counts == {'common_item:305901': 82, 'common_item:302011': 900, 'common_item:302024': 9500}
+        # the gear of the characters takes some, of what a building makes as well
+        assert main.loop_needs == {'common_item:302024': 72, 'common_item:353005': 6}
+        # a bag not read to its end
+        plan.time, plan.stock_full = now + HOUR, False
+        plan_save(main.config, plan)
+        main.loop_records()
+        assert main.loop_state.count('common_item:302024') == 9500
+
+    def test_dish_card(self, tmp_path, monkeypatch):
+        main = task('dry_run', tmp_path, monkeypatch)
+        main.loop_begin()
+        # 金麦腿扒千层: the stars of the flours are not read, 新鲜的兽肉 has none
+        main.cook_card_seen(HomeCooking.find(1018), [(0, 4), (22, 6), (147, 4), (5452, 1)], [0, 0, 0, 0])
+        assert {key: main.loop_state.count(key) for key in main.loop_state.counts} == {'common_item:308000': 5452}
+        main.cook_card_seen(HomeCooking.find(1018), [(0, 4)], [1])
+        assert len(main.loop_state.counts) == 1
+        main.cook_card_seen(HomeCooking.find(1051), [(6215, 4)], [1])
+        main.cook_card_seen(HomeCooking.find(1051), [(101, 4)], [5])
+        # 新鲜的兽肉 comes in one star, a second one seen on its picture is none
+        main.cook_card_seen(HomeCooking.find(1018), [(0, 4), (22, 6), (147, 4), (5452, 1)], [0, 0, 0, 2])
+        main.cook_card_seen(HomeCooking.find(1051), [(77, 4)], [0])
+        assert main.loop_state.count('common_item:400101') == 6215
+        assert main.loop_state.count('common_item:400105') == 101 and len(main.loop_state.counts) == 3
+
     def test_income(self, tmp_path, monkeypatch):
         # past a million the balance says 1m before and after: orders and sales are counted by their own amounts
         button, offer = SimpleNamespace(area=(601, 456, 700, 480)), SimpleNamespace(proceeds=49950)
@@ -465,6 +546,7 @@ class TestNotes:
         hours, eaten, expected = next(iter(main_days(tmp_path)))['eaten']
         assert (hours, eaten) == (pytest.approx(2, abs=0.05), 1200)
         assert expected == pytest.approx(200 + 1.1 * 2000, rel=0.02)
+        assert next(iter(main_days(tmp_path)))['eaten_worst'] == [hours, eaten, expected]
         # food came on the table, or none is left: neither tells what was eaten
         for satiety in (9000, 0):
             main.satiety = (satiety, 30700)
@@ -502,11 +584,13 @@ def test_tasks_note():
     # the notes wrap the readers of every home task, and the readers they wrap exist
     from tasks.home import home
     from tasks.home.loop.notes import HomeLoopNotes
+    from tasks.home.loop.run import HomeLoopRun
     for cls in (home.Home, home.HomeCookTask, home.HomeMillTask, home.HomeHatchTask, home.HomeProduceTask):
-        assert cls.__mro__[1] is HomeLoopNotes
+        assert cls.__mro__[1:3] == (HomeLoopRun, HomeLoopNotes)
     wraps = {'get_food_satiety': home.Home, 'farm_plant': home.Home, 'seed_stocks': home.Home,
              'seed_queue': home.Home, 'order_demands': home.HomeProduceTask, 'produce_recipe': home.HomeProduceTask,
              'produce_building': home.HomeProduceTask, 'cook_open': home.HomeCookTask, 'mill_card': home.HomeMillTask,
-             'mill_open': home.HomeMillTask, 'panel_finish_times': home.HomeCookTask}
+             'mill_open': home.HomeMillTask, 'panel_finish_times': home.HomeCookTask,
+             'produce_rest': home.HomeProduceTask}
     for name, cls in wraps.items():
-        assert any(name in vars(base) for base in cls.__mro__[2:]), name
+        assert any(name in vars(base) for base in cls.__mro__[3:]), name

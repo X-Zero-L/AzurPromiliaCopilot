@@ -5,7 +5,12 @@ import importlib
 import re
 
 import pytest
+from alasio.base.image.imfile import image_load
 
+from assets.map.control.asset import STICK_IDLE
+from module.base.button import get_button
+from module.device.control import TOUCH_LIFT_REST
+from tasks.map.control import joystick as joystick_module
 from tasks.map.control.joystick import (
     CONTACT_CAMERA,
     CONTACT_JOYSTICK,
@@ -158,3 +163,124 @@ def test_the_stick_of_a_task_knows_the_mount(path):
     assert ui.joystick.mounted()
     ui.nav_flying, ui.nav_riding = False, True
     assert ui.joystick.mounted()
+
+
+# The dimmest and the brightest ground behind a stick at rest, on foot, in a fight, on the JP client
+AT_REST = [
+    'story/tracker_bright', 'story/marker_ahead', 'map/minimap/cone_flip_12054_after', 'explore/herd/grass_heading',
+    'chest/opened', 'combat/field_combo', 'kibo/special_plate_fight', 'base/world_night', 'shop/jp_world_town_row',
+]
+# Pushed to the walk radius, on a mount as well, and to the run radius
+PUSHED = [
+    'kibo/marker_ride_85m', 'explore/stronghold/jp_hud_two_objectives', 'stroll/scan_after', 'stroll/scan_glow_run',
+    'stroll/census_chest', 'combat/field_aura', 'combat/field_fight_off_screen',
+    'map/minimap/cone_flip_12054_before',
+]
+# Nothing of it in the picture
+UNSEEN = ['map/mount_roulette_guide', 'map/minimap/fog_all']
+
+
+def picture(name):
+    return image_load(f'collection/{name}.webp')
+
+
+@pytest.mark.parametrize('name', AT_REST + PUSHED + UNSEEN)
+def test_stick_at_rest(name):
+    result = get_button(STICK_IDLE).match(picture(name))
+    assert result.match == (name in AT_REST)
+    assert result.similarity > 0.6 if result.match else result.similarity < 0.45
+
+
+class Game(FakeDevice):
+    """Shows the stick a second or so after the finger, or misses the finger"""
+
+    def __init__(self, missed=0, late=0., look=0.5):
+        super().__init__()
+        self.now, self.missed, self.look = 100., missed, look
+        self.picture_late, self.frame_time = late, None
+        self.pictures = {name: picture(name) for name in (AT_REST[0], PUSHED[0], UNSEEN[0])}
+        self.image = self.pictures[UNSEEN[0]]
+        self.shows = None
+        # Time and if the stick is pushed in the game
+        self.pushed = [(0., False)]
+
+    def maatouch_send(self, builder):
+        text = ''.join(builder.commands)
+        super().maatouch_send(builder)
+        if 'd 1' in text:
+            self.pushed.append((self.now, self.missed <= 0))
+            self.missed -= 1
+        elif 'u 1' in text:
+            self.pushed.append((self.now, False))
+
+    def downs(self):
+        return sum('d 1' in text for text in self.sent)
+
+    def screenshot(self):
+        self.now += self.look
+        pushed = [state for at, state in self.pushed if at <= self.now - self.picture_late][-1]
+        self.image = self.pictures[self.shows or (PUSHED[0] if pushed else AT_REST[0])].copy()
+
+
+@pytest.fixture
+def game(monkeypatch):
+    def start(**kwargs):
+        device = Game(**kwargs)
+        monkeypatch.setattr(joystick_module.time, 'time', lambda: device.now)
+        monkeypatch.setattr(joystick_module.time, 'perf_counter', lambda: device.now)
+        return device
+    return start
+
+
+@pytest.mark.parametrize('look', [0.1, 0.5, 1.5])
+def test_missed_push_is_sent_again(game, look):
+    device = game(missed=1, look=look)
+    stick = Joystick(device)
+    while device.now < 110:
+        stick.steer(20., run=True)
+        device.screenshot()
+    assert device.downs() == 2
+    # Lifted for long enough that the game sees it, and pushed within some looks
+    assert device.sent[1] == f'u 1\nc\nw {TOUCH_LIFT_REST}\n'
+    assert device.pushed[-1][1] and device.pushed[-1][0] <= 100 + 2 + 2 * look
+
+
+def test_missed_hold_goes_on(game):
+    device = game(missed=1)
+    Joystick(device).hold(0., 6.)
+    assert device.downs() == 2 and not device.pushed[-1][1]
+
+
+@pytest.mark.parametrize('late', [0., 3.])
+def test_pushed_stick_is_left_alone(game, late):
+    # A stream runs behind the game: its pictures from before the push say nothing
+    device = game(late=late)
+    stick = Joystick(device)
+    while device.now < 110:
+        stick.steer(20.)
+        device.screenshot()
+    assert device.downs() == 1 and len(device.sent) == 1
+
+
+def test_unseen_stick_is_left_alone(game):
+    device = game(missed=9)
+    device.shows = UNSEEN[0]
+    Joystick(device).hold(0., 6.)
+    assert device.downs() == 1
+
+
+def test_one_picture_is_not_enough(game):
+    # At rest for a moment, e.g. while something else is on the screen: pushed again on the next picture
+    device = game()
+    stick = Joystick(device)
+    for i in range(20):
+        stick.steer(20.)
+        device.shows = AT_REST[0] if i % 4 == 0 else None
+        device.screenshot()
+    # The same picture looked at for long tells no more than once
+    device.shows = AT_REST[0]
+    device.screenshot()
+    for _ in range(9):
+        device.now += 1.
+        stick.steer(20.)
+    assert device.downs() == 1

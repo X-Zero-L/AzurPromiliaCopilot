@@ -4,12 +4,12 @@ from alasio.testing.screenshot_device import ScreenshotDevice
 
 from module.config.config import Config
 from tasks.combat.field import FieldCombat
-from tasks.combat.world_fight import WorldFight, WorldFightOver, elite_options
+from tasks.combat.world_fight import WorldFight, WorldFightOver, elite_boss, elite_options
 from tasks.daily.activity import QuestRow
 from tasks.daily.keywords import ActivityQuest
 from tasks.kibo.farm import BOSS_DAILY_LIMIT, BossDailyRecord
 from tasks.map.route.record import RouteRecord
-from tasks.map.world.world import DONE, FAILED, World
+from tasks.map.world.world import DONE, FAILED, RouteRun, World
 from module.config.config_file import ConfigFile
 
 pytestmark = pytest.mark.usefixtures('activity_unread')
@@ -46,6 +46,19 @@ class StubWorldFight(WorldFight):
         self.clears = BossDailyRecord(None, readonly=True)
         self.delays = []
         self.teleport_locked = set()
+        # {WorldBoss id: fights left today by its panel}, the rest is not readable
+        self.panels = {}
+        self.looks = []
+
+    def boss_count_look(self, boss, prior=None):
+        self.looks.append(boss.id)
+        return self.panels.get(boss.id)
+
+    def bigmap_detail_close(self):
+        pass
+
+    def bigmap_plane_set(self, plane):
+        return True
 
     def activity_tab_set(self, tab):
         pass
@@ -130,6 +143,30 @@ class TestWorldFightRoute:
         stub.clears.add(1001017, BOSS_DAILY_LIMIT)
         refs = {t.ref for leg in stub.world_fight_plans(record)[0].legs for t in leg.targets}
         assert len(refs) == 9 and 9002 not in refs
+
+    def test_elites_without_fights_left(self, stub, tmp_path, monkeypatch):
+        # Asked at the teleport of each leg: an elite with 0 left is not walked to, its neighbour still is
+        record = RouteRecord(ConfigFile('apc', 'route', folder=str(tmp_path)))
+        legs = [[elite_boss(t).id for t in leg.targets] for leg in stub.world_fight_plans(record)[0].legs]
+        pair = next(leg for leg in legs if len(leg) == 2)
+        alone = next(leg[0] for leg in legs if len(leg) == 1)
+        stub.panels = {pair[0]: 0, alone: 0, pair[1]: 2}
+        fought = []
+
+        def route_run(plan, handler, record=None):
+            run = RouteRun()
+            for leg in plan.legs:
+                stub.bigmap_on_teleport(leg.teleport)
+                fought.append([elite_boss(t).id for t in leg.targets])
+                run.done += len(leg.targets)
+            return run
+
+        monkeypatch.setattr(stub, 'route_run', route_run)
+        stub.world_fight_hunt(99, record=record)
+        assert fought == [left for leg in legs if (left := [i for i in leg if stub.panels.get(i) != 0])]
+        # Each looked at once, the neighbour not again when its leg is planned anew
+        assert sorted(stub.looks) == sorted(i for leg in legs for i in leg)
+        assert stub.clears.remaining(alone) == 0 and stub.clears.remaining(pair[1]) == 2
 
     def test_stop(self, stub, tmp_path):
         record = RouteRecord(ConfigFile('apc', 'route', folder=str(tmp_path)))

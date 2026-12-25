@@ -5,6 +5,8 @@ on the live panel (普通玉米粉 selected, 9055 普通丰盈玉米, the four r
 import math
 import os
 
+import pytest
+
 from alasio.base.image.imfile import image_load
 from alasio.testing.screenshot_device import ScreenshotDevice
 
@@ -293,13 +295,17 @@ class TestGuideStars:
         assert sim.flours[PEPE] == sim.flours[TOMATO] == sim.flours[POTATO] == 400
         assert sim.flours[PEPPER] == 200
 
-    def test_plain_wheat_is_kept_for_the_biscuits(self, monkeypatch):
-        sim = GuideMill(monkeypatch, {WHEAT: {1: 700}}, plain=True)
+    @pytest.mark.parametrize('pot, kept', [(0, 100), (300, 300)])
+    def test_plain_wheat_is_kept_for_the_biscuits(self, monkeypatch, pot, kept):
+        # the pot cooks only of what is above HomeCook.MaterialReserve
+        sim = GuideMill(monkeypatch, {WHEAT: {1: 900}}, plain=True)
+        monkeypatch.setattr(sim.main.config, 'cross_get', lambda task, group, arg, default=None: {
+            'MaterialReserve': pot, 'TargetStock': 20}.get(arg, default))
         monkeypatch.setattr(sim.main, 'feed_target', lambda: 2750)
         food = HomeFood.find(HomeCooking.find(GUIDE_BISCUIT).variants[0][2]).pet_satiety
         biscuits = max(20, math.ceil(2 * 2750 / food))
         sim.main.mill()
-        assert sim.crops[WHEAT][1] == 700 - (700 - 100 - 4 * biscuits) // 3 * 3
+        assert sim.crops[WHEAT][1] == 900 - (900 - kept - 4 * biscuits) // 3 * 3
 
     def test_satiety_is_the_limit(self, monkeypatch):
         sim = GuideMill(monkeypatch, self.STOCK, satiety=120)

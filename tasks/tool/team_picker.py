@@ -210,7 +210,9 @@ def identify_own(window: np.ndarray, level: int, own: Sequence[Tuple[str, int]],
                  names: Optional[Dict[int, str]] = None, text: str = '') -> int:
     """
     A lit cell of the list: the kibo the squad of the list carries are drawn dimmed under a glow, their sprite
-    matches at 0.55-0.6 only. Told among the squad's own kibo (from its slots) of the same level.
+    matches at 0.55-0.6 only. Told among the squad's own kibo (from its slots) of the same level: by the label if it
+    names one, the sprites are too close to each other (0.37 for the right one, 0.34 for the next; on 12-25 two of three
+    were not told and the squad was given other kibo).
 
     Returns:
         int: species id, 0 if none of them
@@ -218,13 +220,16 @@ def identify_own(window: np.ndarray, level: int, own: Sequence[Tuple[str, int]],
     names = names if names is not None else fighters()
     wanted = {n for n, lv in own if n and (not level or not lv or lv == level)}
     candidates = [i for i, n in names.items() if n in {n for n, _ in own if n}]
+    labelled = [i for i in label_candidates(text, names) if i in candidates]
+    told = {names.get(i) for i in label_candidates(text, names)}
+    if labelled and len(told) == 1:
+        return labelled[0] if told <= wanted else 0
     scores = sprite_scores(window, candidates, CELL_SPRITE_SCALE, coarse=0)
     if not scores or names.get(scores[0][1]) not in wanted or scores[0][0] < OWN_SURE:
         return 0
-    told = {names.get(i) for i in label_candidates(text, names)}
-    if names.get(scores[0][1]) in told and len(told) == 1:
-        # the label names it too
-        return scores[0][1]
+    if told and names.get(scores[0][1]) not in told:
+        # the label names a kibo no slot was read with
+        return 0
     if _same_name_lead(scores, names) < OWN_MARGIN and len({names.get(i) for _, i in scores}) > 1:
         return 0
     return scores[0][1]

@@ -470,6 +470,27 @@ class TestGuideOrder:
         assert 'gear_first' not in steps
         assert dict(steps['gear'][1]) == Gear.find(self.ICE_WEAPON).cost(1)
 
+    def test_damage_dealer_in_her_set(self):
+        # 暗华缭乱 + 藏锋破势, what gear_plan() names for 源千代: weapon, 头饰 and 手饰 to +8, to +12, then the rest
+        worn = [1468011, 1461711, 1461811, 1462011, 1462311]
+        gear = [GearState(slot=Gear.find(i).slot, gear=i, quality=3) for i in worn]
+        steps = self.steps(self.member('源千代', gear))
+
+        def bill(pieces, start, goal=None):
+            total = {}
+            for piece in pieces:
+                for item, amount in Gear.find(piece).cost(start, goal).items():
+                    total[item] = total.get(item, 0) + amount
+            return total
+
+        key, spare = [1468011, 1462011, 1462311], [1461711, 1461811]
+        assert dict(steps['gear_first'][1]) == bill(key, 0, 8)
+        assert dict(steps['gear_carry'][1]) == bill(key, 8, 12)
+        last = bill(key, 12)
+        for item, amount in bill(spare, 0).items():
+            last[item] = last.get(item, 0) + amount
+        assert dict(steps['gear'][1]) == last
+
     @pytest.mark.parametrize('mode', ['auto', 'custom'])
     def test_order(self, mode):
         states = [self.member('兰香子', [GearState(slot=5, gear=self.RING)], soul=70),

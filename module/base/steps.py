@@ -110,6 +110,9 @@ STEPS = {
     'Home cook': ('家园：烹饪锅', 'Homestead: cooking pot'),
     'Home mill': ('家园：磨坊', 'Homestead: mill'),
     'Home loop plan': ('家园：循环试算', 'Homestead: loop dry run'),
+    'Loop production': ('家园：循环生产', 'Homestead: loop production'),
+    'Loop cooking': ('家园：循环做饭', 'Homestead: loop cooking'),
+    'Loop milling': ('家园：循环磨粉', 'Homestead: loop milling'),
     'Home hatch': ('家园：孵化桩', 'Homestead: hatchery'),
     'Hatch collect': ('孵化桩：收取奇波', 'Hatchery: collect kibo'),
     'Hatch incubate': ('孵化桩：放入奇波蛋', 'Hatchery: incubate eggs'),
@@ -217,6 +220,7 @@ STEPS = {
     'Kibo collect: {} / {} caught once, {} below {}, {} stops': (
         '奇波收集：已星结 {} / {} 种', 'Kibo collection: {} / {} species star-linked'),
     'Kibo stop {} {}': ('奇波收集点：{}', 'Kibo stop: {}'),
+    'Kibo nest {} {}': ('顺路的野外奇波蛋', 'Wild kibo egg on the way'),
     'Codex star-link counts of {} species': ('读取 {} 种奇波的星结次数', 'Read the star-link counts of {} species'),
     'Rare kibo point {} / {}': ('珍迹奇波：出没地点 {} / {}', 'Rare kibo: place {} / {}'),
     '奇波盘点': ('奇波小屋：盘点', 'Kibo box: inventory'),

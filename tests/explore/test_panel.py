@@ -59,6 +59,21 @@ class TestExplorePanelParsers:
             'scenic': (1, 2),
         }
 
+    @pytest.mark.parametrize('percent, one, rows', [
+        (85, .85, dict(puzzle=(23, 23), challenge=(71, 84), wumi=(12, 12), astraxiom=(17, 17), kibo_catch=(14, 20),
+                       teleports=(2, 2), facilities=(5, 5), bosses=(1, 2), scenic=(1, 1))),
+        (82, 1.7, dict(puzzle=(13, 13), challenge=(26, 28), wumi=(6, 6), astraxiom=(9, 9), kibo_catch=(8, 15),
+                       teleports=(4, 4), facilities=(4, 4), bosses=(3, 5), scenic=(2, 2))),
+        (87, 2.65, dict(puzzle=(14, 14), challenge=(19, 20), wumi=(3, 3), astraxiom=(5, 5), kibo_catch=(3, 7),
+                       teleports=(2, 2), facilities=(3, 3), scenic=(2, 2)))])
+    def test_percent_of_one(self, percent, one, rows):
+        """What is open on a panel read live, by the points of each, makes its percentage"""
+        stats = RegionExploreStats(plane=101000, region_id=0, region_cn='', percent=percent, **rows)
+        left = sum((total - done) * stats.percent_of_one(kind) for kind, (done, total) in rows.items())
+        assert 100 - left == pytest.approx(percent, abs=2)
+        assert stats.percent_of_one('kibo_catch') == pytest.approx(one, abs=.05)
+        assert 'bosses' in rows or stats.percent_of_one('bosses') is None
+
     def test_match_region_by_name_exact_and_fuzzy(self):
         r1 = match_region_by_name(100000, '狼嚎平原')
         assert r1 is not None and r1.id == 100004

@@ -385,7 +385,8 @@ class TestKiboCodexOrder:
         orig_plates = kibo_mod.guard_plates
         try:
             # Plate shifted left (`x=452 < 640`, `icon_y=360 >= KIBO_FAR_Y=320` so loop exits after 1 run)
-            kibo_mod.guard_plates = lambda img: [SimpleNamespace(body=(452, 398), icon=(465, 360))]
+            kibo_mod.guard_plates = lambda img: [
+                SimpleNamespace(body=(452, 398), icon=(465, 360), level=True, scale=1.)]
             steps = app.kibo_approach(303.0, far=True)
         finally:
             kibo_mod.guard_plates = orig_plates

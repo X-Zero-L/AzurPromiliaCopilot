@@ -543,6 +543,58 @@ class TestBossWeakenAndCatch:
         assert out.status == 'caught' and out.cards_spent == 2
         assert attrs['BossCatchCost'] == cost
 
+    @pytest.mark.parametrize('result, row, notice, name, count', [
+        # Written by catch() itself
+        ('caught', {'result': 'caught', 'panel': 2, 'rate': 60}, False, 500185, None),
+        # Caught, but no name was read
+        ('caught', {'result': 'caught', 'panel': 4, 'rate': 60}, False, None, 2),
+        # The notice came after catch() was over: with its name the number of the lock panel counts
+        ('missed', {'result': 'unknown', 'panel': 4, 'rate': 60}, '森彩灵蝶', None, 5),
+        # Without, it may be the number of the kibo beside the boss: one more
+        ('missed', {'result': 'unknown', 'panel': 4, 'rate': 60}, True, None, 2),
+        # Gone after a card that cannot fail
+        ('escaped', {'result': 'hit_failed', 'panel': 4, 'rate': 99.5}, False, None, 2),
+    ])
+    def test_every_catch_is_in_the_record_once(self, tmp_path, monkeypatch, result, row, notice, name, count):
+        from module.config.config_file import ConfigFile
+        from tasks.combat import boss_catch as bc
+        from tasks.kibo.catch import KiboCatchUI
+        from tasks.kibo.catch_record import KiboCatchRecord
+        monkeypatch.setattr(bc, 'boss_name_ocr', lambda im: '森彩灵蝶')
+        monkeypatch.setattr(bc, 'HP_BAR_WAIT', 0)
+        writes = []
+
+        class Recorded(StubBossCatch):
+            caught_times, caught_count = 1, None
+            _throws_with, _is_one_species = KiboCatchUI._throws_with, KiboCatchUI._is_one_species
+            _catches_close, _hit_close = KiboCatchUI._catches_close, staticmethod(KiboCatchUI._hit_close)
+
+            def _catch_record_add(self, panel=True):
+                writes.append(self.caught_kibo.id)
+                KiboCatchUI._catch_record_add(self, panel=panel)
+
+            def kibo_catch_record(self):
+                return record
+
+            def kibo_codex_add(self, species):
+                pass
+
+            def handle_catch_notice(self):
+                if isinstance(notice, str):
+                    self.caught_kibo = KiboSpecies.find(notice)
+                return bool(notice)
+
+        record = KiboCatchRecord(ConfigFile('apc', 'kibo_catch', folder=str(tmp_path)))
+        record.set(500185, 1)
+        gone = np.zeros((720, 1280, 3), np.uint8)
+        stub = Recorded(tmp_path, ['catch_ready'], [
+            (result, [row], KiboSpecies.find(name) if name else None, gone)])
+        stub.device.screenshot = lambda: gone
+        out = stub.boss_weaken_and_catch(WorldBoss.find('森彩灵蝶'))
+        assert out.status == 'caught' and out.caught_kibo == KiboSpecies.find(500185)
+        assert writes == ([] if count is None else [500185])
+        assert record.count(500185) == (count or 1)
+
     def test_no_card_no_cost(self, tmp_path, monkeypatch):
         from tasks.combat import boss_catch as bc
         attrs = {}

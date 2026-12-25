@@ -6,6 +6,18 @@ from alasio.assets.template import Asset, Template
 
 _path_ = 'assets/map/bigmap'
 
+# Big map, panel of a boss: the round ? right of 本日剩余挑战次数 5/5. Its height goes with the rows of rewards above it
+BIGMAP_BOSS_COUNT = Asset(
+    path=_path_, name='BIGMAP_BOSS_COUNT',
+    search=(1196, 230, 1253, 625),
+    match=Template.match_template_luma,
+    template=lambda: (
+        Template(
+            area=(1210, 389, 1239, 418), color=(116, 116, 117)
+            # source='~boss_panel.webp'
+        ),
+    )
+)
 # Big map detail panel: the pin at the left of the bar with the map name
 BIGMAP_DETAIL_CHECK = Asset(
     path=_path_, name='BIGMAP_DETAIL_CHECK',

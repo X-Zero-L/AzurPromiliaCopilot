@@ -37,11 +37,13 @@ class Stream:
             elif op == 'd':
                 self.fingers.add(args[0])
                 self.phone.down[int(args[0])] = (int(args[1]), int(args[2]))
+                self.phone.moments.append((max(self.free, self.phone.sent), 'down', int(args[0])))
             elif op == 'm' and args[0] in self.fingers:
                 self.phone.down[int(args[0])] = (int(args[1]), int(args[2]))
             elif op == 'u' and args[0] in self.fingers:
                 self.fingers.discard(args[0])
                 self.phone.down.pop(int(args[0]), None)
+                self.phone.moments.append((max(self.free, self.phone.sent), 'up', int(args[0])))
 
     def close(self):
         # Killed in the middle of what it does, nothing is lifted
@@ -54,6 +56,8 @@ class Phone:
     def __init__(self):
         self.now = self.sent = 100.
         self.down, self.streams, self.log = {}, [], []
+        # When a finger went down or up
+        self.moments = []
         self.connects = 0
         self.refuse_start = False
         self.on_send = None
@@ -95,6 +99,16 @@ class Phone:
         # What was sent last takes a moment
         self.sleep(0.1)
         return self.down
+
+    def rest(self):
+        """
+        Returns:
+            float: ms between the last lift and the finger that goes down after it
+        """
+        self.sleep(1.)
+        gaps = [after[0] - before[0] for before, after in zip(self.moments, self.moments[1:])
+                if (before[1], after[1]) == ('up', 'down')]
+        return round(gaps[-1] * 1000)
 
 
 @pytest.fixture
@@ -164,10 +178,12 @@ def test_fly_button_is_kept(device, phone):
     stick.action_keepalive()
     assert len(phone.log) == sent
     # Let go while the device had lifted it: nobody wants it any more
-    device.adb_reconnect()
-    stick.fly_vertical_release()
-    stick.action_keepalive()
-    assert not phone.held()
+    for let_go in (stick.fly_vertical_release, lambda: stick.fly_down_hold(False)):
+        stick.fly_down_hold()
+        device.adb_reconnect()
+        let_go()
+        stick.action_keepalive()
+        assert not phone.held()
 
 
 def test_held_attack_is_pressed_again(device, phone):
@@ -225,6 +241,83 @@ def test_touch_program_ends_by_itself(device, phone):
     device.touch.down(5, 6).commit().up().commit().send()
     assert phone.connects == 0 and len(phone.streams) == 2
     assert not phone.held() and not stick.is_down
+
+
+class TestRest:
+    """The game misses a finger that goes down right after a lift"""
+
+    @pytest.fixture
+    def stick(self, device, phone):
+        stick = Joystick(device)
+        stick.steer(0., run=True)
+        phone.sleep(1.)
+        return stick
+
+    def test_new_connection(self, device, phone, stick):
+        device.adb_reconnect()
+        stick.steer(0., run=True)
+        assert phone.rest() >= control.TOUCH_LIFT_REST and list(phone.down) == [CONTACT_JOYSTICK]
+
+    @pytest.mark.parametrize('lift', [Joystick.release, Joystick.rest, lambda stick: stick.push(0., 0.5)],
+                             ids=['release', 'rest', 'push'])
+    def test_own_lift(self, device, phone, stick, lift):
+        # Turned round at once, e.g. away from a cliff: the push is not lost
+        lift(stick)
+        stick.steer(180., run=True)
+        assert phone.rest() >= control.TOUCH_LIFT_REST and list(phone.down) == [CONTACT_JOYSTICK]
+
+    def test_lift_long_ago(self, device, phone, stick):
+        # Most pushes come a picture or more after the lift, they do not wait
+        stick.release()
+        phone.sleep(control.TOUCH_LIFT_REST / 1000)
+        begin = phone.now
+        stick.steer(180.)
+        assert phone.moments[-1][:2] == (begin, 'down')
+
+    def test_no_picture(self, device, phone, stick):
+        device.on_blind()
+        stick.steer(0., run=True)
+        assert phone.connects == 0 and phone.rest() >= control.TOUCH_LIFT_REST
+        assert list(phone.down) == [CONTACT_JOYSTICK]
+
+    def test_touch_program_ends(self, device, phone, stick):
+        # The tap it was given is sent to the next one, right behind the lift. It is over when the call returns
+        def close(stream):
+            phone.on_send = None
+            stream.close()
+        phone.on_send = close
+        stick.jump()
+        up, down, lift = phone.moments[-3:]
+        assert [up[1:], down[1:], lift[1:]] == [('up', 1), ('down', 2), ('up', 2)]
+        assert (down[0] - up[0]) * 1000 >= control.TOUCH_LIFT_REST - 1
+
+    def test_new_connection_while_it_rests(self, device, phone, stick):
+        # The push still waits in the touch program when that is gone: she does not stand with a stick that counts
+        device.adb_reconnect()
+        control.time.sleep = lambda seconds: phone.sleep(0.05)
+        stick.steer(0., run=True)
+        assert not phone.down and stick.is_down
+        device.adb_reconnect()
+        assert not stick.is_down
+        stick.steer(0., run=True)
+        assert phone.rest() >= control.TOUCH_LIFT_REST and list(phone.down) == [CONTACT_JOYSTICK]
+
+    def test_two_batches_are_cut_off(self, device, phone, stick):
+        # The stick is let go in the middle of a long press of another finger, then the touch program is gone
+        control.time.sleep = lambda seconds: phone.sleep(0.05)
+        device.touch.down(5, 6).commit().wait(2000).up().commit().send()
+        device.on_blind()
+        assert 0 in phone.down
+        device.adb_reconnect()
+        assert not phone.held()
+
+    def test_usual_touch_does_not_wait(self, device, phone, stick):
+        # A turn with the finger down, a lift and another finger right after it
+        start = phone.now
+        stick.steer(90., run=True)
+        stick.release()
+        stick.jump()
+        assert phone.now - start < control.TOUCH_LIFT_REST / 1000
 
 
 def test_threads_do_not_mix(device, phone):

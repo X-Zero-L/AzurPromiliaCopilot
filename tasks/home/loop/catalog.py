@@ -80,6 +80,8 @@ class Catalog:
     crops: dict = field(default_factory=dict)
     # key -> coins, without a marked-up day
     price: dict = field(default_factory=dict)
+    # The keys that are sold, the rest is worth what is made of it. None: all with a price
+    sells: 'frozenset | None' = None
     # key -> part of the days it is marked up
     chance: dict = field(default_factory=dict)
     # key -> satiety a piece puts on the table
@@ -89,6 +91,10 @@ class Catalog:
     # key -> the most one order asks for; the same for the 高级 orders alone
     demand: dict = field(default_factory=dict)
     senior: dict = field(default_factory=dict)
+
+    def sold(self, key):
+        """If an item brings coins by itself"""
+        return bool(self.price.get(key)) and (self.sells is None or key in self.sells)
 
     def maker(self, key):
         """
@@ -316,13 +322,15 @@ def order_demand(player_level, tier=1):
     return out
 
 
-def home_catalog(player_level, buildings, speeds=None, wild_satiety=5, foods=None, locked=(), ingredients=True):
+def home_catalog(player_level, buildings, speeds=None, wild_satiety=5, foods=None, locked=(), ingredients=True,
+                 sells=None):
     """
     Args:
         player_level (int): 星识等级
         buildings (dict[int, int]): HomeBuilding id -> how many are placed and in use
         speeds (dict[int, float] | None): HomeBuilding id -> measured pace, see Station.speed
         wild_satiety (int): Foods below it are left out: a wild fruit gives 1, and 500 of them are an order
+        sells (Container[str] | None): Keys of the goods that are sold, None if everything with a price is
 
     Returns:
         Catalog:
@@ -339,6 +347,9 @@ def home_catalog(player_level, buildings, speeds=None, wild_satiety=5, foods=Non
             continue
         # the quickest of the stations that make it, two pots work beside each other
         building = min(places, key=lambda b: (pace[b] / out.buildings[b], b))
+        if sells is not None and set(POTS) <= set(places):
+            # the pot makes the food and the kitchen what is sold: four rows would not hold both
+            building = POTS[output in sells]
         out.recipes[key] = Recipe(
             key=key, product=product, output=output, amount=amount, materials=materials, building=building,
             seconds=max(seconds * pace[building], 0.2), satiety=satiety * CRAFT_SATIETY, limit=limit or 100,
@@ -349,6 +360,7 @@ def home_catalog(player_level, buildings, speeds=None, wild_satiety=5, foods=Non
             key = f'common_item:{price.item[1]}'
             if base_key(key) == key:
                 out.price[key] = price.price
+    out.sells = sells
     out.chance = {k: v for k, v in marked_up_chance(player_level).items() if v > 0}
     more = 1.1 if tech_known(TECH_FOOD, player_level) else 1.
     allowed = None if foods is None else {base_key(f'common_item:{food}') for food in foods}

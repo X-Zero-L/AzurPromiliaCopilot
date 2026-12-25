@@ -18,7 +18,10 @@ The time each task had today is measured by the scheduler, config/<config name>.
 A stop of the scheduler waits for the running task. An open-ended one does not make the player wait for the rest of
 its slice: its time limit is a `TurnLimit`, which is up as soon as a stop is requested. So the task ends where it
 looks at its time anyway, between two stops of a route and never in a fight, a claim or a catch, and the scheduler
-keeps it due for its next turn. The other tasks run to their end.
+keeps it due for its next turn.
+
+An ordinary task that can take long (BY_UNITS) ends the same way: between two units of its work it asks
+`turn_stopped()`, goes the usual way out without the rest and is due again. The other tasks run to their end.
 """
 import math
 import time
@@ -33,7 +36,13 @@ from module.config.config_file import ConfigFile
 # The short ones first: what is left of them after a slice is little
 OPEN_ENDED = ('Chest', 'Gather', 'WorldExplore', 'KiboRare', 'ParticleFarm', 'Stroll', 'BossDaily', 'KiboCatch',
               'KiboCollect', 'EventSim', 'SideQuest', 'StoryQuest')
-# Of these, the one that waits for all others
+# Ordinary tasks that took more than 10 minutes in the logs of 12-2026, or do one fight or one walk after the other. A
+# unit is a duel, a fight, a lesson, a visit, a shop. Not here:
+# - HomeProduce works through one plan, and what it notes at its end is only right for all of it
+# - KiboGrow may roll KiboGrow.MutationBudget 因子突变 on a kibo each run: due again on the same day it would roll more
+BY_UNITS = ('KiboDuel', 'Abyss', 'Training', 'Dungeon', 'Crisis', 'Weekly', 'MainQuestClear', 'WorldTrial', 'KiboSkill',
+            'Grow', 'Affinity', 'Explore', 'Shop', 'Home')
+# Of OPEN_ENDED, the one that waits for all others
 LAST = 'StoryQuest'
 RESET = '04:00'
 # A running task is not interrupted by another open-ended one before this many minutes, see Config.task_switched()
@@ -77,7 +86,7 @@ class TurnRecord:
 
 
 class Turn:
-    """The open-ended task that runs now, None between two tasks"""
+    """The task of OPEN_ENDED or BY_UNITS that runs now, None in any other and between two tasks"""
 
     def __init__(self, task):
         self.task = task
@@ -108,7 +117,8 @@ def turn_stopped(config):
         config (Config):
 
     Returns:
-        bool: If an open-ended task runs and has to end now because of a stop, False in any other task
+        bool: If the task that runs has to end now because of a stop, False in one that is in neither OPEN_ENDED nor
+            BY_UNITS
     """
     turn = getattr(config, 'turn', None)
     return turn is not None and turn.stop_requested()
@@ -176,7 +186,7 @@ def sort_turns(config, tasks, turn=None):
     Args:
         config (Config):
         tasks (list[TaskItem]): Tasks that are due, by priority
-        turn (Turn): The open-ended task that runs now
+        turn (Turn): The task that runs now
 
     Returns:
         list[TaskItem]: The ordinary tasks as they were, then the open-ended ones by turn

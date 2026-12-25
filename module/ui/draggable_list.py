@@ -29,8 +29,12 @@ VIEW_SIMILARITY = 0.4
 VIEW_PLAIN = 1.5
 # A list of whole rows is as alike one row off, more so if the views share little after a long drag (建筑管理,
 # 2026-12-23: 0.58 where it stood after 429 px, 0.54 at 173): of places this close the one nearest to the way of the
-# finger counts. A list stopped by its end is 0.2 and more ahead of the place one row on
+# finger counts
 VIEW_CLOSE = 0.06
+# ... and of a list that did move: after 430 of its 575 px only the edge of 建筑管理 is shared, which was up to 0.17
+# behind the place a row short (a third of the long drags of 12-23 to 25 were measured a row short, and the list was
+# looked for where it was not). A list stopped by its end is 0.23 and more ahead of the place one row on
+VIEW_CLOSE_MOVED = 0.18
 VIEW_PEAK_PX = 20
 # What two views share has to be this long to tell how far a drag moved the list
 VIEW_SHIFT_OVERLAP = 40
@@ -66,6 +70,8 @@ def view_shift(before, after, distances, vertical=True, finger=None):
     """
     before, after = view_edges(before, vertical), view_edges(after, vertical)
     length = len(before)
+    # What the views share at the right distance may be plain or at work, so less alike than the place a row short: a
+    # little under VIEW_SIMILARITY still counts, if the best place is over it
     scores = []
     for distance in distances:
         if length - abs(distance) < VIEW_SHIFT_OVERLAP and distance:
@@ -77,13 +83,14 @@ def view_shift(before, after, distances, vertical=True, finger=None):
         power = np.sqrt(np.vdot(a, a) * np.vdot(b, b))
         # Two plain views are the same
         score = np.vdot(a, b) / power if power > VIEW_PLAIN ** 2 * a.size else float(distance == 0)
-        if score > VIEW_SIMILARITY:
+        if score > VIEW_SIMILARITY - VIEW_CLOSE:
             scores.append((score, distance))
-    if not scores:
+    best, shift = max(scores, key=lambda s: s[0], default=(0, 0))
+    if best <= VIEW_SIMILARITY:
         return None
-    best, shift = max(scores, key=lambda s: s[0])
     if finger is not None:
-        _, near = min((s for s in scores if s[0] >= best - VIEW_CLOSE), key=lambda s: abs(s[1] - finger))
+        close = VIEW_CLOSE if abs(shift) <= VIEW_STILL_PX else VIEW_CLOSE_MOVED
+        _, near = min((s for s in scores if s[0] >= best - close), key=lambda s: abs(s[1] - finger))
         # The top of that place, not the edge of it
         _, shift = max((s for s in scores if abs(s[1] - near) <= VIEW_PEAK_PX), key=lambda s: s[0])
     return shift

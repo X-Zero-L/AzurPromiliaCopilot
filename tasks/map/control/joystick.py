@@ -20,7 +20,9 @@ import numpy as np
 from alasio.base.timer import Timer
 from alasio.logger import logger
 
-from module.device.control import CONTACT_JOYSTICK, TouchBuilder, is_touch_down
+from assets.map.control.asset import STICK_IDLE
+from module.base.button import get_button
+from module.device.control import CONTACT_JOYSTICK, TOUCH_LIFT_REST, TouchBuilder, is_touch_down
 from tasks.map.control.camera_drag import TURN_SECONDS, CameraDrag
 
 # Idle knob of the joystick, bottom left of the world HUD
@@ -32,6 +34,8 @@ RADIUS_WALK = 40
 # never). A lift, a slide back or a touch in the middle does not end it, a new push of RADIUS_RUN does. A mount goes as
 # fast at 40 px (8.7 and 8.9 m/s), so it is never pushed further
 RADIUS_RUN = 85
+# Seconds a picture must be younger than the push to tell that the game missed it, and seconds between two of them
+STICK_SHOWN = 1.
 # Contacts: 0 is used by clicks, the joystick (CONTACT_JOYSTICK), camera/taps and held flight-vertical action have
 # their own
 CONTACT_CAMERA = 2
@@ -101,6 +105,11 @@ class Joystick:
         self._action_point = None
         self.run = False
         self.down_time = 0.
+        # When release(), rest() or push() had the finger up
+        self._lift_time = -math.inf
+        # Last picture check() has looked at, and the time of the first one with the stick at rest
+        self._checked = None
+        self._idle_time = 0.
 
     def __enter__(self):
         return self
@@ -150,17 +159,23 @@ class Joystick:
         if radius is None:
             radius = RADIUS_RUN if run and not self.mounted() else RADIUS_WALK
         point = angle_to_point(self.screen_angle(bearing), radius)
+        self.check()
         # The view follows a walk
         self.camera_drag.moved()
         builder = self._builder(CONTACT_JOYSTICK)
         held = self.point
         if held is None:
             x, y = JOYSTICK_CENTER
+            # What is left of the rest after the last lift
+            rest = TOUCH_LIFT_REST - max(time.time() - self._lift_time, 0.) * 1000
+            if rest > 0:
+                builder.wait(int(rest))
             builder.down(x, y).commit().wait(30)
             # Move out in steps, a jump to the edge is not always taken as a drag
             for step in (0.35, 0.7, 1.0):
                 builder.move(int(x + (point[0] - x) * step), int(y + (point[1] - y) * step)).commit().wait(15)
             self.down_time = time.time()
+            self._idle_time = 0.
         elif point != held:
             # Slide along the rim, a straight line through the centre would stop the character
             prev = np.subtract(held, JOYSTICK_CENTER)
@@ -180,6 +195,29 @@ class Joystick:
         self.run = run
         self.device.stuck_record_clear()
 
+    def check(self):
+        """
+        The game misses a finger now and then, she stands while it counts as down. The picture the loop has taken anyway
+        shows it: a stick at rest on two of them is lifted here, whoever wants it pushed sees that it is not and pushes
+        it again. A stick that is not seen, or not clearly, tells nothing
+        """
+        image = getattr(self.device, 'image', None)
+        if image is None or image is self._checked or not self.is_down:
+            return
+        self._checked = image
+        shown = getattr(self.device, 'frame_time', None) or time.time()
+        shown -= getattr(self.device, 'picture_late', 0.)
+        if shown - self.down_time < STICK_SHOWN:
+            return
+        if not get_button(STICK_IDLE).match(image):
+            self._idle_time = 0.
+        elif not self._idle_time:
+            self._idle_time = shown
+        elif shown - self._idle_time >= STICK_SHOWN:
+            logger.warning(f'The game has missed the joystick for {shown - self.down_time:.1f}s, it is pushed again')
+            self._builder(CONTACT_JOYSTICK).up().commit().wait(TOUCH_LIFT_REST).send()
+            self.point = None
+
     def release(self, after=0.):
         """
         Lift the finger, the character stops
@@ -198,6 +236,7 @@ class Joystick:
         builder.up().commit()
         builder.send()
         self.point = None
+        self._lift_time = time.time()
         self.device.stuck_record_clear()
 
     def rest(self):
@@ -212,6 +251,7 @@ class Joystick:
             builder.move(*angle_to_point(90, RADIUS_RUN * scale)).commit().wait(20)
         builder.wait(150).up().commit()
         builder.send()
+        self._lift_time = time.time()
         self.device.stuck_record_clear()
 
     def push(self, bearing, seconds, run=False):
@@ -230,6 +270,7 @@ class Joystick:
         builder.wait(int(seconds * 1000)).up().commit()
         builder.send()
         self.point = None
+        self._lift_time = time.time()
         self.device.stuck_record_clear()
 
     def hold(self, bearing, seconds, run=False):
@@ -247,6 +288,7 @@ class Joystick:
         timer = Timer(max(seconds, 0)).start()
         while not timer.reached():
             self.device.screenshot()
+            self.check()
             if not self.is_down and not timer.reached():
                 self.steer(bearing, run=run)
         self.release()
@@ -354,14 +396,14 @@ class Joystick:
         """Hold or release the flying HUD ascend button (`FLY_UP`)."""
         if hold:
             self.action_down(FLY_UP_BUTTON)
-        elif self.action_point == FLY_UP_BUTTON:
+        elif self._action_point == FLY_UP_BUTTON:
             self.action_up()
 
     def fly_down_hold(self, hold=True):
         """Hold or release the flying HUD descend button (`FLY_DOWN`)."""
         if hold:
             self.action_down(FLY_DOWN_BUTTON)
-        elif self.action_point == FLY_DOWN_BUTTON:
+        elif self._action_point == FLY_DOWN_BUTTON:
             self.action_up()
 
     def fly_down(self, seconds):

@@ -24,7 +24,7 @@ from alasio.base.timer import Timer
 from alasio.logger import logger
 
 from assets.home.cook.asset import COOK_FINISHED, COOK_IDLE, COOK_START
-from assets.home.produce.asset import PANEL_MIN, PANEL_QUALITY_SWITCH, PRODUCE_LOCKED
+from assets.home.produce.asset import PANEL_MATERIAL_STAR, PANEL_MIN, PANEL_QUALITY_SWITCH, PRODUCE_LOCKED
 from module.base.button import ClickButton, get_button
 from module.base.lang import game_lang
 from module.base.number import AMOUNT, scale
@@ -47,6 +47,8 @@ OCR_PANEL_STOCK = Digit((865, 171, 977, 193), name='OCR_PANEL_STOCK')
 OCR_PANEL_MATERIALS = Ocr((845, 255, 1060, 385), name='OCR_PANEL_MATERIALS')
 # The fourth and last place of the path, only some dishes fill it
 OCR_PANEL_MATERIAL_FOURTH = Ocr((1056, 335, 1150, 385), name='OCR_PANEL_MATERIAL_FOURTH')
+# Middle of the stars on the picture of each ingredient, along the path. They stand 6 px apart around it
+PANEL_MATERIAL_STARS = ((890, 261), (924, 331), (1019, 351), (1098, 343))
 OCR_PANEL_QUALITY = Ocr((835, 365, 1165, 465), name='OCR_PANEL_QUALITY')
 REGEX_MATERIAL = re.compile(AMOUNT + r'/(\d+)')
 REGEX_MATERIAL_SLASH_LOST = re.compile(AMOUNT.replace(']?', ']') + r'[17](\d+)')
@@ -804,6 +806,25 @@ class ProductionPanel(HomeUI):
                 counter = (owned, need) if need else None
             if counter is not None:
                 out.append(counter)
+        return out
+
+    def panel_material_stars(self, count):
+        """
+        Args:
+            count (int): Ingredients of the dish or flour on the card
+
+        Returns:
+            list[int]: Stars of each along the path, 1 普通 to 5 臻品. 0 if it has none (盐) or they are not read: they
+                stand around the middle of the picture, else some are missing
+
+        Pages:
+            in: page_home_produce, a recipe selected
+        """
+        out = []
+        for x, y in PANEL_MATERIAL_STARS[:count]:
+            stars = self.match_multi(PANEL_MATERIAL_STAR, search=(x - 19, y - 5, x + 20, y + 6))
+            middle = sum(star.area[0] + star.area[2] for star in stars) / 2 / len(stars) if stars else 0
+            out.append(len(stars) if abs(middle - x) <= 2 else 0)
         return out
 
     def panel_card(self, needs, quantity=True):

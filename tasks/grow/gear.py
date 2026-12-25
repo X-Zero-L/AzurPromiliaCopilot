@@ -1,6 +1,7 @@
 import re
 
 import numpy as np
+from alasio.base.image.imfile import crop
 from alasio.base.timer import Timer
 from alasio.ext.cache import cached_property
 from alasio.logger import logger
@@ -26,7 +27,28 @@ from tasks.planner.model import UNI, item_text
 from tasks.planner.stock import OcrBagUni
 
 
+# 临阶预览: the rule below the rank, a row of one grey (168 to 170) from x 342 to 938 on the light page (225 and more).
+# In this area neither the title above it nor the stats below it fill a row
+RANK_UP_RULE = (470, 250, 780, 460)
+RANK_UP_RULE_GREY = 200
+# From the top of OCR_RANK_UP_RANK to the rule
+RANK_UP_RULE_BELOW = 25
+
+
 class OcrRankUp(Ocr):
+    def ocr_single_line(self, image, direct_ocr=False):
+        """
+        The area is that of a 临阶 for 尤尼 alone, the page centres its text: from VI on it also takes a boss material,
+        the block 资源消耗 comes below the stats and by the layout in the client the rank moves some 48 px up (not seen
+        yet, 12-25). So the line above the first rule is read.
+        """
+        if direct_ocr:
+            return super().ocr_single_line(image, direct_ocr=True)
+        rows = np.flatnonzero(crop(image, RANK_UP_RULE, copy=False).max(axis=(1, 2)) < RANK_UP_RULE_GREY)
+        x1, y1, x2, y2 = self.area
+        move = RANK_UP_RULE[1] + int(rows[0]) - RANK_UP_RULE_BELOW - y1 if rows.size else 0
+        return super().ocr_single_line(crop(image, (x1, y1 + move, x2, y2 + move), copy=False), direct_ocr=True)
+
     def format_result(self, result):
         """
         Returns:
@@ -221,7 +243,8 @@ class GrowGear(GrowSoul):
     def gear_equip(self, row):
         """
         Setting GearEquip. 一键装备 picks by the numbers of each piece alone: it takes sets apart and puts on weapons
-        of a foreign element, so by default only a member with an empty slot gets it.
+        of a foreign element, so by default only a member with an empty slot gets it, and with `plan` too: the pieces
+        of its gear plan come after that, see GrowWear.
 
         Returns:
             bool: If it was pressed: pieces have moved
@@ -233,7 +256,7 @@ class GrowGear(GrowSoul):
         mode = self.config.Grow.GearEquip
         if mode == 'keep':
             return False
-        if mode == 'empty' and not self.gear_has_empty_slot(row):
+        if mode in ('empty', 'plan') and not self.gear_has_empty_slot(row):
             logger.info(f'Character {row} has no empty slot to fill, its gear stays')
             return False
         self.gear_one_key(row)
@@ -912,10 +935,12 @@ class GrowGear(GrowSoul):
                 paid = self.handle_star_rank_up(uni_reserve, rank, expected)
                 if paid:
                     cost = paid
+                    # What was agreed to, it is not undone
+                    save_frame(self.device.image, 'grow', f'rank_up_{rank}')
                 elif paid == 0 or stays.reached():
                     if paid is None:
                         logger.warning(f'临阶 of character {row} was not {"accepted" if cost else "readable"}, '
-                                       f'leave 临阶预览')
+                                       f"leave 临阶预览: {save_frame(self.device.image, 'grow', 'rank_up')}")
                     self.star_rank_up_close()
                     refused = True
                 settle.reset()

@@ -34,6 +34,7 @@ from module.base.server_day import server_day, server_week
 from module.config.config_file import ConfigFile
 from module.base.words import has_word
 from module.ocr.ocr import Digit, DigitCounter, Ocr
+from module.turns import turn_stopped
 from tasks.affinity.keywords import GIFTS_PER_CHARACTER, AffinityGift, AffinityHero
 from tasks.affinity.plan import HeroState, badge_exp, level_of, plan_buy, plan_gifts
 from tasks.base.page import page_main
@@ -572,6 +573,8 @@ class Affinity(ShinyShop, PlannerScan, FieldCombat):
                     state.team = len(seen)
                 planned = plan()
                 if state.team or state.hero in planned or state.exp < 0 or full:
+                    if turn_stopped(self.config):
+                        return out
                     try:
                         given = self.affinity_visit(state, plan, record)
                     except AffinityInCombat:
@@ -650,7 +653,7 @@ class Affinity(ShinyShop, PlannerScan, FieldCombat):
         record.save()
         given = self.affinity_pass(record)
         record.save()
-        if buy and bought is None and record.heroes:
+        if buy and bought is None and record.heroes and not turn_stopped(self.config):
             if self.affinity_buy(record):
                 record.save()
                 given.update(self.affinity_pass(record))

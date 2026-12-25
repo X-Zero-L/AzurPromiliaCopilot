@@ -43,7 +43,7 @@
         "arg": "GearEquip",
         "dt": "select",
         "value": "empty",
-        "option": ["empty", "one_key", "keep"]
+        "option": ["empty", "plan", "one_key", "keep"]
       },
       "GearOrder": {
         "task": "Grow",
@@ -89,6 +89,14 @@
         "value": 0,
         "ge": 0,
         "le": 100
+      },
+      "TargetAuto": {
+        "task": "Grow",
+        "group": "Grow",
+        "arg": "TargetAuto",
+        "dt": "select",
+        "value": "content",
+        "option": ["content", "cap"]
       },
       "CrystalReserve": {
         "task": "Grow",

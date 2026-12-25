@@ -158,6 +158,9 @@ class CharacterState:
     soul: Optional[SoulState] = None
     star: Optional[StarState] = None
     gear: Tuple[GearState, ...] = ()
+    # Pieces of its gear plan in the bag it puts on once they can be raised that far: (piece, level). Of the last Grow
+    # run, see planner_gear_waits()
+    waits: Tuple[Tuple[GearState, int], ...] = ()
     # HP with gear and 灵子 (详情), the weakest of the team is raised first
     hp: int = 0
     # Roster row where it was read, -1 if not in sight
@@ -347,6 +350,31 @@ def bill_gear(state, goals=None):
     return list(totals.items())
 
 
+def bill_waits(state):
+    """
+    Returns:
+        list[tuple[tuple, int]]: (material / 尤尼, amount) for the pieces the character waits to put on
+    """
+    totals = {}
+    for piece, level in state.waits:
+        for ref, amount in Gear.find(piece.gear).cost(piece.level, level).items():
+            item = item_key(ref)
+            totals[item] = totals.get(item, 0) + amount
+    return list(totals.items())
+
+
+def bill_sum(*bills):
+    """
+    Returns:
+        list[tuple[tuple, int]]: Bills in one, each item once
+    """
+    totals = {}
+    for bill in bills:
+        for item, amount in bill:
+            totals[item] = totals.get(item, 0) + amount
+    return list(totals.items())
+
+
 def bill_star(state, target_level, one_rank=False):
     """
     Costs of unslotted 星赐 runes and 临阶 breakthroughs from `state.star.rank` up to the highest rank whose
@@ -436,7 +464,7 @@ def character_bill(state, targets, player_level):
     if targets.soul:
         bill['soul'] = bill_soul(state, player_level)
     if targets.gear:
-        bill['gear'] = bill_gear(state)
+        bill['gear'] = bill_sum(bill_gear(state), bill_waits(state))
     if targets.star:
         bill['star'] = bill_star(state, level)
     if targets.kibo:
@@ -487,8 +515,9 @@ def character_steps(state, targets, player_level):
     if 'gear' in bill:
         first, carry, rest = gear_goals(state.gear, gear_plan(state.name, targets.squad, player_level),
                                         is_carry(state.name, targets.squad))
-        first, carry = bill_gear(state, first), bill_gear(state, dict(first, **carry))
-        steps['gear_first'] = 'gear', first
+        first, carry = bill_gear(state, first), bill_gear(state, {**first, **carry})
+        # The piece that is put on next comes with the first ones: Grow keeps its materials from all other gear
+        steps['gear_first'] = 'gear', bill_sum(first, bill_waits(state))
         steps['gear_carry'] = 'gear', bill_rest(carry, first)
         steps['gear'] = 'gear', bill_rest(bill_gear(state, rest), carry)
     return {step: (part, items) for step, (part, items) in steps.items() if items}
@@ -793,6 +822,7 @@ class Plan:
                 soul=SoulState(**soul) if soul else None,
                 star=StarState(rank=star['rank'], slotted=tuple(star.get('slotted', ()))) if star else None,
                 gear=tuple(GearState(**g) for g in gear),
+                waits=tuple((GearState(**g), level) for g, level in c.get('waits') or ()),
             )))
         targets = [Targets(**dict(t, squad=tuple(t.get('squad', ())))) for t in data.get('targets', [])]
         needs = [Need(**dict(n, item=key_item(n['item']))) for n in data.get('needs', [])]

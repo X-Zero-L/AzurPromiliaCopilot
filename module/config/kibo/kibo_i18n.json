@@ -17,7 +17,7 @@
     "Mode": {
       "zh-CN": {
         "name": "运行模式",
-        "help": "图鉴补漏 = 默认按每日/周常目标抓野外与图鉴缺少奇波；定点刷种 = 连续刷指定奇波（含森彩灵蝶等首领 60 秒刷新循环）；跟随规划 = 读取奇波养成规划的 catch_queue（无则回退图鉴补漏）。图鉴补漏时，已经拥有但从没星结过的奇波也会去抓：探索度的「星结奇波」只算星结过的，孵化或进化得来的不算（要先读过它的星结次数，任务「奇波收集」会读）",
+        "help": "图鉴补漏 = 默认按每日/周常目标抓野外与图鉴缺少奇波；定点刷种 = 连续刷指定奇波（含森彩灵蝶等首领 60 秒刷新循环）；跟随规划 = 读取奇波养成规划的 catch_queue（无则回退图鉴补漏）。图鉴补漏时，已经拥有但从没星结过的奇波也会去抓：探索度的「星结奇波」算星结和孵化过的，进化得来的不算（要先读过它的星结次数，任务「奇波收集」会读）",
         "option_i18n": {
           "codex": "图鉴补漏（按日/周目标抓缺失奇波）",
           "farm": "定点刷种（连续刷指定奇波 / 首领）",
@@ -26,7 +26,7 @@
       },
       "en-US": {
         "name": "Catch Mode",
-        "help": "Codex = default wild/codex gap hunting; Farm = continuous targeted species/boss farm; Planner = read KiboPlanner catch_queue (falls back to Codex when absent). Codex also hunts kibo you own but never star-linked: 星结奇波 of 探索度 counts star-linked species only, not hatched or evolved ones (known once the Kibo Collection task has read the star-link counts)",
+        "help": "Codex = default wild/codex gap hunting; Farm = continuous targeted species/boss farm; Planner = read KiboPlanner catch_queue (falls back to Codex when absent). Codex also hunts kibo you own but never star-linked: 星结奇波 of 探索度 counts star-linked and hatched species, not evolved ones (known once the Kibo Collection task has read the star-link counts)",
         "option_i18n": {
           "codex": "Codex Gap Hunting",
           "farm": "Targeted Species / Boss Farm",
@@ -1317,15 +1317,15 @@
     "_info": {
       "zh-CN": {
         "name": "奇波收集",
-        "help": "把每种奇波都星结一遍（探索度的「星结奇波」），再补到每种最多五只（前五只有星识经验）。已经拥有的奇波也算没星结过，只看星结次数。先去没星结过的种类最多、路最近的点；同一个点位顺手把没满的也抓了。满了的奇波不扔卡，异色 / 星彩等特殊奇波只用星结卡收服、绝不攻击。珍迹奇波不在内，按「特殊奇波」的设置处理。这是一次性任务：抓完就不再出门，只定期看看有没有新奇波或新开放的地区，剩下哪些、为什么抓不到写在日志里。反复刷同一种请用「星结奇波」。不购买星结卡，不放生奇波"
+        "help": "把每种奇波都星结一遍（探索度的「星结奇波」），再补到每种最多五只（前五只有星识经验）。只看图鉴里的星结次数（孵化出来的也算），光是拥有不算。先去没星结过的种类多、加探索度多、路又近的点；同一个点位顺手把没满的也抓了。满了的奇波不扔卡，异色 / 星彩等特殊奇波只用星结卡收服、绝不攻击。珍迹奇波不在内，按「特殊奇波」的设置处理。这是一次性任务：抓完就不再出门，只定期看看有没有新奇波或新开放的地区，剩下哪些、为什么抓不到写在日志里。反复刷同一种请用「星结奇波」。不购买星结卡，不放生奇波"
       },
       "en-US": {
         "name": "Kibo Collection",
-        "help": "Star-links every species once (星结奇波 of the exploration panel), then up to five of each (the first five pay 星识经验). Owning a kibo does not count, only star-link catches do. Goes to the stops with the most species never caught for the least travel, and catches the unfinished ones standing there too. No card is thrown at a species that is done; special kibo (shiny, starcolor) are caught with cards only and never attacked. 珍迹 kibo are left to the settings of Special Kibo. A job with an end: once done it stays home and only looks now and then for new species and newly opened regions; what is left and why is in the log. To farm one species over and over use Kibo Catching. Never buys cards or releases kibo"
+        "help": "Star-links every species once (星结奇波 of the exploration panel), then up to five of each (the first five pay 星识经验). Only the star-link count of the codex matters (a hatched kibo raises it too), owning one does not. Goes to the stops with the most species never caught, those that add more 探索度 first, for the least travel, and catches the unfinished ones standing there too. No card is thrown at a species that is done; special kibo (shiny, starcolor) are caught with cards only and never attacked. 珍迹 kibo are left to the settings of Special Kibo. A job with an end: once done it stays home and only looks now and then for new species and newly opened regions; what is left and why is in the log. To farm one species over and over use Kibo Catching. Never buys cards or releases kibo"
       },
       "ja-JP": {
         "name": "キボ収集",
-        "help": "すべての種類のキボと1回ずつスターリンクし（探索度の「キボとスターリンク」）、その後、1種につき最大5体まで続けます（星啓経験値がもらえるのは5体目まで）。所持していてもスターリンクしたことのないキボは未達成として数え、スターリンクの回数だけを見ます。未達成の種類が最も多く、最も近い地点から回り、同じ地点にいるまだ上限に達していないキボもついでに捕獲します。上限に達したキボにはカードを投げません。異彩・星彩などの特殊なキボはステラカードだけで捕獲し、絶対に攻撃しません。珍種のキボは対象外で、「特殊キボ」の設定に従います。これは一度きりのタスクです：終わったら出かけず、新しいキボや新しく開放されたエリアがないかを定期的に確認するだけです。残っているキボと捕獲できない理由はログに書きます。同じキボを繰り返し捕獲したいときは「キボ捕獲」を使ってください。ステラカードの購入もキボのお別れも行いません。"
+        "help": "すべての種類のキボと1回ずつスターリンクし（探索度の「キボとスターリンク」）、その後、1種につき最大5体まで続けます（星啓経験値がもらえるのは5体目まで）。図鑑のスターリンク回数だけを見ます（孵化したキボも1回と数えます）。所持しているだけでは達成になりません。未達成の種類が多く、探索度が多く上がり、しかも近い地点から回り、同じ地点にいるまだ上限に達していないキボもついでに捕獲します。上限に達したキボにはカードを投げません。異彩・星彩などの特殊なキボはステラカードだけで捕獲し、絶対に攻撃しません。珍種のキボは対象外で、「特殊キボ」の設定に従います。これは一度きりのタスクです：終わったら出かけず、新しいキボや新しく開放されたエリアがないかを定期的に確認するだけです。残っているキボと捕獲できない理由はログに書きます。同じキボを繰り返し捕獲したいときは「キボ捕獲」を使ってください。ステラカードの購入もキボのお別れも行いません。"
       }
     },
     "Scope": {
@@ -1465,6 +1465,20 @@
           "purple": "紫（閃耀・奇跡のステラカード）",
           "gold": "金（流光・無垢なステラカード）"
         }
+      }
+    },
+    "WildEggs": {
+      "zh-CN": {
+        "name": "顺路捡野外奇波蛋",
+        "help": "孵化出来的奇波也算星结过一次。所选地图的野外奇波蛋还能孵出没星结过的种类时，抓捕点附近的蛋顺路捡，点位都看过后剩下的时间也用来捡。蛋每三天重新刷新一次，由家园的孵化任务去孵"
+      },
+      "en-US": {
+        "name": "Pick Up Wild Kibo Eggs",
+        "help": "A hatched kibo counts as a star-link too. While the wild eggs of the chosen maps can still hatch a species never star-linked, those close to a stop are picked up on the way, and the time left after the last stop goes to the others. The nests are filled anew every three days; the hatchery of the homestead hatches the eggs"
+      },
+      "ja-JP": {
+        "name": "フィールドのキボのタマゴを拾う",
+        "help": "孵化したキボもスターリンク1回と数えます。選んだマップのフィールドのタマゴから、まだスターリンクしたことのないキボが生まれる可能性がある間は、捕獲地点の近くにあるタマゴをついでに拾い、すべての地点を見た後の残り時間もタマゴ集めに使います。タマゴは3日ごとに再配置され、孵化は農園の孵化タスクが行います。"
       }
     },
     "CardReserve": {
@@ -2061,7 +2075,7 @@
     "Card": {
       "zh-CN": {
         "name": "用什么星结卡",
-        "help": "最好的 = 先用金卡，再紫卡，再蓝卡。永远不会用幻彩的星结卡",
+        "help": "最好的 = 除幻彩的星结卡外，从最高级开始依次向下用（金 → 紫 → 蓝 → 绿 → 白）。永远不会用幻彩的星结卡",
         "option_i18n": {
           "best": "最好的",
           "purple": "最好到紫卡",
@@ -2070,7 +2084,7 @@
       },
       "en-US": {
         "name": "Star-link cards to use",
-        "help": "Best = gold first, then purple, then blue. The 幻彩 card is never used",
+        "help": "Best = strongest non-chromatic card first, stepping down as each runs out (gold -> purple -> blue -> green -> white). The 幻彩 card is never used",
         "option_i18n": {
           "best": "Best",
           "purple": "Purple at most",
@@ -2079,9 +2093,9 @@
       },
       "ja-JP": {
         "name": "使用するステラカード",
-        "help": "最上位優先＝金 → 紫 → 青の順で使用します。幻彩のステラカードは絶対に使用しません。",
+        "help": "最上位優先＝幻彩以外の最上位カードから順に下位へ切り替えて使用します（金 → 紫 → 青 → 緑 → 白）。幻彩のステラカードは絶対に使用しません。",
         "option_i18n": {
-          "best": "最上位優先（金 → 紫 → 青）",
+          "best": "最上位優先（金 → 白）",
           "purple": "紫カードまで使用",
           "blue": "青カードまで使用"
         }
@@ -2104,29 +2118,29 @@
     "CatchCards": {
       "zh-CN": {
         "name": "每只最多用几张星结卡",
-        "help": "每扔一张，下一张的成功率都会更高，先飞远再回来也还算数。到这个数量还没抓到就不再扔，只提醒"
+        "help": "每扔一张，下一张的成功率都会更高，先飞远再回来也还算数。到这个数量还没抓到就不再扔，只提醒；填 0 不设上限"
       },
       "en-US": {
         "name": "Most cards for one kibo",
-        "help": "Every card raises the rate of the next one, also after flying away and coming back. At this number APC stops throwing and only notifies"
+        "help": "Every card raises the rate of the next one, also after flying away and coming back. At this number APC stops throwing and only notifies; enter 0 for no limit"
       },
       "ja-JP": {
         "name": "1体に使うステラカードの上限",
-        "help": "1枚投げるごとに次の1枚の捕獲率が上がり、一度遠くへ離れて戻っても引き継がれます。この枚数で捕獲できなければ投げるのをやめ、通知だけを送ります。"
+        "help": "1枚投げるごとに次の1枚の捕獲率が上がり、一度遠くへ離れて戻っても引き継がれます。この枚数で捕獲できなければ投げるのをやめ、通知だけを送ります。0 を指定すると上限なしになります。"
       }
     },
     "CatchMinutes": {
       "zh-CN": {
         "name": "每只最多抓几分钟",
-        "help": "它打起来的时候 APC 会先飞远，等平静了再回来扔下一张，所以比较花时间。到时间还没抓到就继续原来的任务，并告诉你它还在哪里"
+        "help": "它打起来的时候 APC 会先飞远，等平静了再回来扔下一张，所以比较花时间。到时间还没抓到就继续原来的任务，并告诉你它还在哪里；填 0 不设上限，但连续很多轮一张卡都没用掉、停止运行或快到每日重置时，也会先离开"
       },
       "en-US": {
         "name": "Most minutes for one kibo",
-        "help": "When it fights, APC flies away and comes back for the next card once it is calm, which takes time. After this many minutes the task goes on, and you are told where the kibo still is"
+        "help": "When it fights, APC flies away and comes back for the next card once it is calm, which takes time. After this many minutes the task goes on, and you are told where the kibo still is; enter 0 for no limit, APC still leaves after many rounds in a row without a card used up, for a stop and shortly before the daily reset"
       },
       "ja-JP": {
         "name": "1体の捕獲にかける最大時間（分）",
-        "help": "キボが襲ってくると APC は一度遠くへ離れ、落ち着いてから戻って次のカードを投げるため、時間がかかります。この時間で捕獲できなければ元のタスクを続け、そのキボがまだどこにいるかを通知します。"
+        "help": "キボが襲ってくると APC は一度遠くへ離れ、落ち着いてから戻って次のカードを投げるため、時間がかかります。この時間で捕獲できなければ元のタスクを続け、そのキボがまだどこにいるかを通知します。0 を指定すると上限なしになりますが、カードを1枚も消費しない状態が何度も続いたとき、停止を指示したとき、毎日のリセット直前には一度離れます。"
       }
     },
     "Unproven": {

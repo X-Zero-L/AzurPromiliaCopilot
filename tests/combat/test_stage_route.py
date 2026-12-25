@@ -228,6 +228,24 @@ class TestEdges:
             views.append(position.camera.mean())
         assert abs(views[0]) < 0.01 and 8 < views[1] < 16 and 27 < views[2] < 33 and abs(views[3] - views[2]) < 0.01
 
+    @pytest.mark.parametrize('degrees, up', [(30, True), (45, True), (50, False)])
+    @pytest.mark.parametrize('across', [0, 90])
+    def test_runs_up_a_slope(self, degrees, up, across):
+        # 12-25, live: 45 degrees without a jump. The heights of the map are whole centimetres
+        position = on_ground(StagePosition(StageRoute.of(3003), 2), 281, 105, camera=float(across))
+        rows, columns = np.indices(position.dist.shape)
+        i, j, _ = position._cell(position.x[:1], position.z[:1])
+        ahead = (columns - j[0] if across else rows - i[0]) * position.route.cell
+        position.dist = 200. - ahead
+        position.height = (300 + (ahead - 2).clip(0) * math.tan(math.radians(degrees))).round(2)
+        position.late[:], position.speed[:], position.follow[:] = 0.1, 1., 0.
+        position.until = position.at - position.late
+        position.steer(0., 0., MotionModel.RUN_SPEED)
+        position.move(2.)
+        gone = float(np.median(np.hypot(position.x - 281, position.z - 105)))
+        assert gone > 7 if up else gone < 3
+        assert (position.free(0, 6) > 0.9) is up
+
     def test_runs_on_after_the_stop(self):
         position = on_ground(StagePosition(StageRoute.of(3003), 2), 281, 105)
         position.late[:] = 0.1
@@ -480,6 +498,30 @@ class TestEdges:
         main._approach_on()
         assert len(got_on) == 2
 
+    def test_run_of_the_walk_before_ends(self, monkeypatch):
+        # 12-25, 10402: at the 2nd place on the run, and after the fight the spots ran on with it while she stood
+        now = [100.]
+        monkeypatch.setattr('time.time', lambda: now[0])
+        main = type('Main', (ApproachWalk,), {'combat_dungeon': 3003})()
+        main.joystick = type('Stick', (), {
+            'point': (1, 1), 'camera': 0., 'run': True, 'release': lambda self: None,
+            'steer': lambda self, bearing, run=False: None})()
+        main.approach_walk_begin()
+        main._approach_begin_way(17)
+        assert main._approach_route_step(ChestIndicator((640, 300), 17), False)
+        main._approach_steer(12., True)
+        main._approach_distance = 14
+        now[0] += 2
+        main.approach_walk_reset()
+        now[0] += 20
+        main._approach_begin_way(67)
+        position = main._approach_position
+        x, z = position.x.copy(), position.z.copy()
+        for _ in range(8):
+            now[0] += 1
+            position.move(now[0])
+        assert position.way == 1 and (position.x == x).all() and (position.z == z).all()
+
     def test_getting_on_counts_in_the_fight(self):
         world = SceneWorld(0, StageRoute.of(DUNGEON), 3, 'projection')
         got_on = []
@@ -625,8 +667,8 @@ class SceneWorld(World):
     # Cells she falls from, and where the game puts her back then (620: 49 m from the 2nd place, 138 m from the 3rd)
     fall = None
     back = 281., 161.
-    # Metres up she walks and jumps from a cell to the next
-    step_up, jump_up = 0.4, 1.5
+    # Metres up she walks (45 degrees, live on 12-25) and jumps from a cell to the next
+    step_up, jump_up = 0.52, 1.5
 
     def __init__(self, seed, route, way, reading, follow=-4.):
         super().__init__(seed, 10, reading)

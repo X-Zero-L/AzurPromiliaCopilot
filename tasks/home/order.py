@@ -12,7 +12,7 @@ from module.base.words import has_word
 from module.ocr.ocr import Digit, DigitCounter, Ocr
 from module.ui.draggable_list import DragList
 from tasks.base.page import page_home_order
-from tasks.home.base import CoinOcr, HomeUI, coin_plausible, home_coin_guide, known_player_level
+from tasks.home.base import CoinOcr, HomeUI, coin_plausible, home_coin_guide, home_guide_leads, known_player_level
 from tasks.home.keywords import HomeOrder as OrderKeyword
 from tasks.home.ocr import NeedCounter
 
@@ -38,6 +38,8 @@ ORDER_REFRESH_OFFSET = (92, -114)
 ORDER_SUBMIT_DY = 116
 # Tier pill above the card title -> HomeOrder.level
 ORDER_TIERS = {'普通': 1, '中级': 2, '高级': 3}
+# Option of HomeProduce.Orders -> HomeOrder.level
+ORDER_RANKS = {'high': 3, 'middle': 2, 'normal': 1}
 REGEX_ORDER_REWARD = re.compile(r'[Xx×]\s*(\d+)')
 # Orders a week the battle pass asks (完成8个家园交易站订单), the weekly activity asks 5
 ORDER_WEEKLY = 8
@@ -480,8 +482,7 @@ class HomeOrder(HomeUI):
         self.get_order_coin()
         current, _, total = OCR_ORDER_COUNT.ocr_single_line(self.device.image)
         logger.attr('OrderCount', f'{current}/{total}')
-        guide = home_coin_guide(self.config)
-        if guide and 0 < current <= total - GUIDE_EMPTY_BOARD_PLACES and (
+        if home_coin_guide(self.config) and 0 < current <= total - GUIDE_EMPTY_BOARD_PLACES and (
                 known_player_level(self.config, default=0) in GUIDE_ORDER_UPGRADES):
             logger.info('Save the orders until the next reward bracket, with room for the next daily orders')
             return 0
@@ -500,7 +501,7 @@ class HomeOrder(HomeUI):
                 break
             if not self.on_page(page_home_order):
                 continue
-            buttons = self.iter_order_submit(guide=True) if guide else self.iter_order_submit()
+            buttons = self.iter_order_submit(guide=home_guide_leads(self.config))
             buttons = [b for b in buttons if not any(near(b, r) for r in refused)]
             if buttons:
                 done = self.order_submit_one(buttons[0])

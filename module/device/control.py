@@ -20,6 +20,10 @@ MAATOUCH_REMOTE = '/data/local/tmp/maatouch'
 CONTACT_JOYSTICK = 1
 # Where a finger the touch program has lost is put down once more to lift it. No button is there
 TOUCH_LIFT_POINT = (640, 2)
+# Milliseconds between a lift of the stick and the next push, in the same frame the game misses the push: she stands
+# while it counts as pushed. JP client, 12-25, host load 7: right behind the lift 6 of 6 missed, after 50 ms and more
+# 12 of 12 taken. Three times that, a frame takes longer on a slow host
+TOUCH_LIFT_REST = 150
 # Android key codes
 KEYCODE_BACK = 4
 KEYCODE_ENTER = 66
@@ -245,7 +249,10 @@ class Control(Connection):
         Args:
             commands (list[str]): Sent to the touch program
         """
-        used = set()
+        now = time.time()
+        # The touch program takes one batch after the other: this one waits for the end of the last
+        end, running = self._touch_batch
+        used = set(running) if end > now else set()
         delay = 0
         for command in commands:
             op, *args = command.split()
@@ -257,7 +264,7 @@ class Control(Connection):
                 used.add(int(args[0]))
             elif op == 'w':
                 delay += int(args[0])
-        self._touch_batch = (time.time() + delay / 1000, tuple(used))
+        self._touch_batch = (max(end, now) + delay / 1000, tuple(used))
 
     def maatouch_install(self):
         from alasio.ext import env
@@ -303,14 +310,26 @@ class Control(Connection):
                 logger.info(f'MaaTouch: {line}')
         lost = self._touch_lost()
         if lost:
-            x, y = TOUCH_LIFT_POINT
-            self.adb.sendto_stream(
-                stream, ''.join(f'd {c} {x} {y} 100\nc\nw 20\nu {c}\nc\n' for c in lost).encode())
-            self.touch_contacts.clear()
+            builder = TouchBuilder(self)
+            for contact in lost:
+                self.touch_contacts[contact] = TOUCH_LIFT_POINT
+                builder.down(*TOUCH_LIFT_POINT, contact=contact).commit().wait(20).up(contact).commit()
+            # What the program before was doing ended with it
             self._touch_batch = (0., ())
+            self._touch_lift(stream, builder)
             logger.info(f'Lifted the fingers of the connection before: {lost}')
         self._maatouch_stream = stream
         logger.info('MaaTouch ready')
+
+    def _touch_lift(self, stream, builder):
+        """
+        Args:
+            stream: Of the touch program
+            builder (TouchBuilder): Lifts fingers, whatever is sent after it waits for TOUCH_LIFT_REST
+        """
+        commands = builder.wait(TOUCH_LIFT_REST).commands
+        self.adb.sendto_stream(stream, ''.join(commands).encode())
+        self._touch_track(commands)
 
     def _touch_lost(self):
         """
@@ -339,13 +358,12 @@ class Control(Connection):
                 logger.warning(f'Fingers {lost} may still be down: {type(e).__name__}: {e}')
 
     def on_blind(self):
-        if CONTACT_JOYSTICK in self.touch_contacts and self._maatouch_stream is not None:
+        with self.touch_lock:
+            if CONTACT_JOYSTICK not in self.touch_contacts or self._maatouch_stream is None:
+                return
             logger.warning('No picture, the joystick is let go')
-            commands = TouchBuilder(self, contact=CONTACT_JOYSTICK).up().commit().commands
             try:
-                with self.touch_lock:
-                    self.adb.sendto_stream(self._maatouch_stream, ''.join(commands).encode())
-                    self._touch_track(commands)
+                self._touch_lift(self._maatouch_stream, TouchBuilder(self, contact=CONTACT_JOYSTICK).up().commit())
             except ADB_RETRY_ERRORS + (AdbStreamClosed, OSError) as e:
                 # No new connection from here, the screenshot under way makes its own and that lifts the finger
                 logger.warning(f'The joystick is still pushed: {type(e).__name__}: {e}')
@@ -376,7 +394,6 @@ class Control(Connection):
     def maatouch_send(self, builder: TouchBuilder):
         commands = builder.commands
         content = ''.join(commands).encode()
-        delay = builder.delay
         builder.clear()
         with self.touch_lock:
             for trial in range(3):
@@ -385,6 +402,7 @@ class Control(Connection):
                         self.maatouch_init()
                     self.adb.sendto_stream(self._maatouch_stream, content)
                     self._touch_track(commands)
+                    end = self._touch_batch[0]
                     break
                 except AdbStreamClosed as e:
                     # The touch program ended, the connection did not
@@ -397,7 +415,7 @@ class Control(Connection):
             else:
                 raise NeedPlayerError('no_touch', 'MaaTouch is not available on this device')
         # MaaTouch executes the waits on the device, sleep the same time here
-        time.sleep(delay / 1000 + 0.01)
+        time.sleep(max(end - time.time(), 0.) + 0.01)
 
     """
     Control methods

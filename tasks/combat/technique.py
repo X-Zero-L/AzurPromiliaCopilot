@@ -22,6 +22,7 @@ from module.base.button import get_button
 
 from tasks.combat.controller import CONTACT_ATTACK, TAP_DOWN_MS
 from tasks.combat.field import FIGHT_ATTACK, FIGHT_COUNTER, FIGHT_EVADE, FIGHT_KIBO, FIGHT_SKILL, FIGHT_ULTIMATE
+from tasks.combat.wind_up import wind_up
 from module.device.control import TouchBuilder
 
 # Between two taps of an attack chain: the next hit is taken once the swing before it lands
@@ -35,25 +36,13 @@ CHARGE_HOLD_MS = 3300
 LUNGE_AREA = (300, 150, 980, 600)
 # A frame this much less sharp than the frames before it is a lunge on its way
 LUNGE_SHARPNESS = 0.55
-# The wind-up of an enemy's lunge (live 12-17, 闪避反制's wolf, every ~7 s): an orange ring round it shrinks onto it
-# (box 600 -> 340 -> 220 px wide over ~0.5 s), then an orange cross flashes over it (lines across the arena, box
-# ~700 x 450), then it lunges 0.2 s later. The cross is the moment to dodge; a small ring is ~0.25 s before it
-RING_AREA = (150, 100, 1000, 620)
-RING_PIXELS = 1500
-RING_SMALL = 330
-CROSS_WIDTH = 600
-CROSS_HEIGHT = 350
-# Share of the box a column / row of a ring's sides or a cross's lines covers; how many such columns / rows a cross's
-# lines and a ring's sides make at most; the most of a ring's middle (a third of its box) that may be coloured
-LINE_SHARE = 0.45
-CROSS_LINES = 15
-RING_SIDES = 40
-RING_MIDDLE = 0.05
-# A small ring: the dodge at once (live 12-17: sent at once it was a 完美闪避, 220 ms later it was late; the frame is
-# already behind the game by the time it is read)
-RING_LEAD_MS = 0
-# One wind-up, one dodge
+# One wind-up, one dodge or parry: it shows for ~0.6 s from the large ring to the end of its cross. An enemy of 触发连续
+# 完美招架 strikes twice in a row, 2.06 s apart (live 12-18), RING_REST is the one of a fight
+WIND_UP_REST = 1.
 RING_REST = 2.
+# A parry is due when the cross comes, a dodge ~0.1 s before it, while the ring is small (live 12-18 and 12-25: 8 of 34
+# dodges sent on a small ring were a 完美闪避, 6 of 11 with nothing else to do between two looks; 3 of 49 at the cross)
+PARRY_AFTER_MS = 100
 # Seconds a dodge / parry step watches the enemy and nothing else, between two looks of the fight
 REACT_WINDOW = 8.
 
@@ -66,58 +55,6 @@ def sharpness(image, area=LUNGE_AREA):
     x1, y1, x2, y2 = area
     gray = cv2.cvtColor(image[y1:y2, x1:x2], cv2.COLOR_RGB2GRAY)
     return float(cv2.Laplacian(gray, cv2.CV_64F).var())
-
-
-# Hues (OpenCV, 0-180) of a wind-up: the red flash of an attack to dodge (闪避, an orange-red ring and cross), the gold
-# one of an attack to parry (招架); the gold is pale (saturation 100-140) and the grass reads as it at that saturation
-# (1300-2400 px a frame), only its cross stands out (70000 px, live 12-18), the parry goes at the cross
-WIND_UP_HUES = {'red': (3, 18), 'gold': (19, 35)}
-WIND_UP_SATURATION = {'red': 140, 'gold': 100}
-GOLD_CROSS_PIXELS = 15000
-
-
-def wind_up(image, color='red', area=RING_AREA):
-    """
-    Args:
-        image (np.ndarray): Screenshot, RGB
-        color (str): 'red' for an attack to dodge, 'gold' for one to parry
-
-    Returns:
-        str: 'cross' when the cross of the attack flashes (move now), 'ring' when its ring is small (the cross is
-            ~0.25 s away), 'far' for a large ring, '' for none
-    """
-    x1, y1, x2, y2 = area
-    low, high = WIND_UP_HUES[color]
-    hsv = cv2.cvtColor(image[y1:y2, x1:x2], cv2.COLOR_RGB2HSV)
-    h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
-    mask = ((h >= low) & (h <= high) & (s >= WIND_UP_SATURATION[color]) & (v >= 200)).astype('uint8')
-    count = int(mask.sum())
-    if color == 'gold':
-        return 'cross' if count >= GOLD_CROSS_PIXELS else ''
-    if count < RING_PIXELS:
-        return ''
-    x, y, width, height = cv2.boundingRect(mask)
-    if width >= CROSS_WIDTH and height >= CROSS_HEIGHT:
-        stage = 'cross'
-    elif width <= RING_SMALL:
-        stage = 'ring'
-    else:
-        return 'far'
-    # A ring is hollow with thin sides, a cross is two thin lines: the columns / rows of the colour that cross most of
-    # the box are few, and a ring has nothing in its middle. An orange enemy or a fire effect is a blob or wide
-    # streaks (恒溯 VI's 炎鬃霸主 and fire skills read as 96 wind-ups in 7 min, live 12-18: middles 0.4-0.7 full,
-    # 40-280 such columns; the ring 0.0 and 29 / 24, the cross 6 / 8)
-    columns = int((mask.sum(axis=0) >= height * LINE_SHARE).sum())
-    rows = int((mask.sum(axis=1) >= width * LINE_SHARE).sum())
-    if stage == 'cross':
-        if not (1 <= columns <= CROSS_LINES and 1 <= rows <= CROSS_LINES):
-            return ''
-    else:
-        cx, cy, dx, dy = x + width // 2, y + height // 2, width // 6, height // 6
-        middle = float(mask[cy - dy:cy + dy + 1, cx - dx:cx + dx + 1].mean())
-        if middle > RING_MIDDLE or not (1 <= columns <= RING_SIDES and 1 <= rows <= RING_SIDES):
-            return ''
-    return stage
 
 
 class CombatTechnique:
@@ -269,8 +206,8 @@ class CombatTechnique:
 
     def tech_ring_due(self, mode='dodge'):
         """
-        Dodge (or parry) an enemy's attack by its wind-up (wind_up): at its cross, at its small ring (live 12-17: a
-        dodge sent at once on a small ring was a 完美闪避, one 220 ms later was late)
+        Dodge (or parry) an enemy's attack by its wind-up (tasks/combat/wind_up.py): at its cross or its small ring at
+        once, at a large ring the touch waits on the device until it is small
 
         Args:
             mode (str): 'dodge' at a red wind-up, 'parry' at a gold one, 'any' either
@@ -279,17 +216,17 @@ class CombatTechnique:
             str: 'evade' / 'counter' if sent, '' if not
         """
         now = time.time()
-        if self._tech_ring_at is not None and now - self._tech_ring_at < RING_REST:
+        if self._tech_ring_at is not None and now - self._tech_ring_at < WIND_UP_REST:
             return ''
         for color, button, done in (('red', FIGHT_EVADE, 'evade'), ('gold', FIGHT_COUNTER, 'counter')):
             if (mode == 'dodge' and color == 'gold') or (mode == 'parry' and color == 'red'):
                 continue
-            stage = wind_up(self.device.image, color=color)
-            if stage not in ('cross', 'ring'):
+            found = wind_up(self.device.image, color=color)
+            if not found.stage:
                 continue
             self._tech_ring_at = now
-            lead = 0 if stage == 'cross' else RING_LEAD_MS
-            logger.info(f'Wind-up {color} {stage}: {done} in {lead} ms')
+            lead = found.lead_ms + (PARRY_AFTER_MS if color == 'gold' and found.stage != 'cross' else 0)
+            logger.info(f'Wind-up {color} {found.stage} {found.radius}: {done} in {lead} ms')
             self.control_release()
             x1, y1, x2, y2 = button.button
             x, y = (x1 + x2) // 2, (y1 + y2) // 2

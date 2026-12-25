@@ -147,6 +147,8 @@ def find_roster_ys(image):
 class PlannerScan(GrowGear):
     # The 灵子 equip_peek() read last, ((level, cap, exp, exp to the next level), Soul)
     soul_worn = None
+    # Gear.slot -> screenshot of the list of that slot in the same read
+    replace_pages = {}
     # Characters in a row whose 装备替换 did not open
     unread_row = 0
 
@@ -297,6 +299,7 @@ class PlannerScan(GrowGear):
         """
         # Of this character only, also where the page does not open
         self.soul_worn = None
+        self.replace_pages = {}
         if not self.soul_replace_open():
             return None, None
 
@@ -322,16 +325,8 @@ class PlannerScan(GrowGear):
             soul = SoulState(soul=keyword.id if keyword is not None else 0, level=soul_level, exp=soul_exp, cap=cap)
 
         gear_list = []
-        for slot, label in REPLACE_TAB_LABELS[1:]:
-            tab_btn = replace_tab_button(slot)
-            for _ in self.loop(timeout=6):
-                if self.replace_tab_read() == label:
-                    break
-                if self.appear(SOUL_REPLACE_CHECK) and self.get_interval_timer(tab_btn, interval=1.5).reached():
-                    self.device.click(tab_btn)
-                    self.interval_reset(tab_btn, interval=1.5)
-            else:
-                logger.warning(f'Tab {label} did not open, its piece is not known')
+        for slot, _ in REPLACE_TAB_LABELS[1:]:
+            if not self.replace_tab_open(slot):
                 gear_list.append(GearState(slot=slot, gear=0))
                 continue
             last_g, now_g = None, None
@@ -344,6 +339,7 @@ class PlannerScan(GrowGear):
                     continue
                 if stable_g.reached():
                     break
+            self.replace_pages[slot] = self.device.image
             if now_g and now_g[2]:
                 (gname, glv), quality, _ = now_g
                 gkw = resolve_gear(gname)
@@ -352,6 +348,29 @@ class PlannerScan(GrowGear):
 
         self.gear_leave()
         return soul, tuple(gear_list)
+
+    def replace_tab_open(self, slot):
+        """
+        Args:
+            slot (int): Of REPLACE_TAB_LABELS, a Gear.slot or 0 for the 灵子
+
+        Returns:
+            bool: If its tab is open
+
+        Pages:
+            in: 装备替换
+            out: 装备替换
+        """
+        label = dict(REPLACE_TAB_LABELS)[slot]
+        button = replace_tab_button(slot)
+        for _ in self.loop(timeout=6):
+            if self.replace_tab_read() == label:
+                return True
+            if self.appear(SOUL_REPLACE_CHECK) and self.get_interval_timer(button, interval=1.5).reached():
+                self.device.click(button)
+                self.interval_reset(button, interval=1.5)
+        logger.warning(f'Tab {label} did not open, its piece is not known')
+        return False
 
     def planner_current(self, level, exp, name, hp, kibo, row=-1):
         """

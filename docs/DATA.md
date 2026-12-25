@@ -46,6 +46,7 @@ python -m module.config.gen                               # 配置选项由关�
 | `tasks/home/keywords` | `HomeBuilding`、`HomeProduct`、`HomeCooking`、`HomeSeed`、`HomeFood`、`HomeOrder` | 建筑组（生产组、队列数、奇波工作与工种、体型、按家园等级的数量上限）；制造配方（产出、材料、时间）；烹饪配方（如小份波波饼：4 金麦，10 秒，5 个品质的产出；`Material.quality=False` 是不计入品质的材料，如禽肉卷饼的新鲜的禽肉）；种子（普通金麦种子：900 秒，每颗收 4；果树 `grow_seconds` 到第一次收获、`regrow_seconds` 每次再生；`seed_odds` 下一星种子 / 同种子 / 无，‱）；食物（`pet_satiety` 进家园饱腹度）；订单（需求、奖励；同名订单有多条，用 `find_all`） |
 | `tasks/home/keywords` | `HomeLevel`、`HomeLaborType`、`HomeLaborJob`、`HomeLaborEfficiency`、`HomeTalent`、`HomeSellPrice`、`HomeShopGoods`、`HomeTechnology`、`HomeForging`、`HomeRanchDrop`、`HomeBuildingRecipe` | 家园等级（工人、牧场工人、餐桌饱腹度、`cap(group)` 建筑数量上限，如 18 级旱田 24 块、良田 4 块）；工种、工作（饱腹消耗 秒/点）、劳作分数效果表（‱）；天赋；交易站收购价；栗栗花商店商品（种子包、价格、限购、刷新、星识等级）；科技；锻造铺配方；牧场产物；工作台造建筑的配方（`tab` 301 生产：建筑与田地，303：装饰；材料、时间、解锁条件，科技解锁指向 `HomeTechnology`）（`home_level`、`home_building_num`、`home_labor_*`、`home_talent`、`home_exchange_item`、`goods`、`home_technology`、`accessory_product`、`home_drop`、`products` 产出为建筑的行） |
 | `tasks/item/keywords` | `Item`、`Currency`、`resolve_item()` | 以上模块引用到的道具 / 货币：`quality`、`type`、游戏图标路径 `icon`、模板 `icon_file` |
+| `assets/grow/icons/` | — | 装备图标 147 张（每件一张，互不相同），格式同道具图标；`index.json` 记录 装备 id → 文件、源尺寸。由 `dev_tools/gear_extract.py --icons <图标导出目录>` 生成 |
 | `assets/item/icons/` | — | 道具图标，`<源 PNG sha256 前 16 位>.webp`，最长边 128 px，带透明通道；`index.json` 记录 图标路径 → 文件、源尺寸、使用它的道具 |
 | `tasks/map/keywords` | `MapPlane`、`MapRegion`、`MapZone`、`MapPlace`、`MapLabel`、`Teleport`、`MapMarkerType`、`SceneDoor`、`ScenePoint` | 有小地图贴图的地图 19 张（新芽山谷 100000、弗利斯城邦 101000、家园 701001、夏露露村 200000 …）：贴图、切块、解出尺寸、中心、场景尺寸、旋转，`world_to_map()` / `map_to_world()`；区域 9 / 等级区 33 / 地点 43 的多边形，`at(plane, x, z)` 查点所在区域；大地图地名 44 个；传送点 29 个（星脉节点 / 简易节点 / 日渡塔遗迹）+ 跨地图出口 4 个：位置、落点、到达地图、显示条件、图标；大地图筛选类型 36 个（`world_area`、`world_borthpos`、`world_filter_mark`、`world_filter`）；场景之间的门 28 个（`SceneDoor`：门所在地图与位置、交互文字「传送」、出现 / 消失条件、落点；`into(plane)` 进入某地图的门，如弗利斯领主家 263000 的门在弗利斯城邦 (188.0, 622.6)，`out_of(plane)` 它的出口）；任务传送与 HUD 追踪、门的落点 245 个（`ScenePoint`：`QuestAction.transfer` 的 id → 场景、地图、位置、朝向）（`worldmap_<scene>` 交互动作 10、`world_borthpos`） |
 | `tasks/world/keywords` | `WorldBoss` | 大世界首领 7、头目 18、幻域兽 2：位置、落点、怪物组、可捕捉的奇波、出现条件、首通宝箱奖励（`world_filter_mark` type 11 / 96、`world_enemy_group`、`boss_first_chest_drop`） |
@@ -111,11 +112,17 @@ ore = GatherItem.find('风铜矿')                     # 产出它的节点：ob
 - **场景里的奇波摆放（`objects.json` 的 `kibo` 分类，854 个）不是**：没有怪物组，是夏露露村的居民或等任务的角色（752 个 `initStatus` 为 1）。12-02 到 12-24 的日志：105 次到了附近没有营地的摆放点，一次奇波都没见到；抓到的 30 只，38 米内都有营地。所以 `KiboSource` 里没有它们，小游戏仍把 `kibo` 分类当障碍物用。
 - **`initStatus`**（场景表 `worldmap_<场景>`）：1 表示一开始关着，任务走到才打开；投影里是 `off`。生成 `fights` 时去掉这些战斗（目前是怪物组 476、523 共 4 处，森彩灵蝶和怯影之翼的剧情战），游戏更新后自动跟着变。
 - **营地等级**（`fights` 最后一项）：地图难度 I 到 VII 时这个怪物组的最高等级，0 是该地图没有这一档（弗利斯城邦从 II 开始）。来自 `enemy_pack.levelAreaParameter` 选出的等级区和 `world_difficulty_obj_level`。和 12-20/21 实机的 76 个名牌比：读对的都和表一致。选点用它，动手前以名牌上的等级为准（`kibo_beatable()`）。
+- **一个营地站着谁**（`keywords/pack.py`，`python -m dev_tools.pack_extract` 生成）：怪物组 `enemyList` 里的成员同时在场（多数 1 到 3 只，可以是几个种类），不是几选一；`enemy.enemyType` 2 是精英，血条上有 ELITE。没有出现时间或天气的条件。
+- **谁会主动攻击**（`world_obj_property`，怪物组的 `worldPropertyList`）：`weakAlertValueAdd` 大于 0 的，10 米内开始警觉、5 米内很快动手（笑面蝠、水岩卫、尖牙虎、烈猛鲨等），`pack.py` 里记着这个距离；其余的表里不主动。实机 12-25 有两种表里不主动的（嘻哈蝠、蓝角刺）在 1.8 和 1.9 米处也动了手，`strongAlertRadius` 是 2 米，推测贴身都会打，还没有专门验证。
+- **伪装的奇波**：蓝宝刺、蓝角刺、蓝晶刺在弗利斯城邦的营地里是一块长蓝水晶的石头，没有名牌。12-25 实机在 1.8 米处看到一只蓝角刺醒来，名牌才出现。
 - **营地刷新**（`spawnerReborn`）：抓完 10 分钟后回来（`6|600`），要传送一次才看得到；三处例外见 `target.reborn_seconds()`。12-21 的保留画面：抓过后 17 分钟到 18 小时回去 9 次，9 次都有奇波；第一次到营地 36 次，30 次看得到本营地的奇波（名字、等级和方向核对过，另有 1 次分不清是不是旁边营地的）。0.4.20 及以前只认得出其中 19 次，所以旧记录里的「没有奇波」不算数（`target.LOOK`）。样本只有雾叶密林一带的蝴蝶和蝙蝠；17 分钟以内没有实机数据，10 分钟来自表格。相反的旧记录：12-07 到 12-16 缘岩山地的菜鸡、加杜抓过后，到第二天 04:00 之后去看仍是空的，24 到 32 小时后才又见到；那时用的是旧的识别，可能是看漏。
 
 ### 大世界：星结成功率
 
 - **表里的数字**：每种卡的捕捉系数 `pet_catchitem.catchModulus`（奇特 28、精美 40、珍贵 48、出众 58、闪耀 68、卓然 78、鎏光 90、无瑕 115），加上地图难度的 `pet_catchitem_world.areaPlus`；奇波自己的难度 `pet.catchModulus`（6000 到 20000，多数 10000 或 15000）；奇波等级超过连结之力时 `pet_level_decay` 每级再减约 7 %（小怪）。怎么合成最后的百分比在客户端里，没有查到，所以起始档用实测。
+- **挣脱后成功率上升**：表里有准确的倍数，`pet_catchitem.normalUpRate`（小怪；精英是 `eliteUpRate`，首领是 `bossUpRate`），七个数对应七档地图难度，从第一张起就算，没有硬保底（`normalGuaranteeNum` 9999）。出众是 1.20 / 1.18 / 1.16 / 1.14 / 1.12 / 1.10 / 1.08，闪耀 1.24 到 1.12，卓然 1.28 到 1.16，鎏光 1.32 到 1.20。精英低一些：出众 1.16 / 1.14 / 1.12 / 1.10 / 1.08 / 1.06 / 1.04。实测对得上（12-25，出众）：小怪普隆（难度 I）61.5 → 73.8 → 88.5，木兜兜（II）38.3 → 45.2；精英磐甲兽（I）53.8 → 62.4 → 72.4，落星猫（II）34.3 → 39.1 → 44.6；精英黑白无安（II）用闪耀 49.5 → 58.4 → 68.9 是 1.18。丢空退回的卡不加这个倍数（34.3 % 连着三次没变）；木兜兜丢空后从 35.5 到了 38.3，原因没有查到。
+- **丢几张划算**（按上面的倍数算，63 级落星猫，出众起始 34.3 %）：命中三次抓到 78 %，五次 95 %，八次 99.9 %，每抓一只都是约 2.5 张。所以收集奇波丢满五次后，成功率还在 30 % 以上时最多再丢三次（`COLLECT_THROWS_MORE`）。
+- **紫卡在弗利斯城邦（难度 II）划不来**：系数加 `areaPlus` 后珍贵 83、出众 88、闪耀 90、卓然 98、鎏光 110、无瑕 135，闪耀只比出众高一点，估算每只约 2.2 张，出众约 2.5 张（算出来的，没有对比实测）。
 - **实测**（满血，第一张卡，锁定面板上的数字，国服 12-20 到 12-25）：
 
 | 奇波 | 等级 | 奇特 | 精美 | 珍贵 | 出众 |

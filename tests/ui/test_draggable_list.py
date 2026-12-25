@@ -643,6 +643,26 @@ class TestFrames:
     def test_same_place(self, area, before, after):
         assert DragList('LIST', area).is_same_view(list_frame(before, area), list_frame(after, area))
 
+    @pytest.mark.parametrize('seed', range(6))
+    def test_a_row_short(self, seed):
+        # Rows of 256 px that look much alike. After a long drag only the edge of the view is shared, and what plays in
+        # it makes a row less look more alike (建筑管理, live 2026-12-23: 0.53 a row short, 0.46 where the list stood;
+        # here 0.57 and 0.48)
+        rng = np.random.default_rng(seed)
+        row, own = (rng.integers(0, 120, size=(n, 60)).repeat(4, 0).repeat(8, 1) for n in (64, 512))
+        rows = (np.tile(row, (8, 1)) + own * 0.7)[..., None].repeat(3, axis=2)
+
+        def view(offset, playing=0.):
+            image = rows[offset:offset + 575].copy()
+            image[:145] = image[:145] * (1 - playing) + rng.integers(0, 120, size=(145, 480, 1)) * playing
+            return image.clip(0, 255).astype(np.uint8)
+
+        assert abs(view_shift(view(100), view(530, playing=0.76), range(-6, 580), finger=448) - 430) <= 2
+        # The end of the list stopped it a row before that
+        assert abs(view_shift(view(100), view(274), range(-6, 580), finger=448) - 174) <= 2
+        # Its end: it did not move at all
+        assert abs(view_shift(view(100), view(100), range(-6, 580), finger=256)) <= 2
+
     def test_other_place(self):
         area = (60, 170, 530, 610)
         rows = DragList('SHOP_LIST', area)

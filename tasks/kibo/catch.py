@@ -37,11 +37,12 @@ from assets.kibo.catch.asset import (
 from module.base.button import ClickButton, get_button
 from module.base.words import has_any_word
 from module.device.control import TouchBuilder
-from module.ocr.ocr import Digit, Ocr
+from module.ocr.ocr import Digit, DigitCounter, Ocr
 from tasks.base.ui import UI
 from tasks.combat.enemy import enemy_bars
-from tasks.kibo.card import FAMILIES
-from tasks.kibo.keywords import KiboSpecies
+from tasks.kibo.card import CARDS, FAMILIES, family_cards
+from tasks.kibo.card_picture import card_kind, card_similarities, is_card_above, is_ordinary_card
+from tasks.kibo.keywords import KiboSpecies, StarlinkCardKind
 from tasks.kibo.plate import guard_plates
 from tasks.kibo.progress import LIMIT, lock_progress
 
@@ -97,6 +98,12 @@ OCR_RATE = OcrRate((560, 296, 670, 348), name='OCR_STARLINK_RATE')
 OCR_GET_PET_NAME = Ocr((125, 64, 265, 98), name='OCR_GET_PET_NAME')
 # Level and name on the notice of a catch, e.g. Lv.9 嘟噜
 OCR_CATCH_NOTICE_NAME = Ocr((110, 382, 350, 410), name='OCR_CATCH_NOTICE_NAME')
+# Star-link catches of that species, on the line 奇波星结进度 4/5 under it. The line is there for the catches that pay
+CATCH_NOTICE_COUNT = (140, 440, 205, 464)
+# The white bar the name stands on, above and below it, and how bright both are at least (live 12-25: 205 and more with
+# a name to read, 184 while it slides in)
+NOTICE_BAR = ((120, 375, 320, 381), (120, 410, 320, 416))
+NOTICE_BAR_WHITE = 200
 # Seconds before the star-link button is clicked once more. The mode took up to 1.9 s to open, and of three times with
 # two clicks 1.5 to 1.9 s apart it was closed twice (12-22 to 12-24)
 ENTER_SECONDS = 3.
@@ -385,6 +392,8 @@ class CardSlot:
     count: int
     selected: bool
     button: ClickButton
+    # By its picture, None if that is not known: the colour is only by its hue then
+    kind: StarlinkCardKind = None
 
     def __str__(self):
         mark = '*' if self.selected else ''
@@ -434,6 +443,16 @@ def card_family(image, area):
     return ''
 
 
+def _is_strongest_first(card):
+    """True when `card` is a descending preference sequence (strongest family first, e.g. SpecialKibo)."""
+    return (
+        isinstance(card, (tuple, list))
+        and len(card) >= 2
+        and all(f in FAMILIES for f in card)
+        and FAMILIES.index(card[0]) > FAMILIES.index(card[-1])
+    )
+
+
 # Maximum slots any single colour family can occupy in the star-link column (white=1, green/blue/purple/gold=2)
 _FAMILY_SLOT_CAP = {'white': 1, 'green': 2, 'blue': 2, 'purple': 2, 'gold': 2}
 
@@ -477,6 +496,8 @@ class KiboCatchUI(UI):
     caught_name = ''
     # If it was the notice: that has the species only, 黑白无安 for a 星彩 one (live 12-25)
     caught_notice = False
+    # Star-link catches of the species with that one, as the notice showed them, None if it did not
+    caught_count = None
     # Kibo the last catch() that ended 'caught' got: in a pack the next one stands under the crosshair at once
     caught_times = 1
     # If the last catch() locked on a kibo, caught or not
@@ -517,6 +538,10 @@ class KiboCatchUI(UI):
     _card_counts = None
     # list[CardSlot] of the last card selected
     _card_slots = None
+    # If the last card of the column was no known picture at the last look: it may be 幻彩的星结卡
+    _card_unread = False
+    # If this catch() looked for cheaper cards further up in the column
+    _card_top_seen = False
     # Minimum slot index reached by automatic cheapest-mode card step-up on the last catch()
     last_card_min_index = 0
 
@@ -681,6 +706,9 @@ class KiboCatchUI(UI):
         110 s of a 15 min hunt (live 12-25). Those of the cards that are not selected do not change: as long as the
         column shows the same colours as `_card_counts`, one that two looks read the same is not read again.
 
+        幻彩的星结卡 is always the last card of the column. So the last one is only taken for an ordinary card if its
+        picture says so: a colour alone does not tell, see tasks/kibo/card_picture.py.
+
         Returns:
             list[CardSlot]:
 
@@ -704,6 +732,7 @@ class KiboCatchUI(UI):
         marks += [(button, True) for button in big_btns]
         marks.sort(key=lambda m: m[0].area[1])
         cards = []
+        self._card_unread = False
         max_fam_idx = -1
         fam_counts = {}
         for button, selected in marks:
@@ -712,30 +741,51 @@ class KiboCatchUI(UI):
                 card = (x1 - 11, y1 - 27, x2 + 10, y2 + 22)
             else:
                 card = (x1 - 9, y1 - 17, x2 + 8, y2 + 12)
-            fam = card_family(image, card)
+            similarities = card_similarities(image, (x1, y1), selected)
+            kind = card_kind(similarities)
+            if kind is not None and kind.fixed:
+                fam = 'chromatic'
+            elif button is marks[-1][0] and not is_ordinary_card(similarities):
+                fam, kind = 'chromatic', None
+                self._card_unread = True
+            else:
+                fam = card_family(image, card) if kind is None else kind.colour
             if fam in FAMILIES:
                 idx = FAMILIES.index(fam)
-                if idx < max_fam_idx or fam_counts.get(fam, 0) >= _FAMILY_SLOT_CAP.get(fam, 2):
+                if kind is None and (
+                        idx < max_fam_idx or fam_counts.get(fam, 0) >= _FAMILY_SLOT_CAP.get(fam, 2)):
                     # Normal cards are strictly ordered weakest-first and capped at 1-2 per colour;
                     # an out-of-order / overflow slot at the bottom is 1000091 幻彩的星结卡
                     fam = 'chromatic'
                 else:
-                    max_fam_idx = idx
+                    max_fam_idx = max(max_fam_idx, idx)
                     fam_counts[fam] = fam_counts.get(fam, 0) + 1
-            cards.append((card, fam))
+            cards.append((card, fam, kind))
         known = self._card_counts or []
-        if [row[0] for row in known] != [fam for _, fam in cards]:
+        if [row[0] for row in known] != [fam for _, fam, _ in cards]:
             known = []
         slots = []
-        for index, ((button, selected), (card, fam)) in enumerate(zip(marks, cards)):
+        for index, ((button, selected), (card, fam, kind)) in enumerate(zip(marks, cards)):
             if known and known[index][2] and not selected:
                 number = known[index][1]
             else:
                 number = self._starlink_card_number(image, index, button.area, selected)
             slots.append(CardSlot(index=index, family=fam, count=number, selected=selected,
-                                  button=ClickButton(card, name=f'CARD_SLOT_{index}')))
+                                  button=ClickButton(card, name=f'CARD_SLOT_{index}'), kind=kind))
         logger.attr('StarlinkCards', slots)
         return slots
+
+    def _is_card_above(self, slot):
+        """
+        Args:
+            slot (CardSlot): The first one of the column
+
+        Returns:
+            bool: If there is a card above it all the same, its marker was not matched
+        """
+        # From the edge of the card to its marker, see starlink_cards()
+        dx, dy = (11, 27) if slot.selected else (9, 17)
+        return is_card_above(self.device.image, (slot.button.area[0] + dx, slot.button.area[1] + dy))
 
     def _card_counts_keep(self, slots):
         """
@@ -802,8 +852,10 @@ class KiboCatchUI(UI):
             families = tuple(card)
             if not families or any(f not in FAMILIES for f in families):
                 raise ValueError(f'Unknown card choice: {card}')
+            # Strongest-first sequences (e.g. gold -> purple -> blue) also prefer the stronger card inside a colour
+            ordered = tuple(reversed(slots)) if _is_strongest_first(families) else slots
             for fam in families:
-                for slot in slots:
+                for slot in ordered:
                     if slot.family == fam and slot.count > reserve:
                         return slot
             return None
@@ -871,30 +923,93 @@ class KiboCatchUI(UI):
         logger.info(f'Star-link card: {card}, reserve {reserve}')
         timeout = Timer(9, count=16).start()
         scrolls = 0
+        scroll_ups = 0
+        reached_bottom = False
+        still = 0
+        used_up = False
+        fallback_seen = False
         last_sig = None
         stable_sig = None
         stable_count = 0
         empty_confirm = Timer(1., count=1)
+        unread_timer = Timer(2, count=3)
         clicked_want = None
         read_again = False
+        best_first = _is_strongest_first(card)
         want_high = card == 'boss' or card in ('purple', 'gold') or (
             isinstance(card, (tuple, list)) and any(f in ('purple', 'gold') for f in card)
         )
         stock = self.kibo_card_stock()
         had_stock = stock.known
 
+        def _stock_count(cur_stock, kind):
+            count_fn = getattr(cur_stock, 'count', None)
+            if callable(count_fn):
+                return count_fn(kind)
+            return (getattr(cur_stock, 'counts', None) or {}).get(kind.item, 0)
+
+        def _has_cheaper_in_stock(cur_slots, more_than=0):
+            # Re-entering star-link mode can open pre-scrolled at a previously selected high card (e.g. 3 slots
+            # starting at purple/gold): cheaper cards the record counts may be above the first one that shows
+            first = cur_slots[0]
+            if first.kind is not None:
+                cheaper = [c for c in CARDS if c.rarity_order < first.kind.rarity_order]
+            else:
+                top_fam_idx = FAMILIES.index(first.family) if first.family in FAMILIES else 0
+                cheaper = [c for fam in FAMILIES[:top_fam_idx] for c in family_cards(fam)]
+            return any(_stock_count(self.kibo_card_stock(), c) > more_than for c in cheaper)
+
         def _sync_stock(cur_slots, cur_sig):
             nonlocal stock
             stock = self.kibo_card_stock()
-            if len(cur_slots) < 5:
-                # Entire column fits in the 5-slot viewport (confirmed stable): safe to zero unseen tiers
+            if self._card_unread:
+                # Which card the last one is was not told: nothing that does not show is 0 for sure
+                self._last_slot_cards = stock.update_slots(cur_slots[:-1], known_zero_before=False)
+            elif used_up:
+                self._last_slot_cards = stock.update_slots(
+                    cur_slots, known_zero_before=True, known_zero_after=len(cur_slots) < 5)
+            elif len(cur_slots) < 5 and scrolls == 0 and not _has_cheaper_in_stock(cur_slots):
+                # Entire column fits in the 5-slot viewport without scrolling: safe to zero unseen tiers
                 self._last_slot_cards = stock.update_slots(cur_slots, known_zero_before=True)
-            elif scrolls > 0 and cur_sig == last_sig:
-                # Scrolled to the bottom and column did not move: preserve cards scrolled off top, zero unseen below
+            elif scrolls > 0 and cur_sig == last_sig and scroll_ups == 0:
+                # Confirmed at the bottom of the column by an unchanged downward scroll: preserve above, zero below
                 self._last_slot_cards = stock.update_slots(cur_slots, known_zero_before=False, known_zero_after=True)
             else:
-                # 5-slot viewport may be truncated (hiding purple/gold below): do NOT zero unseen tiers
+                # Viewport may be truncated or pre-scrolled: do NOT zero unseen tiers above/below
                 self._last_slot_cards = stock.update_slots(cur_slots, known_zero_before=False)
+
+        def _scroll_column(cur_slots, down=True):
+            cx = int(round(0.5 * (cur_slots[0].button.area[0] + cur_slots[0].button.area[2])))
+            cx = max(48, min(cx, 84))
+            y_start, y_end = (520, 180) if down else (180, 520)
+            builder = TouchBuilder(self.device, contact=0)
+            builder.down(cx, y_start).commit().wait(45)
+            for step_i in range(1, 11):
+                y_pos = int(round(y_start + (y_end - y_start) * step_i / 10.0))
+                builder.move(cx, y_pos).commit().wait(20)
+            builder.wait(80).up().commit().wait(240)
+            builder.send()
+
+        def _may_have_stronger_below(cur_slots, cur_want):
+            if not best_first or reached_bottom or len(cur_slots) < 5 or scrolls >= 3:
+                return False
+            # Do not trust cached 0/<=reserve counts (newly acquired high cards may sit below the viewport),
+            # and do not stop early on a bottom 'chromatic' label without a downward scroll confirming the bottom.
+            bottom_fam = cur_slots[-1].family
+            bottom_idx = FAMILIES.index(bottom_fam) if bottom_fam in FAMILIES else -1
+            want_pos = card.index(cur_want.family)
+            for fam in card[:want_pos]:
+                fam_idx = FAMILIES.index(fam)
+                if bottom_idx >= 0 and fam_idx < bottom_idx:
+                    continue
+                if fam_idx == bottom_idx and sum(s.family == fam for s in cur_slots) >= _FAMILY_SLOT_CAP.get(fam, 2):
+                    continue
+                return True
+            if cur_want.index == len(cur_slots) - 1:
+                fam_cards = family_cards(cur_want.family)
+                if len(fam_cards) > 1 and sum(s.family == cur_want.family for s in cur_slots) < len(fam_cards):
+                    return True
+            return False
 
         for _ in self.loop(skip_first=skip_first_screenshot):
             self.starlink_look()
@@ -903,9 +1018,14 @@ class KiboCatchUI(UI):
                 raise _CardSelectionUnconfirmed
             slots = self.starlink_cards()
             # A hidden column or a missing selected ring is not a stock reading.
-            # A card disappearing from the small slots does not confirm selection.
-            if (sum(s.selected for s in slots) != 1
-                    or any((s.family not in FAMILIES and s.family != 'chromatic') or s.count <= 0 for s in slots)):
+            # After scrolling, the previously selected card can be off the top or the bottom (0 selected visible);
+            # allow 0 selected once scrolled so we can click another card, and ignore chromatic's count OCR noise
+            # since chromatic (1000091) is never thrown.
+            selected_n = sum(s.selected for s in slots)
+            selected_ok = selected_n == 1 or (scrolls + scroll_ups > 0 and selected_n == 0 and len(slots) >= 2)
+            if (not selected_ok
+                    or any((s.family not in FAMILIES and s.family != 'chromatic')
+                           or (s.family != 'chromatic' and s.count <= 0) for s in slots)):
                 if self.is_in_main():
                     logger.warning('Star-link mode closed while the cards were read')
                     raise _CardSelectionUnconfirmed
@@ -913,8 +1033,8 @@ class KiboCatchUI(UI):
                 stable_count = 0
                 empty_confirm.clear()
                 continue
-            sig = tuple((s.family, s.count) for s in slots)
-            full_sig = tuple((s.family, s.count, s.selected) for s in slots)
+            sig = tuple((s.family, 1 if s.family == 'chromatic' else s.count) for s in slots)
+            full_sig = tuple((s.family, 1 if s.family == 'chromatic' else s.count, s.selected) for s in slots)
             if full_sig == stable_sig:
                 stable_count += 1
             else:
@@ -922,9 +1042,25 @@ class KiboCatchUI(UI):
                 stable_count = 1
                 empty_confirm.clear()
             # During Star-link fade-in or click/throw animations, 1-2 slots can briefly vanish (len < 5) or flash
-            # a spurious colour. Require 2 identical frames before trusting a partial/anomalous column.
-            if (len(slots) < 5 or any(s.family == 'chromatic' for s in slots)) and stable_count < 2:
+            # a spurious colour. Require 2 identical frames before trusting a partial/anomalous or scrolled-off column.
+            if (len(slots) < 5 or selected_n == 0 or any(s.family == 'chromatic' for s in slots)) and stable_count < 2:
                 continue
+            if card == 'cheapest' and clicked_want is None and not self._card_top_seen \
+                    and _has_cheaper_in_stock(slots, more_than=reserve):
+                # Opened scrolled down at the card selected last: the cheapest one that shows is not the cheapest.
+                # Or a count that is out of date: 0 once two scrolls moved nothing and no card is above
+                if scroll_ups and stable_count < 2:
+                    continue
+                still = still + 1 if scroll_ups and sig == last_sig else 0
+                if still < 2 and scroll_ups < 4:
+                    self._card_counts = None
+                    last_sig, stable_sig, stable_count = sig, None, 0
+                    scroll_ups += 1
+                    timeout.reset()
+                    _scroll_column(slots, down=False)
+                    continue
+                self._card_top_seen = True
+                used_up = still >= 2 and not self._is_card_above(slots[0])
             known = self._card_counts
             self._card_counts_keep(slots)
             want = self.card_choose(slots, card=card, reserve=reserve, min_index=min_index, level=level)
@@ -933,13 +1069,34 @@ class KiboCatchUI(UI):
                 # The cheap ones are used up by one reading only: a lost digit (24 read as 2) costs no purple card
                 continue
             if clicked_want is not None and (
-                want is None or (want.index, want.family) != clicked_want
+                want is None
+                or (
+                    (want.index, want.family) != clicked_want
+                    and not (want.selected and want.family == clicked_want[1])
+                )
             ):
+                continue
+            if scrolls > 0 and sig == last_sig and scroll_ups == 0:
+                reached_bottom = True
+            if best_first and self._card_unread and want is not None and clicked_want is None \
+                    and not unread_timer.start().reached():
+                # The last card is the best one, unless it is 幻彩的星结卡: a moment for its picture
+                continue
+            if want is not None and clicked_want is None and _may_have_stronger_below(slots, want):
+                # Stronger cards (e.g. gold/purple or the ornate stronger card of the same colour) can sit below the
+                # 5-slot viewport; do not settle for a weaker fallback before checking below
+                fallback_seen = True
+                self._card_counts = None
+                _sync_stock(slots, sig)
+                last_sig = sig
+                scrolls += 1
+                empty_confirm.clear()
+                _scroll_column(slots, down=True)
                 continue
             if want is None:
                 # No shortage by one reading, and another part of the column after a scroll
                 self._card_counts = None
-                if want_high and len(slots) >= 5 and scrolls < 3 and sig != last_sig:
+                if want_high and not reached_bottom and len(slots) >= 5 and scrolls < 3 and sig != last_sig:
                     # Cheaper cards can push purple/gold below the 5-slot viewport; do not let the truncated
                     # viewport we just read suppress scrolling down to check higher tiers
                     from tasks.combat.boss_catch import boss_card_families
@@ -954,17 +1111,19 @@ class KiboCatchUI(UI):
                         last_sig = sig
                         scrolls += 1
                         empty_confirm.clear()
-                        cx = int(round(0.5 * (slots[0].button.area[0] + slots[0].button.area[2])))
-                        cx = max(48, min(cx, 84))
-                        builder = TouchBuilder(self.device, contact=0)
-                        builder.down(cx, 520).commit().wait(45)
-                        for step_i in range(1, 11):
-                            y_pos = int(round(520 - (340 * step_i / 10.0)))
-                            builder.move(cx, y_pos).commit().wait(20)
-                        builder.wait(80).up().commit().wait(240)
-                        builder.send()
+                        _scroll_column(slots, down=True)
                         continue
-                if not empty_confirm.start().reached():
+                if fallback_seen and scroll_ups < scrolls:
+                    # Probed down and found only cards at/below reserve; scroll back up to the weaker fallback above
+                    reached_bottom = True
+                    _sync_stock(slots, sig)
+                    last_sig = sig
+                    scroll_ups += 1
+                    empty_confirm.clear()
+                    _scroll_column(slots, down=False)
+                    continue
+                if self._card_unread or not empty_confirm.start().reached():
+                    # A last card without a known picture is no shortage
                     continue
                 _sync_stock(slots, sig)
                 stock.save()
@@ -993,19 +1152,26 @@ class KiboCatchUI(UI):
     def starlink_card_count(self):
         """
         Returns:
-            int | None: Cards left of the selected card, None if the column is not readable
+            int | None: Cards left of the selected card, None if the column is not readable for a moment. That ends
+                the catch, one bad look is not enough for it
 
         Pages:
             in: star-link mode
         """
-        self.device.screenshot()
-        slots = self.starlink_cards()
-        selected = [slot for slot in slots if slot.selected]
-        if len(selected) != 1 or selected[0].family not in FAMILIES:
-            return None
-        if all(slot.count > 0 for slot in slots):
-            self._card_counts_keep(slots)
-        return selected[0].count
+        for _ in self.loop(skip_first=False, timeout=2):
+            slots = self.starlink_cards()
+            selected = [slot for slot in slots if slot.selected]
+            if len(selected) != 1:
+                continue
+            if selected[0].family not in FAMILIES:
+                if selected[0].kind is not None:
+                    # The last card was used up, it is 幻彩的星结卡 now
+                    return None
+                continue
+            if all(slot.count > 0 for slot in slots):
+                self._card_counts_keep(slots)
+            return selected[0].count
+        return None
 
     """
     Aim and throw
@@ -1434,7 +1600,8 @@ class KiboCatchUI(UI):
                 hold.jitter()
                 self.aim_screenshot()
             if self.aim_how:
-                rate = self.aim_rate_read()
+                # Where any rate will do it is for the log, and a kibo in the air drifts out of the crosshair
+                rate = self.aim_rate_read(RATE_LOOKS if min_rate > 0 else 2)
                 self.aim_rate = rate or 0.
                 has_bonus = bool(hasattr(self, 'device') and self.appear(LOCK_BONUS))
                 # Reject bright-sky / glare false positives where neither OCR rate nor LOCK_BONUS confirms a target
@@ -1475,10 +1642,13 @@ class KiboCatchUI(UI):
                         f'rate {self.aim_rate}%')
         return thrown
 
-    def aim_rate_read(self):
+    def aim_rate_read(self, looks=RATE_LOOKS):
         """
         The rate of the kibo that is locked, read again while its number does not show: it fades and comes back within
         the lock (live 12-25 07:38, noted as 0.0 for a kibo at 61.5 %).
+
+        Args:
+            looks (int): Frames at most
 
         Returns:
             float | None: In percent, None if it was not read or the lock is gone
@@ -1486,13 +1656,13 @@ class KiboCatchUI(UI):
         Pages:
             in: star-link mode, the throw button held
         """
-        for look in range(RATE_LOOKS):
+        for look in range(looks):
             if look:
                 self.aim_screenshot()
             rate = self.starlink_rate_shown()
             if rate is not None or not self.appear(LOCK_BONUS):
                 return rate
-        logger.info(f'Star-link rate not read on {RATE_LOOKS} frames')
+        logger.info(f'Star-link rate not read on {looks} frames')
         return None
 
     def _level_camera_pitch(self):
@@ -1556,16 +1726,47 @@ class KiboCatchUI(UI):
             btn = get_button(CATCH_NOTICE)
             bx1, by1, _, _ = btn.button
             dx, dy = bx1 - 55, by1 - 444
-            area = (max(0, 110 + dx), max(0, 382 + dy), min(1280, 350 + dx), min(720, 410 + dy))
-            name = Ocr(area, name='OCR_CATCH_NOTICE_NAME').ocr_single_line(self.device.image)
-            if not name:
-                # The name is drawn a moment after the notice
+
+            def moved(x1, y1, x2, y2):
+                return max(0, x1 + dx), max(0, y1 + dy), min(1280, x2 + dx), min(720, y2 + dy)
+            name = Ocr(moved(110, 382, 350, 410), name='OCR_CATCH_NOTICE_NAME').ocr_single_line(self.device.image)
+            kibo = KiboSpecies.find_ocr(name) if name else None
+            if kibo is None:
+                # The name is drawn a moment after the notice, and that glows at first: 'e' for 水岩灵, twice within
+                # 0.3 s (live 12-25 10:55). Only the name of a kibo is one
+                if name:
+                    logger.info(f'Not the name of a kibo: {name!r}')
                 return True
-            self.caught_name, self.caught_notice = name, True
-            self.caught_kibo = KiboSpecies.find_ocr(name)
-            if self.caught_kibo is None:
-                logger.warning(f'Unknown kibo caught: {name!r}')
-            logger.attr('KiboCaught', self.caught_kibo)
+            self.caught_name, self.caught_notice, self.caught_kibo = name, True, kibo
+            count, _, total = DigitCounter(moved(*CATCH_NOTICE_COUNT),
+                                           name='OCR_CATCH_NOTICE_COUNT').ocr_single_line(self.device.image)
+            self.caught_count = count if total == LIMIT and 0 < count <= LIMIT else None
+            logger.attr('KiboCaught', kibo)
+        return True
+
+    def catch_notice_name(self):
+        """
+        The name on a notice without the line 奇波星结进度, for a catch that is known. That line is missing for a
+        species with all catches done (live 12-25 07:34, 普隆), and after the showcase of a special kibo (12-25 01:20,
+        黑白无安: caught, and not written down).
+
+        Returns:
+            bool: If it names a kibo
+
+        Pages:
+            in: page_main
+        """
+        image = self.device.image
+        if any(image[y1:y2, x1:x2].min(axis=2).mean() < NOTICE_BAR_WHITE for x1, y1, x2, y2 in NOTICE_BAR):
+            return False
+        name = OCR_CATCH_NOTICE_NAME.ocr_single_line(image)
+        kibo = KiboSpecies.find_ocr(name) if name else None
+        if kibo is None:
+            return False
+        # The name of a showcase before it stays: a special kibo has it there only
+        self.caught_name, self.caught_notice = self.caught_name or name, not self.caught_name
+        self.caught_kibo = kibo
+        logger.attr('KiboCaught', kibo)
         return True
 
     @staticmethod
@@ -1637,25 +1838,34 @@ class KiboCatchUI(UI):
         panels = [row['panel'] for row in self.throws_log if row['result'] != 'miss_refunded']
         return None not in panels and all(b - a in (0, 1) for a, b in zip(panels, panels[1:]))
 
-    def _catch_record_add(self):
+    def _catch_record_add(self, panel=True):
         """
         Write the sure catches of the last catch() down for the species of the first one, the only name that is read.
         One too few is set right by the lock panel of the next one, for one too many nobody goes there again.
 
         The number of a lock counts for that name only if all cards that hit were thrown at one species. Else it is one
         more than before, and never the last one: that needs a number that was read. Live 12-25 07:41, a first 磐甲兽
-        was written down as 5 of 5, the number of the 普隆 beside it.
+        was written down as 5 of 5, the number of the 普隆 beside it. The notice has the name and the number after the
+        first catch in one place: where it was read, it is the number to go by.
+
+        Args:
+            panel (bool): False if no name was read and `caught_kibo` is only the most likely one: the number of a lock
+                may be the one of another kibo
         """
         record = self.kibo_catch_record()
         rows = self._throws_with('caught', 'likely')
-        count = rows[0]['panel'] if rows and rows[0]['result'] == 'caught' and self._is_one_species() else None
+        noted = self.caught_count
+        count = noted
+        if count is None and panel and rows and rows[0]['result'] == 'caught' and self._is_one_species():
+            count = rows[0]['panel']
         if count is None:
             record.caught(self.caught_kibo)
         else:
             for row in self._throws_with('caught'):
                 # Another number is another species, its own is set right at its next lock
                 count += int(row['panel'] == count)
-            record.set(self.caught_kibo, count)
+            # A 5 stays open for its codex page: that was one look at a notice
+            record.set(self.caught_kibo, count, sure=count == noted and count < LIMIT)
         record.save()
         self.kibo_codex_add(self.caught_kibo)
         logger.attr('KiboProgress', f'{self.caught_kibo} {record.count(self.caught_kibo)}/{LIMIT}')
@@ -1693,6 +1903,7 @@ class KiboCatchUI(UI):
         goal=None,
         min_rate=0.,
         level=0,
+        throws_more=0,
     ):
         """
         Catch the kibo in front of the player.
@@ -1701,6 +1912,8 @@ class KiboCatchUI(UI):
             card (str | tuple[str, ...]): 'cheapest', 'boss', or card family, see card_choose()
             reserve (int): Cards of a kind to keep
             throws (int): Throws at a kibo before giving up
+            throws_more (int): So many on top while the rate is RATE_TELLS or more. Each card that breaks free raises
+                it, 1.14 to 1.2 times with the stronger blue one, the next kibo starts from the bottom again
             boss (bool): True for plate-less open-world boss/elite catching (`boss_aim_sweep`, `use_plates=False`)
             step_up (bool): False to keep the card that `card` selects even when its rate is low. With
                 'cheapest' a rate under WILD_MIN_RATE otherwise moves up to a stronger white / green / blue card, the
@@ -1733,6 +1946,7 @@ class KiboCatchUI(UI):
         self.caught_kibo = None
         self.caught_name = ''
         self.caught_notice = False
+        self.caught_count = None
         self.kibo_seen = False
         self.throws_log = []
         self.caught_times = 1
@@ -1742,6 +1956,7 @@ class KiboCatchUI(UI):
         card_checked = False
         # Cards may have been picked up since the last catch
         self._card_counts = self._card_slots = None
+        self._card_top_seen = False
         card_count = None
         thrown_card = None
         # The last throw, while it used its card up and nothing told what became of the kibo; and its card
@@ -1789,13 +2004,14 @@ class KiboCatchUI(UI):
                 result = 'caught'
             if result is not None and self.is_in_main():
                 if result == 'caught' and self.caught_kibo is None:
-                    name = self.caught_name
-                    self.handle_catch_notice()
-                    if self.caught_kibo is None and (not name or name != self.caught_name):
-                        # An unknown name counts once it is read twice the same
+                    if not self.handle_catch_notice():
+                        self.catch_notice_name()
+                    if self.caught_kibo is None:
+                        # Looked at while the notice is up: a kibo APC does not know costs these seconds
                         name_timer.start()
                         if not name_timer.reached():
                             continue
+                        logger.warning(f'Caught, and no name was read: {self.caught_name!r}')
                 if result == 'missed' and thrown:
                     if self.handle_catch_notice() or self.appear(STARLINK_SUCCESS):
                         # The StarLink banner of the world HUD too (live 12-21: 14 of 18 catches read as missed)
@@ -1942,7 +2158,7 @@ class KiboCatchUI(UI):
                     logger.info('Boss escaped Star-link hit, exiting Star-link to re-check HP')
                     result = 'escaped'
                     continue
-                if thrown >= throws:
+                if thrown >= throws + (throws_more if last_rate >= RATE_TELLS else 0):
                     logger.warning(f'Kibo not caught after {thrown} throws')
                     result = 'missed'
                     continue

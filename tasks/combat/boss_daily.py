@@ -33,6 +33,7 @@ from tasks.combat.boss_catch import (
     is_boss_catchable,
     mask_and_save_boss_screenshot,
 )
+from tasks.combat.boss_count import BossCountMixin, BossUsedUp
 from tasks.combat.field import FIELD_RETREAT_HP, FIELD_SWITCH_HP, FIGHT_LOCKON, FieldCombat, FieldWorldGuard
 from tasks.daily.calls import quests_call
 from tasks.kibo.catch import KiboCatchUI
@@ -92,9 +93,9 @@ def _parse_day(text):
 class BossDailyState:
     """
     Persistent per-config state for `BossDaily` (`config/<name>.boss_daily_state.json`):
-    - Daily losses per boss (`losses`, resets at 04:00 UTC+8 / 05:00 JST)
+    - Daily losses per boss (`losses`, and `beaten` of them by the boss, resets at 04:00 UTC+8 / 05:00 JST)
     - Daily skips per boss (`skipped`: `'shiny'`, `'unreachable'`, `'looked'`, resets at 04:00)
-    - Multi-day failure tracking (`last_max_loss_day`, `paused_until`): hitting `max_losses` on two consecutive
+    - Multi-day failure tracking (`last_max_loss_day`, `paused_until`): `max_losses` lost fights on two consecutive
       server days pauses that boss for 7 days; any win clears the streak.
     """
 
@@ -105,12 +106,13 @@ class BossDailyState:
         if not isinstance(data, dict):
             data = {}
         self.date = str(data.get('date') or '')
-        self.losses = {}
-        for k, v in (data.get('losses') or {}).items():
-            try:
-                self.losses[int(k)] = max(int(v), 0)
-            except (TypeError, ValueError):
-                continue
+        self.losses, self.beaten = {}, {}
+        for name, counts in (('losses', self.losses), ('beaten', self.beaten)):
+            for k, v in (data.get(name) or {}).items():
+                try:
+                    counts[int(k)] = max(int(v), 0)
+                except (TypeError, ValueError):
+                    continue
         self.skipped = {}
         for k, v in (data.get('skipped') or {}).items():
             try:
@@ -148,7 +150,7 @@ class BossDailyState:
         today = server_day(now)
         if self.date != today:
             self.date = today
-            self.losses = {}
+            self.losses, self.beaten = {}, {}
             self.skipped = {}
             self.unreachable = {}
         today_d = _parse_day(today)
@@ -201,8 +203,8 @@ class BossDailyState:
         Record one loss for `boss_id`.
 
         Args:
-            beaten (bool): The boss was too strong (`retreat` / `timeout`). A star-link that came to nothing ends its
-                tries of the day too, but two such days do not pause the boss for a week
+            beaten (bool): The boss was too strong (`retreat` / `timeout`). A star-link that came to nothing is one of
+                the tries of the day too, but only `max_losses` fights lost to it on two days pause it for a week
 
         Returns:
             tuple[int, bool, str]: `(losses_today, skipped_today, paused_until_str)`
@@ -212,9 +214,10 @@ class BossDailyState:
         cap = max(int(max_losses), 1)
         count = self.losses.get(bid, 0) + 1
         self.losses[bid] = count
+        self.beaten[bid] = self.beaten.get(bid, 0) + bool(beaten)
         if count < cap:
             return count, False, ''
-        if not beaten:
+        if self.beaten[bid] < cap:
             return count, True, ''
 
         today = self.date
@@ -236,6 +239,7 @@ class BossDailyState:
             'version': 1,
             'date': self.date,
             'losses': {str(k): v for k, v in sorted(self.losses.items())},
+            'beaten': {str(k): v for k, v in sorted(self.beaten.items())},
             'skipped': {str(k): v for k, v in sorted(self.skipped.items())},
             'unreachable': {str(k): v for k, v in sorted(self.unreachable.items())},
             'last_max_loss_day': {str(k): v for k, v in sorted(self.last_max_loss_day.items())},
@@ -319,7 +323,7 @@ def resolve_world_boss_spots(
     return found
 
 
-class BossDaily(BossCatchMixin, KiboFarmMixin, FieldWorldGuard, FieldCombat, World, KiboCatchUI):
+class BossDaily(BossCatchMixin, KiboFarmMixin, BossCountMixin, FieldWorldGuard, FieldCombat, World, KiboCatchUI):
     STOP_THRESHOLD = 5.
     boss_daily_next = None
     boss_daily_no_cards = False
@@ -666,6 +670,11 @@ class BossDaily(BossCatchMixin, KiboFarmMixin, FieldWorldGuard, FieldCombat, Wor
             spot, wait = self._farm_select(state, spots_list, now_ts, blocked, last_plane, last_pos, spot_value)
             if spot is None:
                 break
+            if wait > max_wait and round_one_only and len(blocked) > len(done_day):
+                # The rest of round 1 is not there now: it waits alone, the others go on with their next rounds
+                logger.info(f'BossDaily: round 1 ends without {spot.detail}, ready in {wait:.0f}s')
+                blocked = {s.key for s in spots_list}
+                continue
             if wait > max_wait:
                 self.boss_daily_next = now_ts + wait
                 logger.info(f'BossDaily: next boss {spot.detail} ready in {wait:.0f}s, ending slice')
@@ -690,11 +699,18 @@ class BossDaily(BossCatchMixin, KiboFarmMixin, FieldWorldGuard, FieldCombat, Wor
                 break
 
             self.boss_daily_idle = False
-            if state.needs_reload(spot):
-                if self.farm_reload_spot(spot):
-                    state.synced = max(now_fn(), self._farm_synced_at)
-
-            arrived = self.farm_goto_spot(spot)
+            try:
+                # The clears of today by the game, those by hand among them, in the map opening of the teleport
+                with self.boss_count_on_way([spot.boss], lambda: boss_daily, now_fn=now_fn, enough=slice_cap):
+                    if state.needs_reload(spot):
+                        if self.farm_reload_spot(spot):
+                            state.synced = max(now_fn(), self._farm_synced_at)
+                    arrived = self.farm_goto_spot(spot)
+            except BossUsedUp:
+                blocked.add(spot.key)
+                if boss_daily.count(spot.boss.id, now=now_fn()) >= limit:
+                    done_day.add(spot.key)
+                continue
             if not arrived:
                 fail_ts = now_fn()
                 gate = self.nav_gate_at(spot.plane, spot.position) if hasattr(self, 'nav_gate_at') else None
@@ -773,6 +789,8 @@ class BossDaily(BossCatchMixin, KiboFarmMixin, FieldWorldGuard, FieldCombat, Wor
                 boss_state.mark_skip(spot.boss.id, 'looked', now=now_ts)
                 boss_state.save()
             elif status == 'none':
+                # The game is asked again on the way of the next visit
+                self.boss_count_forget(spot.boss)
                 retry = state.boss_absent(spot, now_ts)
                 state.save()
                 cleared = boss_daily.count(spot.boss.id, now=now_ts)
@@ -836,6 +854,9 @@ class BossDaily(BossCatchMixin, KiboFarmMixin, FieldWorldGuard, FieldCombat, Wor
             return
 
         limit = min(max(int(cfg.ClearsPerBoss), 1), BOSS_DAILY_LIMIT)
+        if cfg.Action == 'look_only':
+            # Nothing is beaten: one that somebody else beat today is looked at as well, while it still comes back
+            limit = BOSS_DAILY_LIMIT
         boss_daily = BossDailyRecord.for_config(self.config)
         boss_state = BossDailyState.for_config(self.config)
         farmed_by_kibo = self.boss_daily_kibo_farm_species()
@@ -886,7 +907,7 @@ class BossDaily(BossCatchMixin, KiboFarmMixin, FieldWorldGuard, FieldCombat, Wor
             quests_call(self.config)
 
         if self.boss_daily_box_full:
-            self.config.task_call('KiboBox')
+            self.config.task_call('KiboBox', force_call=False)
             turn_delay(self.config, more=False)
         elif self.boss_daily_all_done:
             turn_delay(self.config, more=False)

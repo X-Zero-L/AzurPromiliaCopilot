@@ -7,16 +7,18 @@ from alasio.base.timer import Timer
 
 from module.base.button import ClickButton
 from module.base.lang import game_lang
+from module.exception import ChestKeptError, GameStuckError
 from module.ocr.keyword import names_of, normalize
 from module.ocr.ocr import Digit, DigitCounter, Ocr
+from module.turns import turn_delay, turn_stopped
 from tasks.base.page import page_weekly_remnant
 from tasks.combat.combat import Combat
 from tasks.combat.difficulty import DIFFICULTY_NAMES, CombatDifficulty, DifficultyBar
 from tasks.combat.stamina import STAMINA_MINUTES
 from tasks.combat.tiers import TierMemory
 from tasks.planner.farm import unlock_player_level
-from tasks.planner.model import plan_load
-from tasks.weekly.boss import boss_pick
+from tasks.planner.model import item_text, plan_load
+from tasks.weekly.boss import boss_material, boss_pick
 from tasks.weekly.keywords import WeeklyBoss
 
 WEEKLY_DIFFICULTY = DifficultyBar('WeeklyDifficulty', first=(891, 268))
@@ -241,6 +243,24 @@ class Weekly(Combat, CombatDifficulty):
             return False
         return super()._combat_chest_decide()
 
+    def weekly_call_growth(self, boss):
+        """
+        A character of the growth plan waited for the material just claimed: read the bag and let Grow make the 临阶
+        now. Both have run before this task on a Monday, and Grow presses only on what the Planner has read.
+
+        Args:
+            boss (WeeklyBoss): The one claimed
+        """
+        if not self.combat_claimed or not all(
+                self.config.cross_get('Grow', 'Grow', arg, False) for arg in ('TeamStar', 'TeamRankUp', 'RankUpBoss')):
+            return
+        plan = plan_load(self.config)
+        if plan is None or not any(need.short > 0 and tuple(need.item) == boss_material(boss) for need in plan.needs):
+            return
+        logger.info(f'The growth plan waited for {item_text(boss_material(boss))}, call Planner and Grow')
+        for task in ('Planner', 'Grow'):
+            self.config.task_call(task, force_call=False)
+
     def weekly_delay_monday(self):
         logger.info('No weekly claim left, wait for next week')
         self.config.task_delay(server_update='weekday1-04:00')
@@ -262,6 +282,9 @@ class Weekly(Combat, CombatDifficulty):
             if not tiers.fights_left('weekly'):
                 self.config.task_delay(server_update='04:00')
                 return
+            if turn_stopped(self.config):
+                turn_delay(self.config, more=True)
+                return
             self.ui_ensure(page_weekly_remnant)
             if not self.weekly_boss_set(boss):
                 if self.weekly_bosses():
@@ -279,13 +302,21 @@ class Weekly(Combat, CombatDifficulty):
                 return
             self._weekly_selected = boss, difficulty
             cost = self.weekly_get_cost(boss, difficulty)
-            climb = difficulty not in climbed and self.weekly_climb(boss, difficulty, tiers.cap(key))
+            climb = (difficulty not in climbed and tiers.climb_left(key, difficulty)
+                     and self.weekly_climb(boss, difficulty, tiers.cap(key)))
             if climb:
                 climbed.add(difficulty)
                 logger.info(f'Clear {boss.cn} {DIFFICULTY_NAMES[difficulty - 1]} without its chest for the next one')
-                self.combat(cost=cost, limit=1, claim=False)
+                try:
+                    self.combat(cost=cost, limit=1, claim=False)
+                except GameStuckError as e:
+                    # The run after the restart would come back to the same fight. The page may ask before a chest is
+                    # given up, a first clear is not (Combat.combat_won_before)
+                    tiers.leave_climb(key, difficulty, always=isinstance(e, ChestKeptError))
+                    raise
             elif self.combat(cost=cost, limit=remain or WEEKLY_TOTAL):
                 self.combat_call_quests()
+                self.weekly_call_growth(boss)
             # The one below was cleared, or this one would be locked
             tiers.mark(key, difficulty - 1)
             tiers.result(key, difficulty, self)

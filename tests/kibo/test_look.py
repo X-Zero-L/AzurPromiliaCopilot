@@ -1,7 +1,9 @@
 """The look round for a name plate, on a view that turns as the game's does"""
 import math
 import statistics
+from functools import partial
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -17,6 +19,7 @@ class Look(Walker):
     kibo_plates_new = kibo.KiboCatch.kibo_plates_new
     kibo_is_new = kibo.KiboCatch.kibo_is_new
     _kibo_bearing = staticmethod(kibo.KiboCatch._kibo_bearing)
+    kibo_place = kibo.KiboCatch.kibo_place
     bars = {}
 
     def _kibo_spot_bars(self):
@@ -33,6 +36,11 @@ class Look(Walker):
         self.camera = image
         self._camera_seen(image, self.device.now if now is None else now)
         return SimpleNamespace(camera=image)
+
+
+@pytest.fixture(autouse=True)
+def far_plates(monkeypatch):
+    monkeypatch.setattr(kibo, 'plate_scale', lambda image, plate: .98)
 
 
 @pytest.fixture
@@ -111,6 +119,58 @@ def test_the_look_after_a_catch_ends_at_an_hp_bar(look):
     assert abs(angle_diff(found, 30)) < 6 and bar is None
     found, bar, shots = look(250, bars={1: [640], 2: [640]})
     assert abs(angle_diff(found, 250)) < 6 and bar is None
+
+
+def test_a_bar_of_the_first_look_is_kept(look):
+    # Live 12-25: the bats attacked at the landing, their bars in one of the first views only
+    found, bar, shots = look(None, bars={2: [640], 4: [640]})
+    assert found is None and len(shots) >= 5 and abs(angle_diff(bar, 102)) < 12
+    assert look(None, bars={})[:2] == (None, None)
+
+
+@pytest.mark.parametrize('her, camera, x, scale, at', [
+    # 蓝角刺, a rock at its placement (765.1, 1017), live 12-25 10:47
+    ((764.7, 1015.2), 118., 299, 2.12, (765.1, 1017.)),
+    # 木兜兜 between her and the camera, its camp at (-133.7, 115.8), 10:41
+    ((-131.7, 117.2), 7., 703, 3.22, (-133.7, 115.8))])
+def test_a_large_plate_is_near(monkeypatch, her, camera, x, scale, at):
+    main = kibo.KiboCatch
+    ui = SimpleNamespace(device=SimpleNamespace(image=None), _kibo_bearing=main._kibo_bearing)
+    monkeypatch.setattr(kibo, 'plate_scale', lambda image, plate: scale)
+    plate = KiboPlate(icon=(round(x + 13 * scale), 200), similarity=.9, scale=scale)
+    bearing, metres = main.kibo_place(ui, camera, plate)
+    there = her[0] + metres * math.sin(math.radians(bearing)), her[1] + metres * math.cos(math.radians(bearing))
+    assert math.dist(there, at) < 2.5 and metres < 3
+    # What the screen has is far off that
+    seen = main._kibo_bearing(camera, plate.body[0])
+    assert abs(angle_diff(bearing, seen)) > 60
+    assert main._kibo_sight(camera, bearing, metres) == pytest.approx(seen, abs=.1)
+    # Turned to, it is in the middle
+    assert main._kibo_sight(bearing, bearing, metres) == pytest.approx(bearing)
+    monkeypatch.setattr(kibo, 'plate_scale', lambda image, plate: .98)
+    assert main.kibo_place(ui, camera, plate) == (seen, None) and main._kibo_sight(camera, seen, None) == seen
+
+
+def test_no_runs_past_one_that_is_near(monkeypatch):
+    # Its plate high on the screen, as that of a far one
+    caps = []
+
+    class Near(MagicMock):
+        _kibo_approach_cap = staticmethod(lambda y: caps.append(y) or 0)
+
+    monkeypatch.setattr(kibo, 'Timer', lambda seconds, count: MagicMock(
+        **{'start.return_value.reached.side_effect': [False] * count + [True]}))
+    # Plates on the first picture after the turn, then on the next ones
+    for metres, plates, turns in ((None, [0], [11.]), (2.4, [1], [11.]), (2.4, [0, 1], [11.]), (2.4, [0], [11., 89])):
+        shown = iter(plates)
+        monkeypatch.setattr(kibo, 'guard_plates', lambda image, shown=shown: next(shown, 0))
+        ui = Near(kibo_sighted={'plate_y': 133, 'metres': metres, 'screen': 89})
+        ui._kibo_spot_has_aggro_bar.return_value = False
+        ui._kibo_in_view = partial(kibo.KiboCatch._kibo_in_view, ui)
+        kibo.KiboCatch.kibo_approach(ui, 11., far=True, plate_y=133)
+        # Not in the view there: once where the screen had it
+        assert [call.args[0] for call in ui.camera_set.call_args_list] == turns
+    assert caps == [133]
 
 
 def test_view_that_does_not_turn(look):

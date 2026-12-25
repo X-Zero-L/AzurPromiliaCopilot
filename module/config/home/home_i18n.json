@@ -53,21 +53,21 @@
       },
       "ja-JP": {
         "name": "★1の金品質料理も作る",
-        "help": "金策モードは通常、金品質の料理を★2以上でしか作りません。オンにすると、高品質の食材が足りないときは普通の作物も製粉し、★1の「金麦とハムのサンド」と「ポカポカポトフ」も作ります。収穫量からの見積もりでは、1日あたり約18万コインの増収です（実測はまだです）。「作物の最低保留数」を超える普通の作物を使います。料理は値上がり中に「高騰中の完成品を売却」で売るため、そちらもオンにしてください。"
+        "help": "金策モードは通常、金品質の料理を★2以上でしか作りません。オンにすると、高品質の食材が足りないときは普通の作物も製粉し、★1の「金麦とハムのサンド」と「ポカポカポトフ」も作ります。収穫量からの見積もりでは、1日あたり約18万農園コインの増収です（実測はまだです）。「作物の最低保留数」を超える普通の作物を使います。料理は値上がり中に「高騰中の完成品を売却」で売るため、そちらもオンにしてください。"
       }
     },
     "SellBoosted": {
       "zh-CN": {
         "name": "出售涨价成品",
-        "help": "家园币攻略模式下，出售可核对单价、数量和本周额度的涨价金料理与手工艺成品。"
+        "help": "家园币攻略模式下，出售可核对单价、数量和本周额度的涨价金料理与手工艺成品。家园循环模式选「运行」时，这些改为按它的计划出售。"
       },
       "en-US": {
         "name": "Sell boosted finished goods",
-        "help": "In the coin guide, sell boosted gold dishes and handicrafts once their price, quantity and weekly allowance are verified."
+        "help": "In the coin guide, sell boosted gold dishes and handicrafts once their price, quantity and weekly allowance are verified. With the homestead loop mode on \"Run\", they are sold by its plan instead."
       },
       "ja-JP": {
         "name": "高騰中の完成品を売却",
-        "help": "農園コイン金策モードのとき、単価・数量・今週の売却枠を確認できた、値上がり中の金品質の料理と工芸品を売却します。"
+        "help": "農園コイン金策モードのとき、単価・数量・今週の売却枠を確認できた、値上がり中の金品質の料理と工芸品を売却します。農園ループモードが「実行」のときは、その計画に従って売却します。"
       }
     },
     "SellSurplus": {
@@ -1957,40 +1957,58 @@
     "_info": {
       "zh-CN": {
         "name": "家园循环模式（开发中）",
-        "help": "让家园自己持续运转的新模式：每次先盘点食物、种子、奇波、生产队列和订单，算出每座建筑能运转到几点、会先缺什么，再按轻重安排。目前只能试算，还不会替你操作。"
+        "help": "让家园自己持续运转的新模式：每次先盘点食物、种子、奇波、生产队列和订单，算出每座建筑能运转到几点、会先缺什么，再按轻重安排。「试算」只写日志；「运行」目前接管生产建筑、料理铺、烹饪锅、磨坊和成品的出售，种植、喂食仍按现有模式。"
       },
       "en-US": {
         "name": "Homestead loop mode (in development)",
-        "help": "A new mode that keeps the homestead running by itself: it takes stock of food, seeds, kibo, queues and orders first, works out how long each building runs and what it will lack, and plans from that. For now it only calculates and does nothing for you."
+        "help": "A new mode that keeps the homestead running by itself: it takes stock of food, seeds, kibo, queues and orders first, works out how long each building runs and what it will lack, and plans from that. \"Dry run\" only writes the log. \"Run\" so far takes over the production buildings, the kitchen, the cooking pot, the mill and the sale of finished goods; farming and feeding stay with the mode you use now."
       },
       "ja-JP": {
         "name": "農園ループモード（開発中）",
-        "help": "農園が自分で動き続けることを目指す新しいモードです：毎回まず食べ物・種・キボ・生産の予約・オーダーを確認し、各施設が何時まで動くか、何が最初に足りなくなるかを計算して、重要なものから手配します。現在できるのは試算だけで、操作はまだ行いません。"
+        "help": "農園が自分で動き続けることを目指す新しいモードです：毎回まず食べ物・種・キボ・生産の予約・オーダーを確認し、各施設が何時まで動くか、何が最初に足りなくなるかを計算して、重要なものから手配します。「試算」はログに書くだけです。「実行」は今のところ生産施設・調理場・調理鍋・製粉所と完成品の売却を受け持ち、栽培と食事は今のモードのままです。"
       }
     },
     "Mode": {
       "zh-CN": {
         "name": "模式",
-        "help": "试算：每次家园任务结束时，在日志里写出各建筑能运转到几点、会先缺什么，并统计每天的停工小时数。不点击、不花费，也不改变现有的家园任务和家园币攻略模式。",
+        "help": [
+          "试算：每次家园任务结束时，在日志里写出各建筑能运转到几点、会先缺什么，并统计每天的停工小时数。不点击、不花费，也不改变现有的家园任务和家园币攻略模式。",
+          "运行（试验中，尚未实机验证）：需要开启「生产订单材料」任务。订单、星结卡和鞍具排完后，空着的生产栏按当天计划补满。家园币攻略模式会换掉的空铁锭、空铁工艺订单不再换掉，照常制作和提交。",
+          "「烹饪锅」和「磨坊」任务开着时，做饭和磨粉也按计划：先做餐桌缺的食物，再做金麦腿扒千层和暖洋洋炖菜，磨这些要用的粉。这时「食谱」「最低库存」「每种面粉库存」和「一星金料理也做」不起作用，「保留材料」「作物保留」照旧。",
+          "再打开「出售涨价成品」，手工艺品和这两种金料理就按计划出售，等不到涨价日的按原价卖。游戏里一次卖掉整堆，其中想留到涨价日的一小部分也会一起卖掉，卖出后不能撤回。"
+        ],
         "option_i18n": {
           "off": "关闭",
-          "dry_run": "试算"
+          "dry_run": "试算",
+          "run": "运行（试验中）"
         }
       },
       "en-US": {
         "name": "Mode",
-        "help": "Dry run: at the end of each homestead task the log says how long each building runs and what it will lack first, and the hours each one stood still are counted per day. It clicks nothing, spends nothing, and changes neither the homestead tasks nor the coin guide.",
+        "help": [
+          "Dry run: at the end of each homestead task the log says how long each building runs and what it will lack first, and the hours each one stood still are counted per day. It clicks nothing, spends nothing, and changes neither the homestead tasks nor the coin guide.",
+          "Run (experimental, not yet tested in the game): needs the task \"Make order goods\". Rows left free by the orders, the star bond cards and the saddles are filled by the plan of the day. The 空铁 orders the coin guide swaps out are no longer swapped, they are made and handed in like the others.",
+          "With the tasks \"Cooking pot\" and \"Mill\" on, cooking and milling follow the plan too: first the food the table lacks, then 金麦腿扒千层 and 暖洋洋炖菜, and the flours for them. \"Recipe\", \"Least stock\", \"Flour stock\" and \"One-star gold dishes too\" have no effect then; \"Materials to keep\" and \"Crops kept\" still hold.",
+          "With \"Sell boosted finished goods\" on, handicrafts and these two gold dishes are sold by the plan, at the base price if no boosted day comes in time. The game sells a stack as a whole: a smaller part that was to wait for a boosted day goes with it, and a sale cannot be undone."
+        ],
         "option_i18n": {
           "off": "Off",
-          "dry_run": "Dry run"
+          "dry_run": "Dry run",
+          "run": "Run (experimental)"
         }
       },
       "ja-JP": {
         "name": "動作モード",
-        "help": "試算：農園タスクが終わるたびに、各施設が何時まで動くか、何が最初に足りなくなるかをログに書き、1日の停止時間を集計します。タップも消費もせず、今の農園タスクと農園コイン金策モードも変更しません。",
+        "help": [
+          "試算：農園タスクが終わるたびに、各施設が何時まで動くか、何が最初に足りなくなるかをログに書き、1日の停止時間を集計します。タップも消費もせず、今の農園タスクと農園コイン金策モードも変更しません。",
+          "実行（試験中、実機では未確認）：「オーダー素材の生産」タスクが必要です。オーダー・ステラカード・サドルの予約が済んだあと、空いている生産枠をその日の計画で埋めます。農園コイン金策モードでは入れ替える空鉄インゴット・空鉄細工のオーダーも、入れ替えずに作って提出します。",
+          "「調理鍋」と「製粉所」のタスクが有効なら、料理と製粉も計画どおりに行います。まず食卓に足りない食べ物、次に「金麦とハムのサンド」と「ポカポカポトフ」を作り、必要な粉をひきます。このとき「レシピ」「最低在庫数」「粉ごとの目標在庫数」「★1の金品質料理も作る」は使われません。「素材の最低保留数」と「作物の最低保留数」は守ります。",
+          "「高騰中の完成品を売却」も有効にすると工芸品とこの2種類の料理を計画どおりに売り、値上がりの日を待てないものは通常価格で売ります。ゲームでは1スタックをまとめて売るため、値上がりを待つはずだった少量も一緒に売れます。売却は取り消せません。"
+        ],
         "option_i18n": {
           "off": "オフ",
-          "dry_run": "試算のみ（ログ出力）"
+          "dry_run": "試算のみ（ログ出力）",
+          "run": "実行（試験中）"
         }
       }
     }

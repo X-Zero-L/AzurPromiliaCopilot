@@ -53,6 +53,14 @@ class FieldCombatBlockedError(GameStuckError):
     pass
 
 
+class ChestKeptError(GameStuckError):
+    """
+    The game asks to give up the chest of what may be a first clear: the way out of its popup is that question again,
+    only a restart of the game leaves it
+    """
+    pass
+
+
 class GuideWaitsError(GameStuckError):
     """
     A guide of the game asks for something only the player decides (a pull, a purchase, a craft) and takes no other
@@ -189,6 +197,7 @@ def session_terminated(prefix, message):
 __all__ = [
     'SCHEDULER_ERRORS',
     'BrowserInUseError',
+    'ChestKeptError',
     'CloudChannelError',
     'EmulatorNotRunningError',
     'FieldCombatBlockedError',

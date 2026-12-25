@@ -10,6 +10,7 @@ from assets.dungeon.page.asset import (
 )
 from module.ocr.keyword import normalize
 from module.ocr.ocr import Ocr
+from module.turns import turn_delay, turn_stopped
 from module.ui.draggable_list import DragList
 from module.ui.switch import Switch
 from tasks.base.page import page_dungeon_daily, page_main, page_main_quest
@@ -500,6 +501,8 @@ class Dungeon(EventStageRun, MainQuest, CombatDifficulty, CombatTeam, StaminaPot
         self.potion_run(need=cost + reserve)
         wanted, claimed = stage, 0
         while self.dungeon_tiers.fights_left('dungeon'):
+            if turn_stopped(self.config):
+                return claimed, False
             prepared = self.dungeon_prepare(wanted, reserve)
             if prepared is None:
                 break
@@ -632,6 +635,8 @@ class Dungeon(EventStageRun, MainQuest, CombatDifficulty, CombatTeam, StaminaPot
             if not enough or left is not None and self.dungeon_runs_left() <= 0:
                 return False
         for stage, need in self.dungeon_weekly_plan(dungeon):
+            if turn_stopped(self.config):
+                return False
             left = self.dungeon_runs_left()
             claimed, enough = self.dungeon_weekly_run(stage, need if left is None else min(need, left), reserve)
             if not enough or left is not None and self.dungeon_runs_left() <= 0:
@@ -651,7 +656,8 @@ class Dungeon(EventStageRun, MainQuest, CombatDifficulty, CombatTeam, StaminaPot
         Returns:
             str: 'stamina' when the stamina ran out, 'max' at the max runs of the day,
                 'lost' when nothing is left to try today, 'limit' when the claims of `limit` are made,
-                'again' when the difficulty the growth plan wants is not open or was lost: ask the plan again
+                'again' when the difficulty the growth plan wants is not open or was lost: ask the plan again,
+                'stop' when the scheduler is to stop
 
         Pages:
             in: Any
@@ -664,6 +670,8 @@ class Dungeon(EventStageRun, MainQuest, CombatDifficulty, CombatTeam, StaminaPot
         while 1:
             if not self.dungeon_tiers.fights_left('dungeon'):
                 return 'lost'
+            if turn_stopped(self.config):
+                return 'stop'
             if potion:
                 self.potion_run(need=cost + reserve)
             left = self.dungeon_runs_left()
@@ -825,6 +833,9 @@ class Dungeon(EventStageRun, MainQuest, CombatDifficulty, CombatTeam, StaminaPot
         need = cost + reserve - stamina
         if need > 0:
             need = batch + reserve - stamina
+        if need <= 0 and turn_stopped(self.config):
+            turn_delay(self.config, more=True)
+            return
         if need <= 0:
             # Enough stamina but no run, the counter or the chest was misread, retry soon
             logger.warning(f'Stamina {stamina} is enough for a run but none was done, retry later')
@@ -877,7 +888,7 @@ class Dungeon(EventStageRun, MainQuest, CombatDifficulty, CombatTeam, StaminaPot
         result = 'stamina'
         # The bonus claims of an event end with the day, the weekly runs have the whole week
         self.dungeon_event_cost = self.event_stage_run(reserve)
-        if not self.dungeon_event_cost:
+        if not self.dungeon_event_cost and not turn_stopped(self.config):
             self.dungeon_weekly_sync(dungeon)
             if self.dungeon_weekly(dungeon, reserve):
                 result = self.dungeon_stage_run(dungeon, reserve)

@@ -8,9 +8,14 @@ from alasio.testing.screenshot_device import ScreenshotDevice
 
 from assets.combat.finish.asset import CRISIS_STATISTICS
 from module.config.config import Config
+from module.exception import ChestKeptError
+from module.ocr.ocr import BoxedResult
 from tasks.chest.indicator import ChestIndicator
-from tasks.combat import chest_goal
+from tasks.combat import chest_goal, combat
 from tasks.combat.combat import Combat
+
+# The page of the stage, back after a fight
+END = np.zeros((720, 1280, 3), dtype=np.uint8)
 
 
 def frame(name):
@@ -585,6 +590,56 @@ class TestClosedPopup:
         monkeypatch.setattr(main, 'is_combat_ready', lambda: len(clicks) >= 3)
         assert main.combat_finish()
         assert clicks == [answer, 'ITEM_DETAIL_CLOSE', answer]
+
+    @staticmethod
+    def left(monkeypatch, *screens, claim=False, won=True, text=None):
+        """
+        A chest that is not claimed (or is), what the screen shows after each click
+
+        Returns:
+            tuple: The combat and its clicks
+        """
+        main = fighter(frame('combat/chest'), combat_won_before=won)
+        clicks = []
+        screens = iter(screens)
+
+        def click(button, **kwargs):
+            clicks.append(button.name)
+            main.device.set_image(next(screens))
+        monkeypatch.setattr(main.device, 'screenshot', lambda: main.device.image)
+        monkeypatch.setattr(main.device, 'click', click)
+        monkeypatch.setattr(main, '_combat_chest_decide', lambda: claim)
+        monkeypatch.setattr(main, 'is_combat_ready', lambda: main.device.image is END)
+        monkeypatch.setattr('tasks.combat.combat.save_frame', lambda *args: None)
+        if text is not None:
+            monkeypatch.setattr(type(combat.OCR_CHEST_QUESTION), 'detect_and_ocr',
+                                lambda self, image: [BoxedResult((540, 350, 740, 372), text, 0.99)])
+        return main, clicks
+
+    @pytest.mark.parametrize('text', [
+        None,  # as the frame is read
+        '報酬を受け取らずに終了しますか?',
+    ])
+    def test_question_after_leaving(self, monkeypatch, text):
+        # 12-25 10:13, 危机讨伐: nothing answered 是否放弃领取奖励并结算？, stuck for 60 s and the game was restarted
+        main, clicks = self.left(monkeypatch, frame('crisis/chest_question'), END, text=text)
+        assert main.combat_finish()
+        assert clicks == ['CHEST_DECLINE', 'POPUP_CONFIRM']
+
+    def test_question_of_a_first_clear(self, monkeypatch):
+        main, clicks = self.left(monkeypatch, frame('crisis/chest_question'), frame('combat/chest'), won=False)
+        with pytest.raises(ChestKeptError):
+            main.combat_finish()
+        assert clicks == ['CHEST_DECLINE', 'POPUP_CANCEL']
+
+    @pytest.mark.parametrize('claim,text', [(True, None), (False, '是否消耗秘虹晶购买？')])
+    def test_other_question(self, monkeypatch, claim, text):
+        # Only this question, and only after the own 不领取结算
+        main, clicks = self.left(monkeypatch, frame('crisis/chest_question'), claim=claim, text=text)
+        looks = iter(range(20))
+        monkeypatch.setattr(main, 'is_combat_ready', lambda: next(looks, None) is None)
+        assert main.combat_finish()
+        assert clicks == ['CHEST_CLAIM' if claim else 'CHEST_DECLINE']
 
     def test_mvp_page_on_any_scenery(self, monkeypatch, clock):
         """

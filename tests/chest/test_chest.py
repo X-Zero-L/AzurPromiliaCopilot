@@ -323,7 +323,7 @@ class TestWorldChest:
         calls = []
         needs = []
         main.config.task_delay = lambda **kw: delays.append(kw)
-        main.config.task_call = lambda name: calls.append(name)
+        main.config.task_call = lambda name, force_call=True: calls.append(name)
 
         # 1. Default AllOneTime=True + TimeLimit slice reached with unopened chests left -> stays due for its next turn
         main.config.Chest.TimeLimit = 0
@@ -455,7 +455,7 @@ class TestWorldChest:
         main.ui_goto_main = lambda: None
         delays = []
         main.config.task_delay = lambda **kw: delays.append(kw)
-        main.config.task_call = lambda name: None
+        main.config.task_call = lambda name, force_call=True: None
         main.config.Chest.AllOneTime = True
         main.config.Chest.TimeLimit = 60
 

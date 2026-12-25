@@ -7,8 +7,9 @@ dungeon_entrust_reward type 3: 5 秘虹晶 a star in 战斗训练, 10 in 角色�
 
 Stage 1 plays 战斗训练. Each lesson is fought by ObjectiveFight (tasks/combat/objective.py): the move its step asks
 for, the walk to the blue marker, the fight of Combat where a step asks for none. Team strength does not matter (a
-trial team); a lesson whose step does not move for LESSON_STALL seconds is left and waits for a new version of the
-solver (Training.Fails, a week), the run goes on with the next one.
+trial team); a lesson whose step does not move for LESSON_STALL seconds is left and waits (Training.Fails: a week,
+longer after each try, RETRY_DAYS), the run goes on with the next one. New lessons are played first, of the ones not
+finished before one a day: three of them took 35 min of the morning of 12-25.
 
 Lessons seen cleared are kept in Training.Done. A day with every lesson done or waiting does not open the page (12-23:
 378 s of reading the row of characters again for each of them).
@@ -28,11 +29,12 @@ from module.base.lang import game_lang
 from module.base.server_day import server_day
 from module.ocr.keyword import normalize
 from module.ocr.ocr import Ocr
+from module.turns import turn_stopped
 from module.ui.draggable_list import DragList
 from tasks.abyss.abyss import gold_pixels
 from tasks.base.page import page_training
 from tasks.combat.combat import Combat
-from tasks.combat.objective import ObjectiveFight
+from tasks.combat.objective import ObjectiveFight, objective_action
 from tasks.training.keywords import TrainingLesson
 
 # Tabs at the bottom of the page
@@ -65,14 +67,19 @@ TRAINING_CHEST = ClickButton((28, 538, 100, 606), name='TRAINING_CHEST')
 CHEST_READY_GOLD = 800
 # Tabs played: 1 战斗训练, 2 角色训练 (3 奇波对决训练 is the kibo duel's, tasks/kiboduel)
 TRAINING_GROUPS = (1, 2)
-# Seconds without a new step before a lesson is left
+# Seconds without a new step before a lesson is left. The lessons finished on 12-18 took 93 to 271 s, a step up to 136 s
 LESSON_STALL = 180
-# A lesson that goes on longer than this is left at its next stall
-LESSON_MAX = 600
+# After this long only a lesson that still gets on is played, its last step not longer ago than LESSON_LAST ...
+LESSON_MAX = 360
+LESSON_LAST = 120
+# ... and none longer than this
+LESSON_END = 600
 # Seconds to read the row of characters, from the card selected to its end and back
 HERO_SCAN = 120
-# Days a lesson that was not finished waits before it is tried again, and Training.Done holds
-FAIL_DAYS = 7
+# Days Training.Done holds
+DONE_DAYS = 7
+# Days a lesson that was not finished waits before it is tried again: after its first try, its second one, ...
+RETRY_DAYS = (7, 14, 30, 60)
 
 
 # Kanji the OCR reads for the katakana they look like, on the JP client (回避力ウン for 回避カウンター, live 12-18)
@@ -113,21 +120,23 @@ def match_hero_name(text, candidates):
 def parse_fails(text):
     """
     Args:
-        text (str): Training.Fails, "204:2026-12-17": lessons not finished and the game day of the try
+        text (str): Training.Fails, "204:2026-12-17:2": lessons not finished, the game day of the last try and how many
+            tries there were, one if it is not told (0.4.33 and before)
 
     Returns:
-        dict[int, str]:
+        dict[int, tuple[str, int]]:
     """
     out = {}
     for item in str(text or '').split(';'):
-        ident, _, day = item.partition(':')
+        ident, _, rest = item.partition(':')
+        day, _, tries = rest.partition(':')
         if ident.isdigit():
-            out[int(ident)] = day
+            out[int(ident)] = (day, max(int(tries), 1) if tries.isdigit() else 1)
     return out
 
 
 def dump_fails(fails):
-    return ';'.join(f'{ident}:{day}' for ident, day in sorted(fails.items()))
+    return ';'.join(f'{ident}:{day}:{tries}' for ident, (day, tries) in sorted(fails.items()))
 
 
 def parse_done(text, today):
@@ -140,7 +149,7 @@ def parse_done(text, today):
         tuple[str, set[int]]: Today and nothing if the look is a week old: a new client may have changed the lessons
     """
     day, _, idents = str(text or '').partition(':')
-    if not fail_waits(day, today):
+    if not day_holds(day, today, DONE_DAYS):
         return today, set()
     return day, {int(ident) for ident in idents.split(';') if ident.isdigit()}
 
@@ -161,17 +170,32 @@ def lessons_of(group):
     return list(out.values())
 
 
-def fail_waits(day, today):
+def day_holds(day, today, days):
     """
     Returns:
-        bool: If a lesson that was not finished on `day` waits still: a week, for a newer version of the moves
+        bool: If `day` is less than so many days ago, False for no day
     """
     if not day:
         return False
     try:
-        return (date.fromisoformat(today) - date.fromisoformat(day)).days < FAIL_DAYS
+        return (date.fromisoformat(today) - date.fromisoformat(day)).days < days
     except ValueError:
         return False
+
+
+def fail_waits(fail, today):
+    """
+    Args:
+        fail (tuple[str, int] | None): Of parse_fails()
+        today (str): The game day
+
+    Returns:
+        bool: If a lesson that was not finished waits still, the longer the more often it was tried
+    """
+    if fail is None:
+        return False
+    day, tries = fail
+    return day_holds(day, today, RETRY_DAYS[min(tries, len(RETRY_DAYS)) - 1])
 
 
 class TrainingFight(ObjectiveFight, Combat):
@@ -207,21 +231,45 @@ class TrainingFight(ObjectiveFight, Combat):
             return True
         return None
 
+    # When the lesson started and when it last got on
     _lesson_start = None
+    _lesson_step = None
 
     def objective_reset(self):
         super().objective_reset()
-        self._lesson_start = time.time()
+        self._lesson_start = self._lesson_step = time.time()
 
-    def objective_update(self):
-        before = self.objective
-        objective = super().objective_update()
-        if objective is not None and not objective.same(before):
-            # A step done is progress, damage or not (a walk, a switch deal none); a lesson is done in 2-5 min, one
-            # still going after LESSON_MAX is not getting through (夏儿's 投枪 for 1.5 h, live 12-18)
-            if self._lesson_start is None or time.time() - self._lesson_start < LESSON_MAX:
-                self.combat_progress_reset()
-        return objective
+    def objective_advanced(self):
+        super().objective_advanced()
+        self._lesson_step = time.time()
+
+    def lesson_over(self):
+        """
+        Returns:
+            bool: If the lesson had its time: they are done in 2-5 min (夏儿's 投枪 went on for 1.5 h, live 12-18)
+        """
+        if self._lesson_start is None:
+            return False
+        now = time.time()
+        took, last = now - self._lesson_start, now - self._lesson_step
+        return took > LESSON_END or took > LESSON_MAX and last > LESSON_LAST
+
+    def combat_progress_update(self, hud=True, read=True):
+        """
+        Damage tells something in a step that asks for a fight only: the wrong move can hit a dummy for ever, 12-25 for
+        17 min
+
+        Returns:
+            float: Seconds without progress, more than combat_stall once the lesson had its time
+        """
+        if self.objective is not None and objective_action(self.objective.words) is not None:
+            read = False
+        stalled = super().combat_progress_update(hud=hud, read=read)
+        if stalled <= self.combat_stall and self.lesson_over():
+            logger.warning(f'The lesson goes on for {int(time.time() - self._lesson_start)}s, '
+                           f'its last step was {int(time.time() - self._lesson_step)}s ago')
+            return self.combat_stall + 1
+        return stalled
 
 
 class Training(TrainingFight):
@@ -430,13 +478,25 @@ class Training(TrainingFight):
         self.device.click_record_clear()
         return seen, turns >= 2
 
+    def training_retried(self):
+        """
+        Returns:
+            bool: If a lesson that was not finished before was tried today, or a new one was not finished
+        """
+        return self._retried or any(day == self._today for day, _ in self._fails.values())
+
     def training_open(self, group):
         """
         Returns:
-            list[TrainingLesson]: Lessons of a tab that are not known as done and do not wait
+            list[TrainingLesson]: Lessons of a tab that are not known as done and do not wait: the new ones, then the
+                ones not finished before, the longest ago first, none if one had its chance today
         """
-        return [lesson for lesson in lessons_of(group)
-                if lesson.id not in self._done and not fail_waits(self._fails.get(lesson.id), self._today)]
+        lessons = [lesson for lesson in lessons_of(group)
+                   if lesson.id not in self._done and not fail_waits(self._fails.get(lesson.id), self._today)]
+        new = [lesson for lesson in lessons if lesson.id not in self._fails]
+        if self.training_retried():
+            return new
+        return new + sorted((x for x in lessons if x.id in self._fails), key=lambda x: self._fails[x.id])
 
     def training_done(self, lessons):
         """
@@ -450,6 +510,31 @@ class Training(TrainingFight):
             for ident in new:
                 self._fails.pop(ident, None)
             self.config.Training.Fails = dump_fails(self._fails)
+
+    def training_fail(self, lesson, day, tries):
+        self._fails[lesson.id] = (day, tries)
+        self.config.Training.Fails = dump_fails(self._fails)
+
+    def training_play(self, lesson, card):
+        """
+        Play a lesson and keep how it ended
+
+        Pages:
+            in: page_training, its tab
+            out: page_training
+        """
+        day, tries = self._fails.get(lesson.id, ('', 0))
+        if tries:
+            # Kept before it starts: broken off (a stop, a restart of the game) it is the try of the day too
+            self._retried = True
+            self.training_fail(lesson, self._today, tries)
+        finished = self.training_lesson(lesson, card)
+        if finished:
+            self.training_done([lesson])
+        elif finished is False:
+            self.training_fail(lesson, self._today, tries + 1)
+        elif tries:
+            self.training_fail(lesson, day, tries)
 
     def training_battle_scan(self, wanted):
         """
@@ -474,7 +559,7 @@ class Training(TrainingFight):
             out: page_training
         """
         wanted = self.training_open(group)
-        if not wanted:
+        if not wanted or turn_stopped(self.config):
             return
         self.training_tab_set(group)
         self.training_chest()
@@ -486,8 +571,10 @@ class Training(TrainingFight):
             if whole:
                 self.training_done(missing)
         for lesson in self.training_open(group):
-            if lesson not in seen:
+            if lesson not in seen or lesson.id in self._fails and self.training_retried():
                 continue
+            if turn_stopped(self.config):
+                return
             self.device.screenshot()
             card = self.training_hero_find(lesson) if group == 2 else self.training_cards(group).get(lesson)
             if card is None:
@@ -496,9 +583,7 @@ class Training(TrainingFight):
             if card.cleared:
                 self.training_done([lesson])
                 continue
-            if self.training_lesson(lesson, card) is False:
-                self._fails[lesson.id] = self._today
-                self.config.Training.Fails = dump_fails(self._fails)
+            self.training_play(lesson, card)
             self.training_tab_set(group)
             self.training_chest()
 
@@ -507,8 +592,11 @@ class Training(TrainingFight):
     _done = frozenset()
     _done_day = ''
     _today = ''
+    # A lesson not finished before was tried in this run
+    _retried = False
 
     def training_state_load(self):
+        self._retried = False
         self._today = server_day()
         self._fails = parse_fails(self.config.Training.Fails)
         self._done_day, self._done = parse_done(self.config.Training.Done, self._today)
@@ -519,7 +607,7 @@ class Training(TrainingFight):
         if not any(self.training_open(group) for group in TRAINING_GROUPS):
             waits = [lesson.cn for group in TRAINING_GROUPS for lesson in lessons_of(group)
                      if lesson.id not in self._done]
-            logger.info(f'No lesson open, not finished within a week: {waits}')
+            logger.info(f'No lesson open, these were not finished and wait: {waits}')
             self.config.task_delay(server_update=True)
             return
         self.combat_leftover()

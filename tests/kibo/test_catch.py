@@ -68,6 +68,25 @@ class TestStarlinkMode:
         assert main.is_in_main()
         assert main.handle_catch_notice()
         assert main.caught_kibo == KiboSpecies.find('嘟噜')
+        # Name and number in one place
+        assert main.caught_count == 3
+
+    @image('kibo/world_catch_notice.webp')
+    def test_catch_notice_without_the_progress(self, main: KiboCatchUI):
+        # The line is missing for a species with all catches done and after the showcase of a special kibo (live 12-25,
+        # in the log as 'caught, None')
+        main.device.image = main.device.image.copy()
+        main.device.image[425:470, 40:260] = 90
+        assert not main.handle_catch_notice() and main.caught_kibo is None
+        assert main.catch_notice_name() and main.caught_kibo == KiboSpecies.find('嘟噜')
+        assert main.caught_notice and main.caught_count is None
+        # What the showcase said stays: only that has the word of a special kibo
+        main.caught_name, main.caught_notice = '星彩嘟噜', False
+        assert main.catch_notice_name() and main.caught_name == '星彩嘟噜' and not main.caught_notice
+
+    @image('kibo/world_after_catch.webp')
+    def test_no_name_without_its_white_bar(self, main: KiboCatchUI):
+        assert not main.catch_notice_name() and main.caught_kibo is None
 
     @image('kibo/world_after_catch.webp')
     def test_world(self, main: KiboCatchUI):
@@ -415,6 +434,9 @@ class _StubCatchUI(KiboCatchUI):
         if not self.in_starlink and self.notice_species is not None:
             self.caught_kibo = self.notice_species
             return True
+        return False
+
+    def catch_notice_name(self):
         return False
 
     def handle_starlink_exit(self):
@@ -884,6 +906,268 @@ class TestStarlinkCardScrollAndBoxFull:
         assert stock_c.count(1000004) == 0
         assert stock_c.count(1000005) == 0
         assert stock_c.count(1000001) == 10
+
+    def test_starlink_card_set_strongest_first_scrolls_past_blue_to_strongest_gold(self, tmp_path, monkeypatch):
+        """Best-first tuple must scroll down past visible blue cards and pick strongest gold (never chromatic)."""
+        from types import SimpleNamespace
+        import tasks.kibo.catch as catch_mod
+        from module.config.config_file import ConfigFile
+        from tasks.kibo.stock import CardStockRecord
+
+        swipes = []
+
+        class _FakeBuilder:
+            def __init__(self, device, contact=0):
+                self.ops = []
+
+            def down(self, x, y):
+                self.ops.append(('down', x, y))
+                return self
+
+            def move(self, x, y):
+                self.ops.append(('move', x, y))
+                return self
+
+            def up(self):
+                self.ops.append(('up',))
+                return self
+
+            def commit(self):
+                return self
+
+            def wait(self, ms):
+                return self
+
+            def send(self):
+                swipes.append(self.ops)
+
+        monkeypatch.setattr(catch_mod, 'TouchBuilder', _FakeBuilder)
+        monkeypatch.setattr(catch_mod, 'Timer', _StubTimer)
+
+        class _BestScrollStub(KiboCatchUI):
+            def __init__(self, stock_record, frames):
+                self._stock = stock_record
+                self._frames = list(frames)
+                self.clicks = []
+                self.device = SimpleNamespace(
+                    image=np.zeros((720, 1280, 3), dtype=np.uint8),
+                    click=lambda btn: self.clicks.append(btn.name),
+                )
+
+            def loop(self, skip_first=True):
+                for i in range(24):
+                    yield i
+
+            def kibo_card_stock(self):
+                return self._stock
+
+            def starlink_cards(self):
+                return self._frames.pop(0) if len(self._frames) > 1 else self._frames[0]
+
+            def get_interval_timer(self, button, interval=2):
+                return SimpleNamespace(reached=lambda: True)
+
+            def interval_reset(self, button, interval=2):
+                pass
+
+        best = ('gold', 'purple', 'blue', 'green', 'white')
+        # Case 1: Live scenario — blue is visible & already selected, two gold cards sit below the 5-slot viewport
+        top5 = [('white', 31), ('green', 47), ('green', 91), ('blue', 66), ('blue', 215)]
+        bottom5 = [('green', 91), ('blue', 66), ('blue', 215), ('gold', 207), ('gold', 31)]
+        stock1 = CardStockRecord(ConfigFile('best1', 'cards', folder=str(tmp_path)))
+        stock1.update_counts(
+            {1000001: 31, 1000002: 47, 1000007: 91, 1000003: 66, 1000008: 215, 1000005: 207, 1000009: 31},
+            full=True, now=100,
+        )
+        ui1 = _BestScrollStub(
+            stock1,
+            [
+                self._make_slots(top5, selected_idx=3),
+                self._make_slots(bottom5, selected_idx=1),
+                self._make_slots(bottom5, selected_idx=4),
+            ],
+        )
+        chosen1 = ui1.starlink_card_set(card=best, reserve=0)
+        assert chosen1 is not None and chosen1.family == 'gold' and chosen1.index == 4 and chosen1.count == 31
+        assert len(swipes) == 1
+        assert ui1.clicks == ['CARD_SLOT_4']
+
+        # Case 2: First scroll reveals only the weaker gold at slot 4; must scroll again for the stronger gold below
+        swipes.clear()
+        mid5 = [('green', 47), ('green', 91), ('blue', 66), ('blue', 215), ('gold', 207)]
+        stock2 = CardStockRecord(ConfigFile('best2', 'cards', folder=str(tmp_path)))
+        stock2.update_counts(
+            {1000001: 31, 1000002: 47, 1000007: 91, 1000003: 66, 1000008: 215, 1000005: 207, 1000009: 31},
+            full=True, now=100,
+        )
+        ui2 = _BestScrollStub(
+            stock2,
+            [
+                self._make_slots(top5, selected_idx=3),
+                self._make_slots(mid5, selected_idx=2),
+                self._make_slots(bottom5, selected_idx=1),
+                self._make_slots(bottom5, selected_idx=4),
+            ],
+        )
+        chosen2 = ui2.starlink_card_set(card=best, reserve=0)
+        assert chosen2 is not None and chosen2.family == 'gold' and chosen2.index == 4 and chosen2.count == 31
+        assert len(swipes) == 2
+
+        # Case 3: Chromatic card at bottom must NEVER be selected and stops further scrolling
+        swipes.clear()
+        with_chromatic = [('blue', 66), ('blue', 215), ('gold', 207), ('gold', 31), ('chromatic', 2)]
+        stock3 = CardStockRecord(ConfigFile('best3', 'cards', folder=str(tmp_path)))
+        ui3 = _BestScrollStub(
+            stock3,
+            [
+                self._make_slots(with_chromatic, selected_idx=0),
+                self._make_slots(with_chromatic, selected_idx=0),
+                self._make_slots(with_chromatic, selected_idx=3),
+                self._make_slots(with_chromatic, selected_idx=3),
+            ],
+        )
+        chosen3 = ui3.starlink_card_set(card=best, reserve=0)
+        assert chosen3 is not None and chosen3.family == 'gold' and chosen3.index == 3 and chosen3.count == 31
+        assert len(swipes) == 0
+
+        # Case 4: Truly no purple/gold cards -> scrolls once, detects bottom, picks stronger blue (index 4, count 215)
+        swipes.clear()
+        stock4 = CardStockRecord(ConfigFile('best4', 'cards', folder=str(tmp_path)))
+        ui4 = _BestScrollStub(
+            stock4,
+            [
+                self._make_slots(top5, selected_idx=3),
+                self._make_slots(top5, selected_idx=3),
+                self._make_slots(top5, selected_idx=4),
+            ],
+        )
+        chosen4 = ui4.starlink_card_set(card=best, reserve=0)
+        assert chosen4 is not None and chosen4.family == 'blue' and chosen4.index == 4 and chosen4.count == 215
+        assert len(swipes) == 1
+        assert ui4.clicks == ['CARD_SLOT_4']
+
+        # Case 5: Unknown stock scrolls down, confirms bottom on unchanged swipe, then scrolls back up to fallback blue
+        swipes.clear()
+        bottom_low = [('purple', 2), ('purple', 1), ('gold', 3), ('gold', 2), ('chromatic', 1)]
+        stock5 = CardStockRecord(ConfigFile('best5', 'cards', folder=str(tmp_path)))
+        ui5 = _BestScrollStub(
+            stock5,
+            [
+                self._make_slots(top5, selected_idx=3),
+                self._make_slots(bottom_low, selected_idx=0),
+                self._make_slots(bottom_low, selected_idx=0),
+                self._make_slots(bottom_low, selected_idx=0),
+                self._make_slots(top5, selected_idx=3),
+                self._make_slots(top5, selected_idx=4),
+            ],
+        )
+        chosen5 = ui5.starlink_card_set(card=best, reserve=5)
+        assert chosen5 is not None and chosen5.family == 'blue' and chosen5.index == 4 and chosen5.count == 215
+        assert len(swipes) == 3
+        assert swipes[0][0][2] > swipes[0][-2][2]  # first swipe down (y 520 -> 180)
+        assert swipes[1][0][2] > swipes[1][-2][2]  # second swipe down confirms bottom
+        assert swipes[2][0][2] < swipes[2][-2][2]  # third swipe up returns to fallback blue
+
+        # Case 6: Live 12-25 11:03 — scrolling down pushes the selected blue card off-screen (0 selected visible)
+        # while the bottom chromatic slot flickers between count 77 / 1 / 0. Must still click strongest gold (999)
+        # and confirm once selected, never touching chromatic.
+        swipes.clear()
+        scrolled_no_sel_a = [('purple', 3), ('gold', 295), ('gold', 999), ('chromatic', 77)]
+        scrolled_no_sel_b = [('purple', 3), ('gold', 295), ('gold', 999), ('chromatic', 1)]
+        scrolled_no_sel_c = [('purple', 3), ('gold', 295), ('gold', 999), ('chromatic', 0)]
+        stock6 = CardStockRecord(ConfigFile('best6', 'cards', folder=str(tmp_path)))
+        stock6.update_counts({1000001: 31, 1000003: 66, 1000008: 215}, full=False, now=100)
+        ui6 = _BestScrollStub(
+            stock6,
+            [
+                self._make_slots(top5, selected_idx=3),
+                self._make_slots(scrolled_no_sel_a, selected_idx=-1),
+                self._make_slots(scrolled_no_sel_b, selected_idx=-1),
+                self._make_slots(scrolled_no_sel_c, selected_idx=2),
+                self._make_slots(scrolled_no_sel_b, selected_idx=2),
+            ],
+        )
+        chosen6 = ui6.starlink_card_set(card=best, reserve=0)
+        assert chosen6 is not None and chosen6.family == 'gold' and chosen6.index == 2 and chosen6.count == 999
+        assert len(swipes) == 1
+        assert ui6.clicks == ['CARD_SLOT_2']
+        # 4-slot scrolled bottom view must NOT zero white/blue scrolled off the top
+        assert stock6.count(1000001) == 31
+        assert stock6.count(1000003) == 66
+        assert stock6.count(1000008) == 215
+        assert stock6.count(1000005) == 295
+        assert stock6.count(1000009) == 999
+
+        # Case 7: Re-entering star-link mode pre-scrolled at bottom (3 slots starting at purple, scrolls==0)
+        # must NOT zero white/green/blue cards already recorded in stock above the viewport.
+        swipes.clear()
+        prescrolled = [('purple', 3), ('gold', 295), ('gold', 999)]
+        ui7 = _BestScrollStub(
+            stock6,
+            [
+                self._make_slots(prescrolled, selected_idx=2),
+                self._make_slots(prescrolled, selected_idx=2),
+            ],
+        )
+        chosen7 = ui7.starlink_card_set(card=best, reserve=0)
+        assert chosen7 is not None and chosen7.family == 'gold' and chosen7.index == 2 and chosen7.count == 999
+        assert len(swipes) == 0
+        assert stock6.count(1000001) == 31
+        assert stock6.count(1000003) == 66
+        assert stock6.count(1000008) == 215
+
+        # Case 8: Stale stock cache says purple/gold == 0, but player newly acquired gold below the 5-slot viewport.
+        # Strongest-first must still probe downward rather than trusting stale cached zeros.
+        swipes.clear()
+        stock8 = CardStockRecord(ConfigFile('best8', 'cards', folder=str(tmp_path)))
+        stock8.update_counts(
+            {1000001: 31, 1000002: 47, 1000007: 91, 1000003: 66, 1000008: 215, 1000004: 0, 1000005: 0, 1000009: 0},
+            full=True, now=100,
+        )
+        ui8 = _BestScrollStub(
+            stock8,
+            [
+                self._make_slots(top5, selected_idx=3),
+                self._make_slots(bottom5, selected_idx=1),
+                self._make_slots(bottom5, selected_idx=4),
+            ],
+        )
+        chosen8 = ui8.starlink_card_set(card=best, reserve=0)
+        assert chosen8 is not None and chosen8.family == 'gold' and chosen8.index == 4 and chosen8.count == 31
+        assert len(swipes) == 1
+
+        # Case 9: Misclassified bottom 'chromatic' on an unscrolled top 5 must neither erase hidden gold stock
+        # nor stop downward probing for the real gold cards below.
+        swipes.clear()
+        misread_top5 = [('white', 31), ('green', 47), ('green', 91), ('blue', 66), ('chromatic', 215)]
+        stock9 = CardStockRecord(ConfigFile('best9', 'cards', folder=str(tmp_path)))
+        stock9.update_counts({1000005: 207, 1000009: 31}, full=False, now=100)
+        ui9 = _BestScrollStub(
+            stock9,
+            [
+                self._make_slots(misread_top5, selected_idx=3),
+                self._make_slots(misread_top5, selected_idx=3),
+                self._make_slots(bottom5, selected_idx=1),
+                self._make_slots(bottom5, selected_idx=4),
+            ],
+        )
+        chosen9 = ui9.starlink_card_set(card=best, reserve=0)
+        assert chosen9 is not None and chosen9.family == 'gold' and chosen9.index == 4 and chosen9.count == 31
+        assert len(swipes) == 1
+        assert stock9.count(1000005) == 207
+        assert stock9.count(1000009) == 31
+
+    def test_card_choose_strongest_first_vs_boss_order(self):
+        slots = self._make_slots(
+            [('white', 31), ('blue', 66), ('blue', 215), ('gold', 207), ('gold', 31), ('chromatic', 5)],
+            selected_idx=1,
+        )
+        best = KiboCatchUI.card_choose(slots, card=('gold', 'purple', 'blue', 'green', 'white'), reserve=0)
+        assert best is not None and best.index == 4 and best.family == 'gold' and best.count == 31
+        boss = KiboCatchUI.card_choose(slots, card='boss', reserve=0)
+        assert boss is not None and boss.index == 3 and boss.family == 'gold' and boss.count == 207
+        boss_seq = KiboCatchUI.card_choose(slots, card=('purple', 'gold'), reserve=0)
+        assert boss_seq is not None and boss_seq.index == 3 and boss_seq.family == 'gold' and boss_seq.count == 207
 
     def test_catch_box_full_toast_returns_box_full_immediately(self, monkeypatch):
         from types import SimpleNamespace

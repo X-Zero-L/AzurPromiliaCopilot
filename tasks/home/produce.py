@@ -12,7 +12,7 @@ from functools import cache
 from alasio.logger import logger
 
 from tasks.base.page import page_home_building, page_home_order, page_home_produce
-from tasks.home.base import home_coin_guide
+from tasks.home.base import home_coin_guide, home_guide_leads
 from tasks.home.building import HomeBuildingList
 from tasks.home.cards import (
     CARD_BENCH_ID, card_production_plan, card_tier_specs, compute_gather_short,
@@ -20,7 +20,7 @@ from tasks.home.cards import (
 )
 from tasks.home.keywords import HomeBuilding, HomeProduct
 from tasks.home.needs import needs_load
-from tasks.home.order import HomeOrder, guide_costly_order
+from tasks.home.order import ORDER_RANKS, HomeOrder, guide_costly_order
 from tasks.home.panel import ProductionPanel
 from tasks.home.saddle import (
     SADDLE_TAB, SaddleRecord, WORKSHOP_ID, load_owned_kibos,
@@ -337,10 +337,12 @@ class HomeProduce(ProductionPanel, HomeBuildingList, HomeOrder):
         tab = building.tabs.index(recipe.tab) if recipe.tab in building.tabs else None
         return self.panel_select(recipe.cn, tab=tab, tabs=len(building.tabs), grid=building.list_type != 2)
 
-    def produce_recipe(self, building, recipe, want, reserve, reserves=None, queued=0, busy=False, guide=False):
+    def produce_recipe(self, building, recipe, want, reserve, reserves=None, queued=0, busy=False, guide=False,
+                       amount=None):
         """
         Make what the stock of a product misses of `want` (counting `queued` already started this visit),
-        from the materials in stock, keeping `reserve` of each raw material plus per-item `reserves`.
+        from the materials in stock, keeping `reserve` of each raw material plus per-item `reserves`. `amount` instead
+        of a stock to reach: so many of it.
 
         Returns:
             tuple[int, int | None, list[tuple[int, int]]]:
@@ -374,7 +376,9 @@ class HomeProduce(ProductionPanel, HomeBuildingList, HomeOrder):
         ]
         can = min(max(owned - k, 0) // need for (owned, need), k in zip(materials, keep)) if materials else 0
         row = recipe.limit or PRODUCE_BATCH
-        if home_coin_guide(self.config):
+        if amount is not None:
+            row = min(row, amount)
+        elif home_coin_guide(self.config):
             row = min(row, PRODUCE_BATCH)
         make = min(want - (stock + queued) if want is not None else row, can, row)
         if make <= 0:
@@ -444,6 +448,23 @@ class HomeProduce(ProductionPanel, HomeBuildingList, HomeOrder):
             finish += self.panel_finish_times()
             self.ui_goto(page_home_building)
         return finish
+
+    def produce_rest(self, reserves, reserve):
+        """
+        The rows the orders, the cards and the saddles left free, for 家园循环模式 (tasks/home/loop/run.py).
+
+        Args:
+            reserves (dict[tuple[str, int], int]): Materials they still take
+            reserve (int): HomeProduce.MaterialReserve, kept of each raw material
+
+        Returns:
+            list[int]: Seconds until each working row of the buildings visited is done
+
+        Pages:
+            in: Any
+            out: page_home_building if it went there, else unchanged
+        """
+        return []
 
     def produce_open_tile(self, building, tile):
         """
@@ -760,15 +781,14 @@ class HomeProduce(ProductionPanel, HomeBuildingList, HomeOrder):
         logger.hr('Home produce', level=1)
         conf = self.config.HomeProduce
         self.produce_made = 0
-        levels = {'high': 3, 'middle': 2, 'normal': 1}
-        ranks = [levels[o] for o in conf.Orders if o in levels]
+        ranks = [ORDER_RANKS[o] for o in conf.Orders if o in ORDER_RANKS]
         from tasks.home.order_plan import OrderRecord, board_stock
         self.ui_ensure(page_home_order)
         layout = self.building_layout()
         record = OrderRecord(self.config)
         board = self.order_demands()
         plan = self.order_plan(board, record, layout, ranks, conf.MaterialReserve)
-        guide = home_coin_guide(self.config)
+        guide = home_guide_leads(self.config)
         costly = [a for a in plan.ranked if guide and guide_costly_order(a.order)]
         refresh = costly + [a for a in plan.hopeless if a not in costly]
         if refresh and self.config.cross_get('Home', 'HomeOrder', 'Refresh', default=True):
@@ -915,12 +935,13 @@ class HomeProduce(ProductionPanel, HomeBuildingList, HomeOrder):
                 unavailable_buildings.update(remaining.keys())
             layout.save()
 
+        for_goods = reserve_fn()
+        if card_plan is not None:
+            for key, count in card_plan.make.items():
+                for_goods[key] = for_goods.get(key, 0) + count
         if guide:
-            for_goods = reserve_fn()
-            if card_plan is not None:
-                for key, count in card_plan.make.items():
-                    for_goods[key] = for_goods.get(key, 0) + count
             finish += self.produce_guide_goods(layout, for_goods, busy_buildings, conf.MaterialReserve)
+        finish += self.produce_rest(for_goods, conf.MaterialReserve)
 
         short = compute_gather_short(
             p1_order_need=p1['order_need'],

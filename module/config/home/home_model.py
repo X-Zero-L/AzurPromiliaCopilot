@@ -205,7 +205,7 @@ class HomeOrder(a.GroupBase):
     Refresh: bool = True
 
 
-LITERAL_HomeLoop_Mode = t.Literal['off', 'dry_run']
+LITERAL_HomeLoop_Mode = t.Literal['off', 'dry_run', 'run']
 
 
 class HomeLoop(a.GroupBase):

@@ -162,6 +162,10 @@ class TestVisit:
         home.table, home.table_max = 0, 1000
         assert food_to_lay(home, small, PLAN, 12) == {BISCUIT: 20}
 
+    def test_goods_not_sold(self):
+        catalog = Catalog(price={'toy': 100, 'plank': 9}, sells={'toy'})
+        assert catalog.sold('toy') and not catalog.sold('plank') and not catalog.sold('sand')
+
     def test_sale(self, small):
         # one order's worth stays, seven days of 120 wait for a marked-up day
         assert sale_rules(HomeStock(stock={TOY: 500}), small, PLAN) == {TOY: SaleRule(440, 0)}

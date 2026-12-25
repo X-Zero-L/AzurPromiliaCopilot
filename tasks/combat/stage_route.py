@@ -105,6 +105,10 @@ WALL_FURTHER = 3.
 GAP = 5
 LEDGE = 0.4
 AHEAD_JUMP = 1.5
+# Metres up from a cell to the next that she runs up: 45 degrees and the rounding (12-25, live, no jump). The cells do
+# not tell a slope from a step, 85 to 97 % of those between LEDGE and here are slopes (620, 637). The way still jumps
+# from LEDGE on: a step of 0.7 m she did not get up (12-23), and a jump up a slope is no harm
+SLOPE = 0.52
 # Metres to a drop that is near, degrees to both sides of the way it counts
 EDGE = 10.
 EDGE_OFF = 25
@@ -273,7 +277,7 @@ class StagePosition:
         i, j, inside = self._cell(x, z)
         return np.where(inside, self.dist[i, j], np.inf)
 
-    def _joined(self, x, z, to_x, to_z, ledge=LEDGE):
+    def _joined(self, x, z, to_x, to_z, ledge=SLOPE):
         """
         Args:
             ledge (float): Metres up that are one
@@ -491,7 +495,7 @@ class StagePosition:
         height = self.height[i, j]
         for step in range(1, steps + 1):
             i, j, inside = self._cell(x + (to_x - x) * step / steps, z + (to_z - z) * step / steps)
-            out &= inside & np.isfinite(self.dist[i, j]) & (self.height[i, j] - height < LEDGE)
+            out &= inside & np.isfinite(self.dist[i, j]) & (self.height[i, j] - height < SLOPE)
             height = self.height[i, j]
         return out
 

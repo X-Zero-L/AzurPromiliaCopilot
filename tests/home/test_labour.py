@@ -306,6 +306,16 @@ class TestUnstaffed:
         from tasks.home.building import OCR_BUILDING_LIST, idle_gatherers
         assert idle_gatherers(OCR_BUILDING_LIST.detect_and_ocr(main.device.image)) == {13013: True}
 
+    @image('home/building_mine_idle.webp')
+    def test_ribbon_of_the_stations(self, main: Home):
+        # NO.26 under the bubble; of two copies the chores open the first, here the second one is in view
+        from tasks.home.building import OCR_BUILDING_LIST, idle_stations
+        seen = OCR_BUILDING_LIST.detect_and_ocr(main.device.image)
+        slots = {25: 2023, 27: 13013, 28: 2020, 29: 2022, 30: 2021}
+        assert idle_stations(seen, slots) == {2023: True, 2020: True, 2022: True, 2021: True}
+        assert idle_stations(seen, {**slots, 9: 2020, 31: 2022}) == {2023: True, 2022: True, 2021: True}
+        assert idle_stations(seen, {}) == {}
+
     @image('home/mine_unstaffed.webp')
     def test_page(self, main: Home):
         from module.base.words import has_word

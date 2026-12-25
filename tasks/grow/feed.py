@@ -54,18 +54,22 @@ def grow_file(config):
     return ConfigFile(config, 'grow')
 
 
-def grow_record(config, short, now=None):
+def grow_record(config, short, now=None, loose=None, kibo=None):
     """
     Note the end of a Grow run and what it ran short of.
 
     Args:
         config:
         short (set[str]): Kinds of KINDS
+        loose (dict | None): GrowWear.gear_left(), planned gear that lies in the bag, for the report of the day; None if
+            this run did not look
+        kibo (list[dict] | None): Grow.kibo_ready(), queued kibo that can replace one of the team now, for the report
         now (float): Epoch seconds
     """
     now = time.time() if now is None else now
     logger.attr('GrowShort', sorted(short))
-    grow_file(config).save({'time': int(now), 'short': sorted(short)})
+    grow_file(config).save({'time': int(now), 'short': sorted(short), 'loose': loose or {},
+                            'kibo': kibo or []})
 
 
 def grow_wanted(config, drops, now=None):

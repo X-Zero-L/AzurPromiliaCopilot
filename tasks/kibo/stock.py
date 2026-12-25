@@ -170,8 +170,9 @@ class CardStockRecord:
         Reconcile the live starlink picker column slots into per-card counts.
 
         In star-link mode, only cards with count > 0 appear, grouped weakest-first by colour.
-        When a 2-card colour shows only 1 slot, any prior knowledge that the stronger card was the
-        only owned card in that colour is preserved; otherwise the slot is attributed to the weaker card.
+        When a 2-card colour shows only 1 slot, its picture tells which one it is. Without that, any prior knowledge
+        that the stronger card was the only owned card in that colour is preserved; otherwise the slot is attributed
+        to the weaker card.
 
         Args:
             slots (list[CardSlot]): Visible slots in the star-link column, weakest first
@@ -221,7 +222,11 @@ class CardStockRecord:
                 slot = fam_slots[0]
                 at_top = slot is slots[0]
                 at_bottom = slot is slots[-1]
-                if self.counts.get(strong.item, 0) > 0 and self.counts.get(weak.item, 0) == 0:
+                kind = getattr(slot, 'kind', None)
+                if kind is weak or kind is strong:
+                    # Told by its picture
+                    chosen, other = (weak, strong) if kind is weak else (strong, weak)
+                elif self.counts.get(strong.item, 0) > 0 and self.counts.get(weak.item, 0) == 0:
                     chosen, other = strong, weak
                 elif at_top and not known_zero_before and (
                     self.counts.get(strong.item, 0) > 0 and self.counts.get(weak.item, 0) > 0

@@ -165,6 +165,13 @@ def match_region_by_name(plane: int, title: str) -> Optional[MapRegion]:
     return best
 
 
+# What one of each kind is worth in the percentage of a region, against the others: fitted to 177 readings of the panel,
+# 12-06 to 12-25, most of them within one point. The points of explore.json do not give the shown number
+PERCENT_WEIGHT = {
+    'puzzle': 6., 'challenge': 7.5, 'wumi': 2.5, 'astraxiom': 7., 'kibo_catch': 10., 'teleports': .5, 'facilities': 8.,
+    'bosses': 6., 'scenic': 2.5}
+
+
 @dataclass(frozen=True)
 class RegionExploreStats:
     """Official in-game 探索度 counts read from one sub-region tab."""
@@ -197,6 +204,19 @@ class RegionExploreStats:
             if pair is not None and pair[0] < pair[1]:
                 out.append(cat)
         return out
+
+    def percent_of_one(self, kind: str) -> Optional[float]:
+        """
+        Args:
+            kind (str): Key of PERCENT_WEIGHT, a field of the row
+
+        Returns:
+            float: Points of 探索度 one more of it brings here, None if the region has none of it or it was not read
+        """
+        totals = {k: getattr(self, k)[1] for k in PERCENT_WEIGHT if getattr(self, k) is not None}
+        if not totals.get(kind):
+            return None
+        return 100. * PERCENT_WEIGHT[kind] / sum(PERCENT_WEIGHT[k] * n for k, n in totals.items())
 
     def format_line(self) -> str:
         def _fmt(pair):

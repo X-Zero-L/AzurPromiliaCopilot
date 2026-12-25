@@ -8,8 +8,9 @@ import typing_extensions as e
 # This file was auto-generated, do not modify it manually. To generate:
 # ``` python -m module.config.gen ```
 
-LITERAL_Grow_GearEquip = t.Literal['empty', 'one_key', 'keep']
+LITERAL_Grow_GearEquip = t.Literal['empty', 'plan', 'one_key', 'keep']
 LITERAL_Grow_GearOrder = t.Literal['guide', 'all']
+LITERAL_Grow_TargetAuto = t.Literal['content', 'cap']
 
 
 class Grow(a.GroupBase):
@@ -25,6 +26,7 @@ class Grow(a.GroupBase):
     TeamRankUp: bool = False
     RankUpBoss: bool = False
     TargetLevel: e.Annotated[int, m.Meta(ge=0, le=100)] = 0
+    TargetAuto: LITERAL_Grow_TargetAuto = 'content'
     CrystalReserve: e.Annotated[int, m.Meta(ge=0, le=9999)] = 2
     FruitReserve: e.Annotated[int, m.Meta(ge=0, le=9999)] = 2
     UniReserve: e.Annotated[int, m.Meta(ge=0, le=99999999)] = 100000

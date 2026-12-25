@@ -1129,6 +1129,46 @@ class BigMap(UI):
                 continue
         return False
 
+    def bigmap_on_teleport(self, teleport):
+        """
+        The big map is open on the map of a teleport, its node is looked for next. For the tasks: what they want to read
+        on this map costs no opening of its own here.
+
+        Args:
+            teleport (Teleport):
+
+        Returns:
+            BigmapView | None | bool: Where the map looks now if it was moved, None if it is as it opened, False if it
+                is no longer open: the node cannot be looked for, which says nothing about the node
+
+        Pages:
+            in: page_bigmap
+            out: page_bigmap, any if False
+        """
+        return None
+
+    def bigmap_reopen(self, plane):
+        """
+        Close the big map and open it anew, centred on the player at its own zoom. It was open just now: tried twice.
+
+        Args:
+            plane (MapPlane | int | str):
+
+        Returns:
+            bool: If it shows the plane
+
+        Pages:
+            in: Any
+            out: page_bigmap, any if False
+        """
+        for _ in range(2):
+            self.ui_goto_main()
+            self.bigmap_scale = None
+            if self.bigmap_plane_set(plane):
+                return True
+        logger.warning('The big map does not open again')
+        return False
+
     def _teleport_state(self, teleport, centre=None):
         """
         Select a teleport on the big map and read its detail.
@@ -1150,11 +1190,14 @@ class BigMap(UI):
             return False
         if self.bigmap_zoom_changed():
             # The map opens at its own zoom, dragging the knob back is not as exact
-            self.ui_goto_main()
-            self.bigmap_scale = None
-            self.bigmap_plane_set(teleport.plane)
+            if not self.bigmap_reopen(teleport.plane):
+                return None
 
-        prior = self.bigmap_view_at(teleport.plane, centre) if centre is not None else None
+        prior = self.bigmap_on_teleport(teleport)
+        if prior is False:
+            return None
+        if prior is None and centre is not None:
+            prior = self.bigmap_view_at(teleport.plane, centre)
         selected = self._teleport_select(teleport, prior=prior)
         if selected is None:
             logger.warning(f'Teleport {teleport.cn}: the big map is not localised')
@@ -1193,11 +1236,11 @@ class BigMap(UI):
 
         Returns:
             bool: True if arrived on the world HUD at the landing point,
-                False if the teleport is locked: not activated, or not on the map yet
+                False if the teleport is locked: not activated, or not on the map yet, or if it cannot be told
 
         Pages:
             in: Any
-            out: page_main if True, page_bigmap if False
+            out: page_main if True, page_bigmap if False, any page if the big map did not open again
         """
         teleport = Teleport.find(teleport)
         logger.hr(f'Teleport {teleport.cn}', level=2)

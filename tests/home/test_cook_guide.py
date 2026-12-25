@@ -146,6 +146,9 @@ class Card(HomeCook):
     def panel_card(self, needs, quantity=True):
         return 0, [(owned, need) for owned, need in zip(self.cards[self.high][1], needs)]
 
+    def panel_material_stars(self, count):
+        return [0] * count
+
     def panel_set_quantity(self, n):
         self.amount = n
         return True

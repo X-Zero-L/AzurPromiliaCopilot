@@ -67,6 +67,18 @@ FORGE_START = Asset(
         ),
     )
 )
+# A star of the quality on the picture of an ingredient. On a dark picture (红茄酱) it scores 0.59, what is no star 0.45
+PANEL_MATERIAL_STAR = Asset(
+    path=_path_, name='PANEL_MATERIAL_STAR',
+    match=Template.match_template_luma,
+    similarity=0.52,
+    template=lambda: (
+        Template(
+            area=(887, 258, 894, 265), color=(173, 182, 184)
+            # source='~mill_card_corn.webp'
+        ),
+    )
+)
 # MIN of the quantity row of a production card; the card of a dish (烹饪锅) has it 12 px higher, the match tells where the row is
 PANEL_MIN = Asset(
     path=_path_, name='PANEL_MIN',

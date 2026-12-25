@@ -23,15 +23,15 @@ from module.config.portable import BUYING
 from module.config.texts import setting_name, task_name
 from module.error_zip import ErrorZip, error_header
 from module.exception import (
-    BrowserInUseError, CloudChannelError, EmulatorNotRunningError, FieldCombatBlockedError, GameBugError,
-    GameNotRunningError, GamePageUnknownError, GameStuckError, GameTooManyClickError, GuideWaitsError,
+    BrowserInUseError, ChestKeptError, CloudChannelError, EmulatorNotRunningError, FieldCombatBlockedError,
+    GameBugError, GameNotRunningError, GamePageUnknownError, GameStuckError, GameTooManyClickError, GuideWaitsError,
     NeedPlayerError, OtherDeviceError, RequestHumanTakeover, ScriptError, TaskStop)
 from module.explain import LANGS, explain
 from module.history import DayHistory
 from module.pause import (
     OUTAGE_GAP_MINUTES, RESET, RESTART_TASKS, SPENDING_TASKS, STOP_FAILURES, WAIT_MINUTES, FailureStreak, PauseRecord,
     apc_version)
-from module.turns import OPEN_ENDED, SHORT_SLICE_DELAY, SHORT_SLICE_SECONDS, Turn, TurnRecord, turn_keep_due
+from module.turns import BY_UNITS, OPEN_ENDED, SHORT_SLICE_DELAY, SHORT_SLICE_SECONDS, Turn, TurnRecord, turn_keep_due
 
 # Restarts of the game before one wait because the WhenTaskQueueEmpty task failed
 IDLE_RETRY = 2
@@ -219,7 +219,7 @@ class Scheduler(TaskEntryGenerated):
             self._pause_ended_by_player(task)
         self._task_error = None
         start = time.perf_counter()
-        turn = self.config.turn = Turn(task) if task in OPEN_ENDED else None
+        turn = self.config.turn = Turn(task) if task in OPEN_ENDED + BY_UNITS else None
         try:
             success = self._run_task_once(task)
         finally:
@@ -305,8 +305,8 @@ class Scheduler(TaskEntryGenerated):
             self._save_error_log()
             self._guide_waits()
             # Under a guide that waits for the player no X answers either, a restart leaves the page it is about
-            if not isinstance(
-                    self._task_error, (GameBugError, FieldCombatBlockedError, GuideWaitsError, OtherDeviceError)) \
+            if not isinstance(self._task_error, (
+                    GameBugError, FieldCombatBlockedError, ChestKeptError, GuideWaitsError, OtherDeviceError)) \
                     and self._rescue_game():
                 return False
             if isinstance(self._task_error, OtherDeviceError):

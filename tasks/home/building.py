@@ -17,7 +17,7 @@ from module.base.lang import game_lang
 from module.base.words import has_word
 from module.config.config_file import ConfigFile
 from module.ocr.ocr import Ocr
-from module.ui.draggable_list import DragList
+from module.ui.draggable_list import MOVE_MIN, DragList
 from tasks.base.page import page_home_building
 from tasks.home.base import HomeUI
 from tasks.home.keywords import HomeBuilding
@@ -332,6 +332,29 @@ def building_tile(box):
     return ClickButton((x1 - 12, y1 + 42, x1 + 178, y1 + 132), name='BUILDING_TILE')
 
 
+def tile_ribbons(ocr_results):
+    """
+    Args:
+        ocr_results (list[BoxedResult]): OCR_BUILDING_LIST.detect_and_ocr()
+
+    Returns:
+        list[tuple[HomeBuilding, tuple, bool]]: Building, box of its name, if its ribbon says 空闲中; of the tiles with
+            name and ribbon in view that say 空闲中 or 工作中
+    """
+    out = []
+    states = [(r.box, has_word(r.ocr_text, TILE_IDLE)) for r in ocr_results
+              if has_word(r.ocr_text, TILE_IDLE) or has_word(r.ocr_text, '工作中')]
+    for result in ocr_results:
+        building = OCR_BUILDING_LIST._match_result(result.ocr_text, [HomeBuilding])
+        if building is None:
+            continue
+        x, y = result.box[:2]
+        for box, idle in states:
+            if TILE_STATE[0] - 10 <= box[0] - x <= TILE_STATE[2] and TILE_STATE[1] <= box[1] - y <= TILE_STATE[3]:
+                out.append((building, tuple(result.box), idle))
+    return out
+
+
 def idle_gatherers(ocr_results):
     """
     Mines, orchards and the like whose ribbon says 空闲中: they have no queue that could be empty, so nobody works
@@ -343,17 +366,30 @@ def idle_gatherers(ocr_results):
     Returns:
         dict[int, bool]: HomeBuilding id -> if it is idle, of the gathering buildings with name and ribbon in view
     """
+    return {building.id: idle for building, _, idle in tile_ribbons(ocr_results)
+            if building.labor_places and not building.queues}
+
+
+def idle_stations(ocr_results, slots):
+    """
+    Args:
+        ocr_results (list[BoxedResult]): OCR_BUILDING_LIST.detect_and_ocr()
+        slots (dict[int, int]): NO.x -> HomeBuilding id, see BuildingLayoutRecord
+
+    Returns:
+        dict[int, bool]: HomeBuilding id -> if its queue is empty, of the buildings with a queue in view. Of several
+            copies the first of the list, that one the chores open
+    """
+    numbers = [(int(found.group(1)), result.box) for result in ocr_results
+               if (found := LABEL_NUMBER.match(result.ocr_text.replace(' ', '')))]
     out = {}
-    states = [(r.box, has_word(r.ocr_text, TILE_IDLE)) for r in ocr_results
-              if has_word(r.ocr_text, TILE_IDLE) or has_word(r.ocr_text, '工作中')]
-    for result in ocr_results:
-        building = OCR_BUILDING_LIST._match_result(result.ocr_text, [HomeBuilding])
-        if building is None or building.queues or not building.labor_places:
+    for building, box, idle in tile_ribbons(ocr_results):
+        if not building.queues:
             continue
-        x, y = result.box[:2]
-        for box, idle in states:
-            if TILE_STATE[0] - 10 <= box[0] - x <= TILE_STATE[2] and TILE_STATE[1] <= box[1] - y <= TILE_STATE[3]:
-                out[building.id] = idle
+        copies = sorted(no for no, ident in slots.items() if ident == building.id)
+        number = next((no for no, (x, y, *_) in numbers if abs(box[0] - x) <= 45 and 0 <= box[1] - y <= 45), 0)
+        if len(copies) == 1 or (copies and number == copies[0]):
+            out[building.id] = idle
     return out
 
 
@@ -409,6 +445,21 @@ def building_slots_from_ocr(ocr_results):
 
 
 class HomeBuildingList(HomeUI):
+    def building_list_seen(self, ocr_results):
+        """
+        A view of the list was read, whatever for: the daily look at the mines costs nothing when a chore passes them,
+        see HomeLabour.labour_watch().
+
+        Args:
+            ocr_results (list[BoxedResult]): OCR_BUILDING_LIST.detect_and_ocr()
+
+        Returns:
+            dict[int, bool]: See idle_gatherers()
+        """
+        states = idle_gatherers(ocr_results)
+        self.building_layout().note_gatherers(states)
+        return states
+
     def building_scroll(self, down=True):
         """
         Drag the building list by about two rows of tiles.
@@ -480,9 +531,13 @@ class HomeBuildingList(HomeUI):
                     return result.box[1] + rows * LIST_ROW_PITCH
         return None
 
-    def building_row(self, slot):
+    def building_row(self, slot, near=MOVE_MIN):
         """
         Show the row of a slot in the middle of the view, or as near to it as the ends of the list let it.
+
+        Args:
+            slot (int): NO.x
+            near (int): px from there that will do
 
         Returns:
             bool: If it is in view
@@ -494,7 +549,7 @@ class HomeBuildingList(HomeUI):
         if BUILDING_LIST_DRAG.offset is None:
             return False
         y = LIST_LABEL[1] + LIST_ROW_PITCH * ((slot - 1) // LIST_COLUMNS) - BUILDING_LIST_DRAG.offset
-        return BUILDING_LIST_DRAG.move(self, y - sum(TILE_LABEL_Y) // 2)
+        return BUILDING_LIST_DRAG.move(self, y - sum(TILE_LABEL_Y) // 2, near=near)
 
     def building_goto(self, building):
         """
@@ -639,9 +694,7 @@ class HomeBuildingList(HomeUI):
 
         def read():
             results = OCR_BUILDING_LIST.detect_and_ocr(self.device.image)
-            states = idle_gatherers(results)
-            idle.update(states)
-            layout.note_gatherers(states)
+            idle.update(self.building_list_seen(results))
             slotted, unslotted = building_slots_from_ocr(results)
             by_slot.update(slotted)
             for building in unslotted:
@@ -704,7 +757,7 @@ class HomeBuildingList(HomeUI):
             self.building_collect()
 
             def read():
-                layout.note_gatherers(idle_gatherers(OCR_BUILDING_LIST.detect_and_ocr(self.device.image)))
+                self.building_list_seen(OCR_BUILDING_LIST.detect_and_ocr(self.device.image))
                 return True if wanted and not wanted - set(layout.gatherers_today()) else None
 
             BUILDING_LIST_DRAG.insight(self, find=read)
@@ -800,8 +853,7 @@ class HomeBuildingList(HomeUI):
                 return sprite_hits, []
 
         ocr_results = OCR_BUILDING_LIST.detect_and_ocr(self.device.image)
-        # the daily look at the mines costs nothing when another chore passes them, see HomeLabour.labour_watch()
-        layout.note_gatherers(idle_gatherers(ocr_results))
+        self.building_list_seen(ocr_results)
 
         anchors = []
         raw_names = []

@@ -10,6 +10,7 @@ ShopStarTrack.ReturnGoods names other goods.
 from alasio.base.scheduler.task_entry import alasio_task
 from alasio.logger import logger
 
+from module.turns import turn_stopped
 from tasks.base.page import page_main
 from tasks.event.shop import EventShop
 from tasks.shop.clerk import plan_text
@@ -33,9 +34,9 @@ class Shop(MallShop, ShinyShop, EventShop):
         bought = []
         if conf.ShopCrisis.Enable:
             bought += self.mall_trade(Shop_502, conf.ShopCrisis)
-        if conf.ShopDusk.Enable:
+        if conf.ShopDusk.Enable and not turn_stopped(conf):
             bought += self.mall_trade(Shop_504, conf.ShopDusk)
-        if conf.ShopStarTrack.Enable:
+        if conf.ShopStarTrack.Enable and not turn_stopped(conf):
             named = conf.ShopStarTrack.ReturnGoods
             if named:
                 bought += self.mall_trade(Shop_401, conf.ShopStarTrack, filter_text=named, keep=None,
@@ -43,9 +44,9 @@ class Shop(MallShop, ShinyShop, EventShop):
             else:
                 logger.info(f'{Shop_401.cn}: the currency is kept for tickets, ShopStarTrack.ReturnGoods is empty')
             bought += self.mall_trade(Shop_402, conf.ShopStarTrack)
-        if conf.ShopShiny.Enable:
+        if conf.ShopShiny.Enable and not turn_stopped(conf):
             bought += self.shiny_trade(conf.ShopShiny)
-        if conf.ShopEvent.Enable:
+        if conf.ShopEvent.Enable and not turn_stopped(conf):
             bought += self.event_shop_trade(conf.ShopEvent)
         logger.attr('ShopBoughtAll', plan_text(bought))
         tickets = sum(n for goods, n in bought if goods_class(goods) == GACHA)

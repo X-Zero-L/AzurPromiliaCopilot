@@ -218,16 +218,57 @@ class TestReport:
             content = self._report(account)[1]
             assert ('危机讨伐：自动选关跳过了「外围清扫」、「机会难得」' in content) is told
 
+    def test_planned_gear_in_the_bag(self, account):
+        account.config.get_all_tasks = lambda: []
+        account.done(NOON)
+        loose = {'pieces': {'源千代': ['暗华缭乱', '散月之华']},
+                 'whole': {'damage': 1.02, 'who': '源千代', 'hp': 0.61, 'pieces': ['暗华缭乱', '散月之华']},
+                 'next': {'damage': 1.08, 'who': '源千代', 'hp': 1.0, 'pieces': ['暗华缭乱 +8'],
+                          'missing': {'普通的灵粹': 10}, 'unread': ['移形软壳']}}
+
+        def report(data, hours=0):
+            when = int((NOON + timedelta(hours=hours)).timestamp())
+            self._file(account, 'grow', {'time': when, 'short': [], 'loose': data})
+            return self._report(account)[1]
+
+        content = report(loose)
+        assert '背包里有规划的装备没穿（源千代：暗华缭乱、散月之华）' in content
+        assert '全队伤害约 ×1.02，源千代生命 ×0.61' in content
+        assert '下一步是暗华缭乱 +8：全队伤害约 ×1.08，还缺普通的灵粹 10、移形软壳（库存还没读到）' in content
+        assert '全额返还' in content
+        better = {'pieces': loose['pieces'], 'better': loose['next']}
+        assert '可以手动换上' in report(better) and '按规划穿戴' in report(better)
+        account.config.cross_set('Grow', 'Grow', 'GearEquip', 'plan')
+        assert '这次没换上' in report(better)
+        # Nothing known but that they are there
+        assert report({'pieces': loose['pieces']}).count('背包里有规划的装备没穿') == 1
+        # A run of days ago, and one that found nothing
+        assert '规划的装备' not in report(loose, hours=-48) and '规划的装备' not in report({})
+
+    def test_queued_kibo_is_ready(self, account):
+        account.config.get_all_tasks = lambda: []
+        account.done(NOON)
+        ready = [{'member': '源千代', 'kibo': '小黑小白', 'level': 80, 'current': '影蝠', 'current_level': 80}]
+        # the day of the run, a run of days ago, and TeamSet has swapped it since
+        for hours, queue, told in ((0, ready, True), (-48, ready, False), (0, [], False)):
+            when = int((NOON + timedelta(hours=hours)).timestamp())
+            self._file(account, 'grow', {'time': when, 'short': [], 'kibo': ready})
+            self._file(account, 'team', {'kibo_targets': queue})
+            assert ('给源千代准备的小黑小白已经升到 Lv80，可以换下影蝠了' in self._report(account)[1]) is told
+
     def test_stations_of_the_homestead(self, account):
         account.config.get_all_tasks = lambda: []
         account.done(NOON)
         stations = {'1': {'name': {'zh-CN': '磨坊', 'en-US': 'Mill'}, 'stopped_h': 3.5,
                           'causes': {'material': 2., 'not_visited': 1.5}},
-                    '2': {'name': '烹饪锅', 'stopped_h': 0.2, 'causes': {}}}
+                    '2': {'name': '烹饪锅', 'stopped_h': 0.2, 'causes': {}},
+                    '3': {'name': '料理铺', 'stopped_h': 9., 'causes': {'not_started': 9.}},
+                    '4': {'name': '元素石炉', 'stopped_h': 24., 'causes': {'not_used': 24.}}}
         with open(f'{account.folder}/{account.config.config_name}.home_loop.json', 'w', encoding='utf-8') as f:
             json.dump({'version': 1, 'days': {'2026-12-22': {'stations': stations, 'income': 326000}}}, f)
         content = self._report(account)[1]
         assert '磨坊停工 3.5 小时：缺材料' in content and '烹饪锅' not in content
+        assert '料理铺停工 9.0 小时：去过但没有开工' in content and '元素石炉' not in content
         assert '326,000' in content
 
     def test_home_income_beside_the_plan(self, account):

@@ -63,7 +63,7 @@ def test_run_order(monkeypatch, order, expected):
     from tasks.gather import gather
     calls = []
     config = SimpleNamespace(
-        config_name='template', task_delay=lambda **kwargs: None, task_call=lambda task: None,
+        config_name='template', task_delay=lambda **kwargs: None, task_call=lambda task, force_call=True: None,
         Gather=SimpleNamespace(Targets=('GatherItem_5003', 'GatherEgg', 'GatherCategory_1'), Order=order,
                                Planes=('MapPlane_100000',), TimeLimit=30, EggTimeLimit=10))
     monkeypatch.setattr(gather, 'home_coin_guide', lambda config: False)

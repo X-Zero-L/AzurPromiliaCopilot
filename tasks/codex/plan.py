@@ -12,7 +12,8 @@ card the account can spare, the strong ones stay for catching.
 from module.config.config_file import ConfigFile
 from tasks.codex.keywords import EggHatch
 from tasks.kibo.card import CARDS
-from tasks.kibo.keywords import KiboSpecies
+from tasks.kibo.keywords import KiboEgg, KiboSpecies
+from tasks.map.route.extra import regional_egg_chances
 
 # A species whose labour score can reach this is worth more rolls (the economy's wanted list: 50-75 ranges)
 LABOUR_WANTED = 50
@@ -75,7 +76,33 @@ def labour_need(species, order=LABOUR_PRIORITY):
     return min(places, default=len(order))
 
 
-def egg_rank(egg, record, order=LABOUR_PRIORITY, priority=None):
+def egg_gains(gains):
+    """
+    What a random egg is expected to bring for 星结奇波 of 探索度, where a hatched kibo counts like a caught one.
+
+    Args:
+        gains (dict[int, float]): KiboSpecies id of a species never star-linked -> worth of its first star-link
+
+    Returns:
+        dict[int, float]: KiboEgg id -> expected worth, only eggs that have one. Eggs of one name have the same: nothing
+            on its card tells if a 普通奇波蛋·冰 is of 新芽山谷 or of 弗利斯城邦
+    """
+    single = {}
+    for species, gain in gains.items():
+        for egg, chance in regional_egg_chances(species):
+            single[egg] = single.get(egg, 0.) + chance * gain
+    alike = {}
+    for egg in KiboEgg.instances.values():
+        alike.setdefault(egg.cn, []).append(egg.id)
+    out = {}
+    for eggs in alike.values():
+        mean = sum(single.get(egg, 0.) for egg in eggs) / len(eggs)
+        if mean:
+            out.update(dict.fromkeys(eggs, mean))
+    return out
+
+
+def egg_rank(egg, record, order=LABOUR_PRIORITY, priority=None, gains=None):
     """
     Sort key of an egg in the hatchery, the smallest first:
     1. eggs that always hatch a species the codex lacks, the larger the share of such species the earlier;
@@ -83,13 +110,15 @@ def egg_rank(egg, record, order=LABOUR_PRIORITY, priority=None):
        while keeping `tier == 0` for codex-completing sure eggs;
     3. eggs that always hatch a species with a strong labour score (LABOUR_WANTED), the best score first;
     4. other named eggs, then eggs with a hint or a pity count of a species (闪耀的奇波蛋·火: 似乎含有青华幼狐);
-    5. random eggs; a rarer egg first, it rolls better talents (pet_builder).
+    5. random eggs; a rarer egg first, it rolls better talents (pet_builder);
+    6. of equal ones the egg more likely to hatch a species the 探索度 still wants (`gains`).
 
     Args:
         egg (KiboEgg):
         record (CodexRecord | None):
         order (tuple[int, ...]): Work types by need, labour_order(), breaks ties of equal scores
         priority (dict[int, float] | None): Optional KiboPlanner egg priority bonuses
+        gains (dict[int, float] | None): egg_gains()
 
     Returns:
         tuple:
@@ -114,11 +143,12 @@ def egg_rank(egg, record, order=LABOUR_PRIORITY, priority=None):
         tier = 3
     else:
         tier = 4
+    gain = gains.get(egg.id, 0.) if gains else 0.
     if priority is None:
-        return tier, -missing, -labour, need, -egg.rarity, egg.id
+        return tier, -missing, -labour, need, -egg.rarity, -gain, egg.id
     bonus = float(priority.get(egg.id, 0.0)) if priority else 0.0
     eff_tier = 0 if tier == 0 else (0.5 if bonus > 0 else tier)
-    return eff_tier, -bonus, -missing, -labour, need, -egg.rarity, egg.id
+    return eff_tier, -bonus, -missing, -labour, need, -egg.rarity, -gain, egg.id
 
 
 def hatch_card(cards, reserve):

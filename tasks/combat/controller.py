@@ -575,7 +575,7 @@ class CombatController:
     control_record_ocr = False
     # Optional declarative YAML/JSON rotation profile (None keeps the default kit/generic controller 100% unchanged)
     control_rotation = None
-    # True to dodge an enemy's attack at its wind-up ring / cross (technique.wind_up, a 完美闪避 when sent at once,
+    # True to dodge an enemy's attack at its wind-up ring / cross (wind_up.py, a 完美闪避 when sent at once,
     # live 12-17) and to tap 星结合击 when the kibo's joint button shows (the stance gauge at a joint point). Off by
     # default, a task whose fights are timed turns them on (日渡尘影)
     control_wind_up = False
@@ -1069,12 +1069,13 @@ class CombatController:
     Inputs
     """
 
-    def control_tap(self, button):
+    def control_tap(self, button, wait_ms=0):
         """
         One short tap in the middle of a button, the finger of taps: 40 ms down, no wait after it
 
         Args:
             button (ClickButton | tuple[int, int]): A button, or a point
+            wait_ms (int): Milliseconds before the tap, on the device
         """
         if isinstance(button, tuple):
             x, y = button
@@ -1082,6 +1083,8 @@ class CombatController:
             x1, y1, x2, y2 = button.button
             x, y = (x1 + x2) // 2, (y1 + y2) // 2
         builder = TouchBuilder(self.device, contact=0)
+        if wait_ms:
+            builder.wait(wait_ms)
         builder.down(x, y).commit().wait(TAP_DOWN_MS)
         builder.up().commit()
         builder.send()
@@ -1690,25 +1693,26 @@ class CombatController:
 
     def _control_wind_up(self, now):
         """
-        An enemy's attack to dodge by its wind-up: its red ring small on the enemy or its cross flashing, the dodge at
-        once (tasks/combat/technique.py wind_up). One dodge a wind-up.
+        An enemy's attack to dodge by its wind-up, a red ring or a cross (tasks/combat/wind_up.py): at once, for a large
+        ring when it will be small. One dodge a wind-up.
 
         Returns:
             bool: If the dodge was sent
         """
-        from tasks.combat.technique import RING_REST, wind_up
+        from tasks.combat.technique import RING_REST
+        from tasks.combat.wind_up import wind_up
         if now - self._control_wind_up_at < RING_REST:
             return False
-        stage = wind_up(self.device.image, color='red')
-        if stage not in ('cross', 'ring'):
+        found = wind_up(self.device.image, color='red')
+        if not found.stage:
             return False
         from tasks.combat.field import FIGHT_EVADE
         self._control_wind_up_at = now
         self._control_evade_until = now + TELEGRAPH_EVADE_COOLDOWN
         self._control_last_evade_at = now
-        logger.info(f'Wind-up {stage}: dodge')
+        logger.info(f'Wind-up {found.stage} {found.radius}: dodge in {found.lead_ms} ms')
         self.control_release()
-        self.control_tap(FIGHT_EVADE)
+        self.control_tap(FIGHT_EVADE, wait_ms=found.lead_ms)
         return True
 
     def control_step(self, bars, approach=False, throttle=False, no_burst=False):

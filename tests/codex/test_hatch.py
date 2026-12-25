@@ -1,3 +1,4 @@
+import pytest
 from alasio.testing.screenshot import image
 
 from assets.home.hatch.asset import HATCH_CARD_SHORT, HATCH_CARDS_CHECK, HATCH_CARDS_USE, HATCH_START
@@ -7,6 +8,7 @@ from tasks.codex.record import CodexRecord
 from tasks.home.hatch import OCR_CARD_NAME, card_tile, egg_candidates
 from tasks.home.home import HomeHatchTask
 from tasks.kibo.card import CARDS
+from tasks.kibo.catch_record import KiboCatchRecord
 from tasks.kibo.keywords import KiboEgg
 
 
@@ -180,6 +182,26 @@ class TestCardChooser:
 
 
 class TestShowcase:
+    @pytest.fixture(autouse=True)
+    def catches(self, tmp_path, monkeypatch):
+        load = classmethod(lambda cls, config: cls(ConfigFile('apc', 'kibo_catch', folder=str(tmp_path))))
+        monkeypatch.setattr(KiboCatchRecord, 'for_config', load)
+        return lambda: KiboCatchRecord.for_config(None)
+
+    @image('home/hatch_showcase.webp')
+    def test_a_hatch_counts_as_a_catch(self, main: HomeHatchTask, tmp_path, catches):
+        main._hatch_codex = codex(tmp_path, collected=[500156])
+        # Never read: its codex page will say it, a one would hide the others
+        main.hatch_showcase_note()
+        assert catches().counts == {}
+        record = catches()
+        record.set(500156, 3)
+        record.save()
+        for count in (4, 4):
+            # The last one takes a number that was read
+            main.hatch_showcase_note()
+            assert catches().count(500156) == count
+
     @image('home/hatch_showcase.webp')
     def test_note(self, main: HomeHatchTask, tmp_path):
         record = codex(tmp_path, collected=[500258])

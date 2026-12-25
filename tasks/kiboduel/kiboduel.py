@@ -9,6 +9,7 @@ from assets.kiboduel.asset import (
     DUEL_ROW, DUEL_VICTORY)
 from module.base.lang import game_lang
 from module.exception import SCHEDULER_ERRORS
+from module.turns import turn_stopped
 from tasks.base.page import page_duel_editor, page_duel_prep
 from tasks.daily.calls import quests_call
 from tasks.kiboduel.duel import CHASE_WAIT, MAP_AREAS, ROW_OPEN
@@ -465,7 +466,8 @@ class KiboDuel(DuelMaster):
                 break
             record.lost(stage, sum(self.duel_deck))
             # Not parked for ever with a deck that was not read, its power is 0
-            if not result or record.parked(stage) or joined >= DUELS_PER_VISIT or not self.duel_retry():
+            if not result or record.parked(stage) or joined >= DUELS_PER_VISIT or turn_stopped(self.config) \
+                    or not self.duel_retry():
                 result = result or 'failed'
                 break
         return result, joined
@@ -677,6 +679,8 @@ class KiboDuel(DuelMaster):
         skip = set()
         missed = {}
         for _ in range(CHALLENGES_PER_RUN):
+            if turn_stopped(self.config):
+                break
             if not self.duel_map_open():
                 break
             if not self.duel_map_panel_close() and not self.duel_map_open():
@@ -856,6 +860,8 @@ class KiboDuel(DuelMaster):
                         logger.info(f'Duel lesson {card.name} not cleared after {record.lesson_tries[card.name]} '
                                     f'starts, tried again {f"in {days} days" if days else "on a later day"}')
                 break
+            if turn_stopped(self.config):
+                break
             card = next(card for card in left if card.name == name)
             record.lesson_start(card.name)
             logger.info(f'Duel lesson {card.name}, try {record.lesson_tries[card.name]}')
@@ -885,7 +891,7 @@ class KiboDuel(DuelMaster):
             done += self.duel_challenges()
         need = self.duel_need()
         forfeits = 0
-        while forfeits < need:
+        while forfeits < need and not turn_stopped(self.config):
             if self.duel_leftover():
                 pass
             elif not self.duel_once():
@@ -906,5 +912,5 @@ class KiboDuel(DuelMaster):
             # After the duels of the day and the next run is set: a lesson may crash the game, the way to the duelists
             # is not made again for it (12-24)
             record = DuelRecord.for_config(self.config)
-            if not record.lessons:
+            if not record.lessons and not turn_stopped(self.config):
                 self.duel_lessons(record)

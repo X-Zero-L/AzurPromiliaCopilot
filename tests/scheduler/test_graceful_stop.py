@@ -7,7 +7,6 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
-from alasio.backend.worker.bridge import BackendBridge
 from alasio.base.timer import Timer, getnow
 from alasio.ext import env
 from alasio.ext.path import PathStr
@@ -26,14 +25,6 @@ from tests.stroll.test_task import fake as stroll_fake  # noqa: F401
 PLANES = [100000, 101000]
 
 
-@pytest.fixture
-def stopping():
-    event = BackendBridge().scheduler_stopping
-    event.clear()
-    yield event
-    event.clear()
-
-
 @pytest.fixture(autouse=True)
 def project(tmp_path, monkeypatch):
     # The records go to the test's folder, the maps come from the project
@@ -41,13 +32,6 @@ def project(tmp_path, monkeypatch):
     monkeypatch.setattr(env, 'PROJECT_ROOT', PathStr.new(str(tmp_path)))
     record = RouteRecord(ConfigFile('apc', 'route', folder=str(tmp_path)))
     monkeypatch.setattr(RouteRecord, 'for_config', classmethod(lambda cls, name: record))
-
-
-@pytest.fixture
-def logs(monkeypatch):
-    lines = []
-    monkeypatch.setattr('module.turns.logger', SimpleNamespace(info=lines.append))
-    return lines
 
 
 class Work:
@@ -430,7 +414,7 @@ class TestScheduler:
             assert config.turn is None and not turn_stopped(config)
             config.task_delay(server_update=True)
 
-        assert self.run('Dungeon', run, monkeypatch) > 60
+        assert self.run('Freebies', run, monkeypatch) > 60
 
     def test_done_before_the_stop_was_seen(self, stopping, monkeypatch):
         """The stop came with the last chest: the task is done, not one more run"""

@@ -364,7 +364,7 @@
         "arg": "Mode",
         "dt": "select",
         "value": "off",
-        "option": ["off", "dry_run"]
+        "option": ["off", "dry_run", "run"]
       }
     }
   },

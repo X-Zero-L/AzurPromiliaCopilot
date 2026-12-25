@@ -387,5 +387,5 @@ class Gather(World, GatherInteract):
         if eggs:
             # New eggs for the hatchery (HomeHatch)
             logger.attr('GatherEggs', eggs)
-            self.config.task_call('Home')
+            self.config.task_call('Home', force_call=False)
         self.config.task_delay(server_update=True)

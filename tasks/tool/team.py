@@ -1551,4 +1551,4 @@ class TeamSet(World):
         self.team_activate_policy(cfg.ActiveSquad, planned, roster)
         self.ui_goto_main()
         if done:
-            self.config.task_call('Planner')
+            self.config.task_call('Planner', force_call=False)

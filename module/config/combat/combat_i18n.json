@@ -1689,15 +1689,15 @@
     "ClearsPerBoss": {
       "zh-CN": {
         "name": "每只每天次数",
-        "help": "每只野外首领每天打几次（1～5，游戏上限 5 次；默认 1 次只打首轮高出率，想打满微粒和素材可调到 5）"
+        "help": "每只野外首领每天打几次（1～5，游戏上限 5 次；默认 1 次只打首轮高出率，想打满微粒和素材可调到 5）。你自己打掉的也算在内"
       },
       "en-US": {
         "name": "Clears Per Boss",
-        "help": "Daily clears per boss (1-5, game cap is 5; default 1 covers the high-odds first round, set 5 for full particle and material drops)"
+        "help": "Daily clears per boss (1-5, game cap is 5; default 1 covers the high-odds first round, set 5 for full particle and material drops). Your own kills count too"
       },
       "ja-JP": {
         "name": "1体あたりの日次回数",
-        "help": "各ボスを1日に何回倒すか（1〜5、上限5回。初期値1は1周目の高確率枠向け、素材や微粒子を集め切る場合は5に設定）。"
+        "help": "各ボスを1日に何回倒すか（1〜5、上限5回。初期値1は1周目の高確率枠向け、素材や微粒子を集め切る場合は5に設定）。手動で倒した分も回数に含まれます。"
       }
     },
     "Action": {

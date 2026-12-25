@@ -737,6 +737,7 @@ class TestFight:
     def test_deck_never_read(self):
         # Its power stays 0, a loss with it does not park the duel
         main = KiboDuel.__new__(KiboDuel)
+        main.config = SimpleNamespace(turn=None)
         main.duel_deck, retries = [], []
         main.duel_play = lambda: 'defeat'
         main.duel_joined = lambda: None

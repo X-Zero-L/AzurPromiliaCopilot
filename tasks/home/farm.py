@@ -13,7 +13,7 @@ from module.base.button import ClickButton, get_button
 from module.config.config_file import ConfigFile
 from module.ocr.ocr import Digit, Ocr
 from tasks.base.page import page_home_farm, page_home_seed
-from tasks.home.base import GUIDE_GOLD_LEVEL, home_coin_guide, known_player_level
+from tasks.home.base import GUIDE_GOLD_LEVEL, home_coin_guide, home_loop_leads, known_player_level
 from tasks.home.keywords import HomeSeed, HomeSellPrice
 from tasks.home.needs import needs_load
 from tasks.home.seed_shop import (
@@ -216,14 +216,18 @@ def plan_seeds(stock, queued, plots, hours, demand, reserve, free_slots, filler=
 
 def farm_demand(config):
     """
-    Crops the homestead is short of, from the needs file (tasks/home/needs.py).
+    Crops the homestead is short of, from the needs file (tasks/home/needs.py), and what the plan of 家园循环模式 takes.
 
     Returns:
         dict[int, int]: Crop item id -> amount
     """
     crops = {seed_crop(seed)[0] for seed in HomeSeed.all() if seed_crop(seed)}
-    return {ident: amount for (table, ident), amount in needs_load(config).items()
-            if table == 'common_item' and ident in crops}
+    needs, planned = needs_load(config), needs_load(config, 'crops')
+    if planned and home_loop_leads(config):
+        # the goods of an open order are in both
+        for ref, amount in planned.items():
+            needs[ref] = max(needs.get(ref, 0), amount)
+    return {ident: amount for (table, ident), amount in needs.items() if table == 'common_item' and ident in crops}
 
 
 def seed_item(seed):

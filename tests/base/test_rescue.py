@@ -7,7 +7,7 @@ from alasio.testing.screenshot import image
 
 from module.base.lang import set_game_lang
 from module.exception import (
-    FieldCombatBlockedError, GameBugError, GameNotRunningError, GameStuckError, GameTooManyClickError)
+    ChestKeptError, FieldCombatBlockedError, GameBugError, GameNotRunningError, GameStuckError, GameTooManyClickError)
 from module.main import Scheduler, upstream
 from tasks.base import rescue
 from tasks.base.rescue import RESCUE_BACK_LIMIT, RESCUE_STEP_LIMIT, is_blank_hint
@@ -216,6 +216,8 @@ class TestScheduler:
         (GameStuckError('Wait too long'), GameNotRunningError('gone'), ['RestartGame']),
         # a fight that can not be left, and a bug the game reports itself, end with a restart only
         (FieldCombatBlockedError('Menu entry still blocked'), True, ['RestartGame']),
+        # The known way out of its popup is 不领取结算, that asks again
+        (ChestKeptError('The chest of a stage not known to be won before is left'), True, ['RestartGame']),
         (GameBugError('bug'), True, ['RestartGame']),
     ])
     def test_restart(self, monkeypatch, error, rescued, called):

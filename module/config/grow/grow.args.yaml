@@ -2,20 +2,23 @@ Grow:
   args:
     # The activity quests 提升1次角色等级 / 灵子等级 / 奇波等级: one cheap level-up of each a day
     DailyQuest: true
-    # Level the commission team, weakest member first, towards the highest member and the content the config runs
+    # Level the characters of the team, the weakest first, towards the target level
     TeamLevel: true
-    # Level the kibo of the team members, the lowest first, towards the highest one, with 星语果
+    # Level the kibo of the team members, the lowest first, towards the target level, with 星语果
     TeamKibo: true
     # Then the kibo on TeamSet's leveling queue (the guide's pick waiting below the level of the kibo it is to
-    # replace), raised from 奇波小屋 to that level with the same fruit rules
+    # replace), raised from 奇波小屋 to that level with the same fruit rules, one for the current team to the target level
+    # of the team's kibo. The kibo it is to replace is fed after it
     QueueKibo: true
     # Each piece of gear of the team raised with its materials and 尤尼, after GearEquip
     TeamGear: false
     # 一键装备 before that. empty: only a member with an empty slot; one_key: every member each run; keep: never.
-    # 一键装备 looks at the numbers of each piece alone, it breaks sets and picks weapons of a foreign element
+    # 一键装备 looks at the numbers of each piece alone, it breaks sets and picks weapons of a foreign element.
+    # plan: as empty, then the pieces of the gear plan (tasks/planner/gear.py) that lie in the bag, over others too,
+    # where the squad is no weaker for it by calculation (tasks/planner/gear_value.py)
     GearEquip:
       value: empty
-      option: [ empty, one_key, keep ]
+      option: [ empty, plan, one_key, keep ]
     # guide: weapon, 头饰 and 手饰 of the damage dealer and the 手饰 of the others to +8, the damage dealer's to +12,
     # then the rest, and pieces the recommended set replaces only to +5 / +8; all: every piece to its end, one after
     # the other. The Planner counts and farms in the same order
@@ -31,10 +34,15 @@ Grow:
     TeamRankUp: false
     # The ranks that take a boss material too (VI to VII and on)
     RankUpBoss: false
-    # Level the team is raised to, 0: automatic (highest member, recommended level of the configured stages)
+    # Level the characters and the kibo of the team are raised to, 0: automatic, see TargetAuto
     TargetLevel:
       value: 0
       range: 0~100
+    # Automatic is: content: the highest member or the recommended level of the configured stages, whichever is higher;
+    # cap: as far as the 星识等级 allows, what the Planner counts with too
+    TargetAuto:
+      value: content
+      option: [ content, cap ]
     # Kept of each 星脉结晶 (characters, 灵子) and of each 星语果 (kibo)
     CrystalReserve:
       value: 2

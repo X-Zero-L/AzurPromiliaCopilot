@@ -4,7 +4,9 @@ What the homestead is short of, config/<config>.needs.json through ConfigFile:
     {"version": 1, "time": 1796172000,
      "items": {"common_item:303000": 40},          # the sum of the sources, read by Gather (tasks/gather/needs.py)
      "sources": {"home": {...}, "orders": {...}},  # the part of each task: Home (buildings, forge), HomeProduce
-     "make": {"common_item:353016": 30}}           # products the forge lacks, made by HomeProduce
+     "make": {"common_item:353016": 30},           # products the forge lacks, made by HomeProduce
+     "crops": {"common_item:400101": 520}}         # what 家园循环模式 wants sown, read by HomeFarm alone: WorldShop
+                                                   # buys and Gather collects what is in "items"
 
 Keys are "<table>:<id>", values amounts. Each task writes its own source; the other sources stay.
 """
@@ -36,7 +38,8 @@ def needs_load(config, part='items'):
     """
     Args:
         config (Config):
-        part (str): 'items' for everything short, 'make' for lacking products, 'reserve' for Priority 1 totals
+        part (str): 'items' for everything short, 'make' for lacking products, 'reserve' for Priority 1 totals,
+            'crops' for what the home loop wants sown
 
     Returns:
         dict[tuple[str, int], int]: (table, id) -> amount, {} without a file
@@ -52,7 +55,7 @@ def needs_load(config, part='items'):
     return out
 
 
-def needs_save(config, source, short, make=None, reserve=None):
+def needs_save(config, source, short, make=None, reserve=None, crops=None):
     """
     Write the part of a task, the parts of the others stay.
 
@@ -62,6 +65,7 @@ def needs_save(config, source, short, make=None, reserve=None):
         short (dict[tuple[str, int], int]): (table, id) -> amount short
         make (dict[tuple[str, int], int] | None): Products the forge/construct lack, None to keep existing
         reserve (dict[tuple[str, int], int] | None): Total quantities reserved for forge/construct, None to keep
+        crops (dict[tuple[str, int], int] | None): What the home loop wants sown, None to keep
     """
     if config.is_template_config:
         return
@@ -81,4 +85,9 @@ def needs_save(config, source, short, make=None, reserve=None):
         reserve = data.get('reserve', {})
     else:
         reserve = {needs_key(ref): int(n) for ref, n in sorted(reserve.items()) if n > 0}
-    file.save({'time': int(time.time()), 'items': items, 'sources': sources, 'make': make, 'reserve': reserve})
+    if crops is None:
+        crops = data.get('crops', {})
+    else:
+        crops = {needs_key(ref): int(n) for ref, n in sorted(crops.items()) if n > 0}
+    file.save({'time': int(time.time()), 'items': items, 'sources': sources, 'make': make, 'reserve': reserve,
+               'crops': crops})

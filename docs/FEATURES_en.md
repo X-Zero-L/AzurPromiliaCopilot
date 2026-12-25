@@ -45,7 +45,7 @@ What each task does, which setting decides, and whether it is on by default, in 
 **Taking Turns**
 - Exploration, gathering, field chests, particles, the map stroll, kibo farming and the side quests have no fixed end. They take turns once everything else is done. "Share of World Exploration" sets how much more time exploration gets.
 - The main story comes last.
-- When you press stop, these tasks and the main story finish only the step they are at (one spot, one fight) instead of the rest of their time, and go on after the next start. Other tasks run to their end first.
+- When you press stop, these tasks and the main story finish only the step they are at (one spot, one fight) instead of the rest of their time, and go on after the next start. So do the longer daily tasks (kibo duels, commissions, crisis hunts, the abyss, training, growth, affinity, shops, home): they stop after the fight, character or shop they are at. Other tasks run to their end first.
 
 **Notifications** (nothing is sent until you choose a Channel)
 - Bark, ServerChan, PushPlus, WeCom, DingTalk, Lark, Telegram, Discord and ntfy. Start sends a test message.
@@ -104,7 +104,7 @@ What each task does, which setting decides, and whether it is on by default, in 
 - Normal potions (原初水滴) are not used by default. You can allow them when stamina is short and set how many to keep.
 
 **Weekly Remnant, Crisis**
-- Weekly Remnant claims its 3 rewards a week, with the boss chosen by the growth plan.
+- Weekly Remnant claims its 3 rewards a week, with the boss chosen by the growth plan. If a character was waiting for that boss material, its rank rises the same day (with both rank-up settings on).
 - Crisis plays the highest tier the team wins, stages not cleared yet first. In 12 stages the way between the waves is not proven yet (such as 外围清扫): auto leaves them out and the daily report says so, choose one by hand to try it. Turn on "First Clears of Lower Tiers" to do those of the lower tiers too.
 - Crisis uses up its keys within the week by default. To save keys, set "Use of the Keys" to fixed runs.
 
@@ -122,7 +122,7 @@ What each task does, which setting decides, and whether it is on by default, in 
 - The game raises the map level afterwards. By default APC sets it back.
 
 **World Bosses** (off by default)
-- Fights the 7 bosses of the open world every day, once each by default and up to 5 times ("Clears Per Boss"). The count is shared with Kibo Star-Link.
+- Fights the 7 bosses of the open world every day, once each by default and up to 5 times ("Clears Per Boss"). The count is shared with Kibo Star-Link, and your own kills count too.
 - Defeats them, or weakens and star-links them until it has enough of a kind, or only looks for special ones.
 - A special one is never attacked: APC leaves and sends a screenshot.
 - A boss that beats the team is left for the day, after two such days for a week. Bosses the story still closes off are skipped.
@@ -183,7 +183,7 @@ APC visits the homestead every few hours ("Run interval", 4 by default) and does
 
 **Cooking pot, Mill, Hatchery**
 - The pot cooks the chosen recipe up to the target stock. The mill makes the flour and salt cooking needs, then grinds spare crops, keeping "Crops kept" of each.
-- The hatchery starts with species your codex lacks, then those best at homestead work. Each egg takes the cheapest white, green or blue card, and at least 20 of each kind are kept.
+- The hatchery starts with species your codex lacks, then those best at homestead work; of otherwise equal eggs, the one more likely to hatch a kibo the exploration panel still lacks. Each egg takes the cheapest white, green or blue card, and at least 20 of each kind are kept.
 
 **Homestead coin guide** (off by default)
 - Plants, mills and produces to earn homestead coins with gold dishes instead.
@@ -191,9 +191,11 @@ APC visits the homestead every few hours ("Run interval", 4 by default) and does
 - "Sell boosted finished goods" is a switch of its own, off by default, and only works in this mode.
 
 **Homestead loop mode** (in development, off by default)
-- Only a "Dry run" for now: after each homestead task the log says how long each building runs and what it will lack first. It also counts the hours buildings stood still each day, and what orders and sales paid.
+- "Dry run": after each homestead task the log says how long each building runs and what it will lack first. It also counts the hours buildings stood still each day, and what orders and sales paid.
 - It also names a mine without a kibo and what that costs a day. The daily report shows the real income beside the planned one.
-- It clicks and spends nothing. The homestead tasks and the coin guide run as before.
+- A dry run clicks and spends nothing. The homestead tasks and the coin guide run as before.
+- "Run" (experimental, not yet tested in the game): rows left free by orders, star bond cards and saddles are filled by the plan of the day; cooking and milling follow it as well. With "Sell boosted finished goods" on, handicrafts and gold dishes are sold by it too.
+- Farming and feeding stay with the mode you use now.
 
 **Sell the goods only for sale** (off by default)
 - Sells mutated crops that cannot be eaten. Does not need the coin guide.
@@ -241,9 +243,9 @@ APC visits the homestead every few hours ("Run interval", 4 by default) and does
 
 - When an off-color, flash or star-color kibo is within 35 m (100 m on the mount, with a smaller icon), the game shows a coloured kibo icon with its distance. Every open-world task watches for it while walking and fighting, and stops attacking when it shows.
 - For each of the three you choose "Catch it" (default), "Only notify" or "Stop and wait for me". "Catch it" walks there, throws star-link cards only, never attacks, then goes on with the task.
-- Close by and in a fight the icon gives way to the word SPECIAL above the kibo. APC knows both, and throws only while it sees one of them above the crosshair, so that no good card goes to an ordinary kibo next to it. It keeps trying while the kibo is there, by default for up to 15 minutes and 15 cards (both can be changed), or down to the cards you keep.
+- Close by and in a fight the icon gives way to the word SPECIAL above the kibo. APC knows both, and throws only while it sees one of them above the crosshair, so that no good card goes to an ordinary kibo next to it. It keeps trying while the kibo is there, by default for up to 15 minutes and 15 cards (both can be changed, 0 is no limit), or down to the cards you keep. Without a time limit it also leaves after 12 rounds in a row without a card used up, for a stop, and 10 minutes before the daily reset.
 - The place of one that was not caught is kept, also after a failed task or a restart of the game: the next task that teleports goes back to it first. Up to 3 tries within a day, at least 10 minutes apart. It ends when the kibo is caught or not seen at its place any more, or when your card limits stopped the catch. Two were still there after a restart and were caught 34 and 70 minutes after they were seen; how long they stay at most is not known.
-- You can set which cards to use and how many of each to keep. The 幻彩 card is never used. It flies or teleports to one on another level, such as a floating island. One that flies too high to reach is reported to you with distance and direction, and tried only once more.
+- You can set which cards to use and how many of each to keep. The 幻彩 card is never used: each card is told by its picture, and a last one that is not recognised is not thrown. It flies or teleports to one on another level, such as a floating island. One that flies too high to reach is reported to you with distance and direction, and tried only once more.
 - During a boss fight the game hides the icon, and it shows again afterwards. When farming a boss, APC waits a few seconds after each one, looks again, and deals with a special kibo first.
 - For rare kibo (珍迹) the default is "Only notify". "Weaken, then catch" looks at the success rate first and throws at once if it is high enough; only if not, it hits the kibo lightly. It can die this way, and then it is gone.
 - A flash kibo most likely shows its plain name, so the name does not give it away. "Enemies that cannot be told apart" decides what to do, for every fight in the open world.
@@ -261,13 +263,16 @@ APC visits the homestead every few hours ("Run interval", 4 by default) and does
 - With "Farm Action" set to "Shiny hunt", the four butterfly species are cleared when they are surely plain, so they respawn. Everything else is caught with cards.
 - With "Cheapest" as the card, a better one is used when the success rate is too low, up to blue.
 - "Card Reserve" of each card is kept. Catching stops when cards run short or the kibo box is full.
+- Before going to a boss, APC reads on the big map how many fights are left today, so your own kills count too. A boss with none left is skipped for the day. The particle sweep and Field Elites do the same.
 - From a special boss APC retreats at once and tells you. It can also be set to throw cards only.
 
 **Kibo Collection** (off by default)
 - Star-links every species once, then up to five of each (the first five pay 星识经验). For the exploration panel alone, set Catches per Species to 1.
-- Hatched or evolved kibo do not count as star-linked. The first run reads the count of each species from the codex, about 10 seconds each.
-- Goes first where the most species never star-linked are for the least travel. On the way it only hits back at enemies it can confirm as ordinary.
+- A hatched kibo counts as one star-link of its species; whether an evolved one does is not known yet. The first run reads the count of each species from the codex, about 10 seconds each.
+- Goes first where the most species never star-linked are for the least travel, those that raise 探索度 most before others. On the way it only hits back at enemies it can confirm as ordinary.
+- While wild kibo eggs can still hatch a species never star-linked, it picks up those close to a stop, and the others in the time left ("Pick Up Wild Kibo Eggs", can be turned off).
 - Keeps 20 cards of each kind by default. Once done it stays home; what is left and why is in the log.
+- Kibo far too strong for your team are left until it has grown or the map level is lower.
 - Leaves out species that are only a world boss, and 珍迹 kibo.
 
 **Rare Kibo (珍迹)**
@@ -308,9 +313,10 @@ APC visits the homestead every few hours ("Run interval", 4 by default) and does
 - When the gear or runes of a character, or the bag, could not be read in full, the select boxes concerned wait. "Boxes: not read" on the Overview and on the page of the task names who and which piece. For what ranks after a member of the next team that was not read they wait as long as that takes; making runes waits 3 days at most.
 
 **Growth** (off by default, spends experience items and 尤尼)
-- Levels one character, one 灵子 and one kibo a day for the activity quests, then raises the characters and kibo of the team that lag behind.
+- Levels one character, one 灵子 and one kibo a day for the activity quests, then raises the characters and kibo of the team to the target level, the lowest first. Automatic aims for the recommended level of your stages (default) or for the current level cap.
 - Gear, 灵子 and 星赐 have their own switches, all off by default. 星赐 gives the runes of the current rank only. While one of them is not in the bag it gives none and never presses the game's button 补齐材料; the log names the rune. With "Team 临阶" also on, a character with all five runes rises to the next rank, its reward is claimed and the next runes follow. This cannot be undone and spends 尤尼 and boss materials. Ranks after VI also take boss materials, spent only with "临阶 with Boss Materials" on.
 - Gear is raised in the order guides advise: weapon, earring and ring of the damage dealer and the rings of the others first, the rest later. Pieces the recommended set will replace are not raised all the way. The growth plan gathers materials in the same order.
+- With 一键装备 set to "Wear the plan", team members put on recommended pieces from the bag when, by calculation, the squad is no weaker for it. A set taken off goes to the member who can use it. This costs nothing, never takes a piece somebody wears and never smelts. By default nothing is changed; the daily report names the pieces left in the bag, roughly what they would bring and which materials are missing.
 - Always keeps the amounts you set.
 
 **Kibo Plan**

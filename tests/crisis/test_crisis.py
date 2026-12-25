@@ -23,8 +23,11 @@ class TestCrisis:
         assert main.crisis_tier_selected() == 'III'
         assert 'II' in main.crisis_tiers()
         main.crisis_stage = CrisisStage.find('CrisisStage_10302')
+        # One frame: the list stands still
+        main.crisis_rows_still = True
         assert main.crisis_stage_set(main.crisis_stage)
         assert main.ticket_get() == 10
+        assert not main.combat_won_before
 
     @image('crisis/catalog.webp')
     def test_tier2(self, main: Crisis):
@@ -182,6 +185,45 @@ class TestStageList:
         assert main.crisis_stage_set(main.stages[index])
         assert main.device.selected == index
         assert (main.reads, len(main.device.drags), len(main.device.clicks)) == (reads, drags, 1)
+
+    @pytest.mark.parametrize('read', [False, True])
+    @pytest.mark.parametrize('selected', [False, True])
+    @pytest.mark.parametrize('won', [False, True])
+    def test_won_before(self, main, monkeypatch, read, selected, won):
+        """The grade in the disc of its row, also when it is selected already and no click goes to the row"""
+        render = main.device.render
+
+        def graded():
+            image = render()
+            # Every other row shows the opposite
+            for i in range(8):
+                image[165 + 60 * i:180 + 60 * i, 160:184] = (60, 90, 220) if (i == 2) == won else 150
+            return image
+        monkeypatch.setattr(main.device, 'render', graded)
+        if selected:
+            main.device.selected = 2
+        if read:
+            assert main.crisis_rows(5)[main.stages[2]] == won
+        assert main.crisis_stage_set(main.stages[2])
+        assert main.combat_won_before == won
+        assert len(main.device.clicks) == (not selected)
+
+    def test_won_before_of_a_list_that_moved(self, main):
+        """The row remembered for a stage that is selected already shows another one by now"""
+        render = main.device.render
+
+        def graded():
+            image = render()
+            # Every stage was won but the third one
+            for i in range(8):
+                image[165 + 60 * i:180 + 60 * i, 160:184] = 150 if main.device.start + i == 2 else (60, 90, 220)
+            return image
+        main.device.render = graded
+        main.crisis_rows(5)
+        main.device.selected, main.device.start = 2, 1
+        main.device.screenshot()
+        assert main.crisis_stage_set(main.stages[2])
+        assert not main.combat_won_before and not main.device.clicks
 
     def test_select_above(self, main):
         """The numbers of the rows tell the direction, not to the end of the list first"""

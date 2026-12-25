@@ -317,12 +317,14 @@ class HomeCook(ProductionPanel, HomeBuildingList, HomeFeed):
             batch = self.cook_guide_card(recipe, high=False)
         return batch
 
-    def cook_guide_card(self, recipe, high, target=None):
+    def cook_guide_card(self, recipe, high, target=None, amount=None, least=1):
         """
         Args:
             recipe (HomeCooking): Selected
             high (bool): Take the best ingredients, else the lowest
             target (int | None): Biscuits to have, None for a gold dish
+            amount (int | None): Dishes wanted, None for a full row
+            least (int): Fewer are not worth a row
 
         Returns:
             int | None: See cook_guide_batch()
@@ -336,21 +338,47 @@ class HomeCook(ProductionPanel, HomeBuildingList, HomeFeed):
             return 0
         stock, materials = card
         quality = card_quality(OCR_PANEL_NAME.ocr_single_line(self.device.image), default=0)
-        if quality < (2 if high else 1) or (target is not None and quality != 1):
+        self.cook_card_seen(recipe, materials, self.panel_material_stars(len(materials)))
+        # a dish that shows one star may still have a chance of two, the loop takes it
+        if quality < (2 if high and amount is None else 1) or (target is not None and quality != 1):
             logger.info(f'Skip guide cooking: {recipe.cn} at quality {quality}')
             return 0
-        reserve = self.config.HomeCook.MaterialReserve
-        batch = min([cook_batch_limit(recipe, quality)] + [(owned - reserve) // need for owned, need in materials])
+        batch = min([cook_batch_limit(recipe, quality)] + [
+            self.cook_spare(material, owned) // need for material, (owned, need) in zip(recipe.materials, materials)])
+        if recipe.id == GUIDE_BISCUIT:
+            self.config.HomeWheat.set(materials[0][0])
         if target is not None:
             batch = min(batch, target - stock)
-            self.config.HomeWheat.set(materials[0][0])
-        if batch <= 0:
+        if amount is not None:
+            batch = min(batch, amount)
+        if batch < least:
             self.cook_settled |= target is not None
             return 0
         if not self.panel_set_quantity(batch):
             return 0
-        logger.info(f'Guide cooking: {batch} x {recipe.cn}, quality {quality}')
+        logger.info(f'Guide cooking: {batch} x {recipe.cn}, quality {quality}, of {materials}')
         return batch if self.panel_start(retry=False) else None
+
+    def cook_card_seen(self, recipe, materials, stars):
+        """
+        The card of a dish was read, for those who keep count.
+
+        Args:
+            recipe (HomeCooking):
+            materials (list[tuple[int, int]]): (owned, needed) of each ingredient
+            stars (list[int]): Of each, 0 if it has none or they are not read
+        """
+
+    def cook_spare(self, material, owned):
+        """
+        Args:
+            material (Material): An ingredient of the dish of the card
+            owned (int): Of the star the card shows
+
+        Returns:
+            int: What the dish may take of it
+        """
+        return owned - self.config.HomeCook.MaterialReserve
 
     def cook_guide_queued_biscuits(self):
         """Count verified biscuit batches in this building. Other dishes do not cover feed demand."""

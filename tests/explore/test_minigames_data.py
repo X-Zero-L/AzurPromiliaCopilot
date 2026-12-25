@@ -224,7 +224,7 @@ def test_reconcile_reopens_failed_before_done():
 def test_regional_explore_kibos_and_t19_bowling_angles():
     from tasks.explore.minigames.bowling import bowling_lanes
     from tasks.explore.minigames.runner import parse_progress_pair
-    from tasks.map.route.extra import load_explore_extra, regional_explore_kibos
+    from tasks.map.route.extra import load_explore_extra, regional_egg_chances, regional_explore_kibos
 
     load_explore_extra.cache_clear()
     k100 = regional_explore_kibos(100000)
@@ -233,6 +233,10 @@ def test_regional_explore_kibos_and_t19_bowling_angles():
     assert len(k100) >= 95
     assert len(k101) >= 55
     assert len(k_all) == 154
+    # 燃喵 hatches from more than one egg, the best first; 炎豹 is in none
+    chances = [chance for _, chance in regional_egg_chances(500214)]
+    assert chances == sorted(chances, reverse=True) and 0.2 < chances[0] < 0.25
+    assert regional_egg_chances(500215) == []
 
     assert parse_progress_pair('击倒木桶 6/10') == (6, 10)
     assert parse_progress_pair('剩余挑战次数') is None

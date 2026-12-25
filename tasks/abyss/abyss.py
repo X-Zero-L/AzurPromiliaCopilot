@@ -25,6 +25,7 @@ from module.base.button import ClickButton
 from module.base.lang import game_lang
 from module.base.server_day import server_day
 from module.ocr.ocr import Digit, DigitCounter, Ocr
+from module.turns import turn_stopped
 from module.ui.draggable_list import DragList
 from tasks.abyss.keywords import AbyssBuff, AbyssMode, AbyssStage, AbyssText
 from tasks.base.page import page_abyss, page_abyss_stages
@@ -1950,6 +1951,8 @@ class Abyss(AbyssUI):
             if self.abyss_tries_left() <= 0:
                 logger.info(f'{self.config.Abyss.DailyTries} fights gained nothing today, the next try is tomorrow')
                 break
+            if turn_stopped(self.config):
+                break
             # The first stage never cleared, the stages unlock one after another
             progress = [s for s in stages if cards[s.index].locked is False and cards[s.index].stars == 0]
             if progress and not self.abyss_stage_waits(progress[0]):
@@ -1992,6 +1995,8 @@ class Abyss(AbyssUI):
             for mode in self.abyss_modes_to_run():
                 if self.abyss_tries_left() <= 0:
                     logger.info('No try left today, stop before entering next Abyss mode')
+                    break
+                if turn_stopped(self.config):
                     break
                 self.ui_ensure(page_abyss)
                 if self.abyss_resumed:

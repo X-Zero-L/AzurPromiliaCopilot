@@ -129,3 +129,16 @@ SNACK_BAG_ONEKEY = Asset(
         ),
     )
 )
+# World HUD: the joystick at rest, a standing figure in its middle. Pushed it is a walking one off the middle
+STICK_IDLE = Asset(
+    path=_path_, name='STICK_IDLE',
+    search=(170, 503, 230, 563),
+    match=Template.match_template_luma,
+    similarity=0.6,
+    template=lambda: (
+        Template(
+            area=(188, 519, 212, 547), color=(206, 196, 196)
+            # source='~tracker_bright.webp'
+        ),
+    )
+)

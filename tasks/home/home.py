@@ -6,9 +6,10 @@ from alasio.base.timer import getnow
 from alasio.logger import logger
 
 from module.base.server_day import server_day
+from module.turns import turn_stopped
 from tasks.base.page import page_home, page_home_cook, page_home_produce
 from tasks.daily.calls import quests_call
-from tasks.home.base import home_arg, home_coin_guide, home_hours
+from tasks.home.base import home_arg, home_coin_guide, home_guide_leads, home_hours
 from tasks.home.collect import HomeCollect
 from tasks.home.construct import HomeConstruct
 from tasks.home.cook import HomeCook
@@ -18,7 +19,7 @@ from tasks.home.forge import HomeForge
 from tasks.home.fruit_tree import HomeFruitTree
 from tasks.home.hatch import HomeHatch
 from tasks.home.labour import HomeLabour
-from tasks.home.loop.notes import HomeLoopNotes
+from tasks.home.loop.run import HomeLoopRun
 from tasks.home.mill import HomeMill
 from tasks.home.order import HomeOrder
 from tasks.home.produce import HomeProduce
@@ -78,7 +79,7 @@ def chore_delay(config, finish, *, food_hours=None):
     config.task_delay(target=target, server_update=True)
 
 
-class Home(HomeLoopNotes, HomeCollect, HomeExpand, HomeFarm, HomeFeed, HomeLabour, HomeRanch, HomeForge, HomeConstruct,
+class Home(HomeLoopRun, HomeCollect, HomeExpand, HomeFarm, HomeFeed, HomeLabour, HomeRanch, HomeForge, HomeConstruct,
            HomeOrder, HomeTech, HomeTotem, HomeSale, HomeFruitTree):
     @alasio_task('Home')
     def run(self):
@@ -136,29 +137,45 @@ class Home(HomeLoopNotes, HomeCollect, HomeExpand, HomeFarm, HomeFeed, HomeLabou
         for ref, amount in self.construct_reserve.items():
             reserve[ref] = reserve.get(ref, 0) + amount
         self.home_needs_save('home', make=make, reserve=reserve)
-        guide_sale = home_coin_guide(self.config) and self.config.Home.SellBoosted
-        if guide_sale or self.config.Home.SellSurplus:
-            self.sell_guide_goods(guide=guide_sale, surplus=self.config.Home.SellSurplus)
+        goods = self.loop_sale_goods() if self.loop_leads() else None
+        if goods and not self.config.Home.SellBoosted:
+            logger.info('出售涨价成品 is off: the goods of LoopSale stay')
+            goods = None
+        guide_sale = self.config.Home.SellBoosted and home_guide_leads(self.config)
+        if guide_sale or goods or self.config.Home.SellSurplus:
+            self.sell_guide_goods(guide=guide_sale, surplus=self.config.Home.SellSurplus, goods=goods)
         if quest:
             quests_call(self.config)
-        # last what walks about the homestead for minutes (12-23: a search for ground kept the table without food).
-        # 家园扩建 opens new ground, then the buildings and the fields go on it, the totems found and raised
-        if self.config.HomeBuild.Enable:
-            self.expand()
-            self.build()
-            if self.config.HomeTotem.Day != today:
-                self.totem_scene()
-        self.config.HomeTotem.Day = today
-        if self.config.HomeFruitTree.Enable:
-            # the one-time tree seeds of 栗栗花小铺, planted on 良田
-            self.fruit_trees()
+        # last what walks about the homestead for minutes (12-23: a search for ground kept the table without food)
+        self.home_walks(today)
         self.loop_end('Home')
         minutes = self.config.Home.RunInterval * 60
         logger.info(f'Home done, next run in {minutes} min or after the server update')
         self.config.task_delay(minute=minutes, server_update=True)
 
+    def home_walks(self, today):
+        """
+        家园扩建 opens new ground, then the buildings and the fields go on it, the totems found and raised, and the
+        one-time tree seeds of 栗栗花小铺 planted on 良田. What a stop of the scheduler leaves out is not noted as done.
 
-class HomeCookTask(HomeLoopNotes, HomeCook):
+        Args:
+            today (str): server_day()
+        """
+        if self.config.HomeBuild.Enable:
+            if turn_stopped(self.config):
+                return
+            self.expand()
+            self.build()
+            if self.config.HomeTotem.Day != today:
+                if turn_stopped(self.config):
+                    return
+                self.totem_scene()
+        self.config.HomeTotem.Day = today
+        if self.config.HomeFruitTree.Enable and not turn_stopped(self.config):
+            self.fruit_trees()
+
+
+class HomeCookTask(HomeLoopRun, HomeCook):
     @alasio_task('HomeCook')
     def run(self):
         """
@@ -168,7 +185,10 @@ class HomeCookTask(HomeLoopNotes, HomeCook):
         self.loop_begin()
         self.ui_ensure(page_home)
         self.home_state()
-        if home_coin_guide(self.config):
+        batches = self.loop_batches('HomeCook')
+        if batches is not None:
+            started, finish = self.loop_cook(batches)
+        elif home_coin_guide(self.config):
             started, finish = self.cook_guide()
         else:
             started = self.cook()
@@ -186,7 +206,7 @@ class HomeCookTask(HomeLoopNotes, HomeCook):
         chore_delay(self.config, finish, food_hours=self.table_hours() if feeding else None)
 
 
-class HomeMillTask(HomeLoopNotes, HomeMill):
+class HomeMillTask(HomeLoopRun, HomeMill):
     @alasio_task('HomeMill')
     def run(self):
         """
@@ -196,7 +216,8 @@ class HomeMillTask(HomeLoopNotes, HomeMill):
         self.loop_begin()
         self.ui_ensure(page_home)
         self.home_state()
-        finish = self.mill()
+        batches = self.loop_batches('HomeMill')
+        finish = self.mill() if batches is None else self.loop_mill(batches)
         if self.mill_started:
             # a production counts for the daily quests
             quests_call(self.config)
@@ -210,7 +231,7 @@ class HomeMillTask(HomeLoopNotes, HomeMill):
         self.config.task_delay(target=target, server_update=True)
 
 
-class HomeHatchTask(HomeLoopNotes, HomeHatch):
+class HomeHatchTask(HomeLoopRun, HomeHatch):
     @alasio_task('HomeHatch')
     def run(self):
         """
@@ -228,7 +249,7 @@ class HomeHatchTask(HomeLoopNotes, HomeHatch):
         chore_delay(self.config, [])
 
 
-class HomeProduceTask(HomeLoopNotes, HomeProduce):
+class HomeProduceTask(HomeLoopRun, HomeProduce):
     @alasio_task('HomeProduce')
     def run(self):
         """

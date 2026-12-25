@@ -7,8 +7,10 @@ from alasio.testing.screenshot import image
 from alasio.testing.screenshot_device import ScreenshotDevice
 
 from module.config.config import Config
+from module.exception import ChestKeptError, GameStuckError
 from module.ocr.ocr import BoxedResult
 from tasks.combat.difficulty import DIFFICULTY_NAMES
+from tasks.combat.tiers import TierMemory
 from tasks.planner.model import EXP, Need, Plan
 from tasks.weekly.boss import boss_material, boss_pick
 from tasks.weekly.keywords import WeeklyBoss
@@ -163,6 +165,10 @@ class StubWeekly(Weekly):
         self.runs = []
         self.delays = []
         self.config.task_delay = lambda **kwargs: self.delays.append(kwargs)
+        self.calls = []
+        self.config.task_call = lambda task, force_call=True: self.calls.append((task, force_call))
+        self.grow = {'TeamStar': True, 'TeamRankUp': True, 'RankUpBoss': True}
+        self.config.cross_get = lambda task, group, arg, default=None: self.grow.get(arg, default)
         self.plan = Plan(player_level=level)
 
     def combat_leftover(self, skip_first_screenshot=True):
@@ -229,6 +235,36 @@ class TestRun:
         assert main.remain == 0
         assert main.delays == [{'server_update': 'weekday1-04:00'}]
 
+    @pytest.mark.parametrize('error, tries', [(ChestKeptError, 1), (GameStuckError, 2)])
+    def test_stuck_climb_is_not_repeated(self, stub, monkeypatch, tmp_path, error, tries):
+        # Each run after the restart fought the whole climb again: twice at once, then after 30 min and 2 h
+        week = ['2026-12-28']
+        monkeypatch.setattr('tasks.combat.tiers.server_week', lambda: week[0])
+        monkeypatch.setattr('tasks.weekly.weekly.TierMemory', lambda config: TierMemory(config, folder=str(tmp_path)))
+
+        def run():
+            main = stub(unlocked=2)
+            fight = main.combat
+
+            def combat(cost, limit=0, reserve=0, claim=True):
+                done = fight(cost, limit, reserve, claim)
+                if not claim:
+                    main.unlocked = 2
+                    raise error('Wait too long')
+                return done
+            main.combat = combat
+            return main
+        for week[0] in ('2026-12-28', '2027-01-04'):
+            for _ in range(tries):
+                main = run()
+                with pytest.raises(error):
+                    main.run()
+                assert main.runs == [(2, False)]
+            main = run()
+            main.run()
+            assert main.runs == [(2, True)]
+            assert main.remain == 0
+
     def test_climb_to_the_top(self, stub):
         main = stub(unlocked=5, level=70)
         main.run()
@@ -261,3 +297,24 @@ class TestRun:
         main.weekly_bosses = lambda: []
         main.run()
         assert main.delays == [{'server_update': '04:00'}, {'minute': 60, 'server_update': '04:00'}]
+
+    def test_growth_called(self, stub):
+        """The material a character waits for is claimed: Planner and Grow ran before, they run again the same day"""
+        item = boss_material(WeeklyBoss.find('WeeklyBoss_1'))
+        short = Need(item, 1, '源千代', 'star', short=1)
+        for grow, needs, lose, calls in (
+                (True, [short], 9, [('Planner', False), ('Grow', False)]),
+                # Nothing claimed, nobody waits for it, owned already, the player makes the 临阶
+                (True, [short], 1, []),
+                (True, [], 9, []),
+                (True, [Need(item, 1, '源千代', 'star')], 9, []),
+                (False, [short], 9, [])):
+            main = stub(unlocked=6, lose=lose)
+            main.plan.needs = needs
+            main.grow['RankUpBoss'] = grow
+            main.run()
+            assert main.calls == calls
+        main = stub()
+        main.plan = None
+        main.weekly_call_growth(WeeklyBoss.find('WeeklyBoss_1'))
+        assert main.calls == []

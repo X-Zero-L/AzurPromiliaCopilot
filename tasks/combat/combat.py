@@ -3,7 +3,7 @@ import time
 from alasio.base.timer import Timer
 from alasio.logger import logger
 
-from assets.base.popup.asset import POPUP_CONFIRM
+from assets.base.popup.asset import POPUP_CANCEL, POPUP_CONFIRM
 from assets.combat.finish.asset import (
     CHEST_CHECK,
     CHEST_CLAIM,
@@ -25,6 +25,11 @@ from assets.combat.state.asset import (
     COMBAT_APPROACH, COMBAT_AUTO_OFF, COMBAT_AUTO_ON, COMBAT_EXIT)
 from module.base.button import ClickButton
 from module.base.frames import save_frame
+from module.base.words import variants
+from module.exception import ChestKeptError
+from module.ocr.keyword import normalize
+from module.ocr.ocr import Ocr
+from module.turns import turn_stopped
 from tasks.base.page import Page
 from tasks.combat.chest_goal import CombatChestGoal
 from tasks.combat.enemy import enemy_bars
@@ -46,6 +51,10 @@ RETURN_FRAME = 15
 RETURN_RESCUE = 35
 # Blank area at the bottom of the crisis MVP and score pages, a tap goes to the next page
 CRISIS_RESULT_NEXT = ClickButton((560, 640, 720, 690), name='CRISIS_RESULT_NEXT')
+# 危机讨伐 asks this after 不领取结算 (first seen 12-25), a chest for stamina or for nothing is left without a question
+# (12-06, 12-21, 12-22)
+CHEST_QUESTION = '是否放弃领取奖励并结算？'
+OCR_CHEST_QUESTION = Ocr((300, 316, 1000, 404), name='OCR_CHEST_QUESTION')
 # A fight longer than this is not progressing, let the stuck detector restart the game
 FIGHT_TIMEOUT = 20 * 60
 # No damage dealt for this long with the HUD up: an enemy that cannot be reached or hurt,
@@ -87,6 +96,9 @@ class Combat(FieldCombat, CombatStamina, CombatChestGoal, ApproachWalk):
     combat_reserve = 0
     # False to leave the chest, the run then costs nothing (and gives nothing)
     combat_claim = True
+    # The stage is known to be won before. Only then its chest may be given up when the game asks (CHEST_QUESTION): what
+    # that costs a first clear was never seen
+    combat_won_before = False
     # Desired max chest claim multiplier (1..3); default 1 keeps weekly/crisis/legacy callers untouched
     combat_chest_multiplier = 1
     # Runs finished in this call (chest reached), and claims among them
@@ -584,6 +596,32 @@ class Combat(FieldCombat, CombatStamina, CombatChestGoal, ApproachWalk):
         self.combat_limit = self.combat_done
         return False
 
+    def _combat_chest_question(self):
+        """
+        CHEST_QUESTION, asked after 不领取结算. Any other dialog is left alone.
+
+        Returns:
+            bool: If the question is up and answered with 确认
+
+        Raises:
+            ChestKeptError: The stage may be a first clear, its chest is not given up. The question would come again
+                after each 不领取结算, so the game is opened anew
+        """
+        from module.base.private import privacy_mask
+        if not self.appear(POPUP_CONFIRM):
+            return False
+        text = normalize(''.join(r.ocr_text for r in OCR_CHEST_QUESTION.detect_and_ocr(self.device.image)))
+        if not any(normalize(word) in text for word in variants(CHEST_QUESTION)):
+            return False
+        if not self.combat_won_before:
+            logger.warning('Asked to give up a chest of what may be a first clear: 取消, neither claimed nor given up')
+            save_frame(privacy_mask(self.device.image), 'combat', 'chest_question')
+            self.device.click(POPUP_CANCEL)
+            raise ChestKeptError('The chest of a stage not known to be won before is left')
+        if self.appear_then_click(POPUP_CONFIRM, interval=3):
+            logger.info('Give up the chest, the stage was won before')
+        return True
+
     def _combat_can_again(self):
         """
         Returns:
@@ -592,7 +630,7 @@ class Combat(FieldCombat, CombatStamina, CombatChestGoal, ApproachWalk):
         remaining = self.combat_remaining(self.combat_resource)
         logger.info(f'Combat done {self.combat_done}, stamina left {self.combat_resource}, '
                     f'remaining runs {remaining}')
-        return remaining > 0
+        return remaining > 0 and not turn_stopped(self.config)
 
     def combat_finish(self, skip_first_screenshot=True):
         """
@@ -629,6 +667,9 @@ class Combat(FieldCombat, CombatStamina, CombatChestGoal, ApproachWalk):
                 if self.appear_then_click(button, interval=3):
                     answered = True
                     continue
+                continue
+            # Only after the own 不领取结算
+            if answered and not claim and self._combat_chest_question():
                 continue
             # The second tap on the chest came late and opened the card of a reward over the popup
             if self.handle_item_detail():

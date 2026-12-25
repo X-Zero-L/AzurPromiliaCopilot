@@ -521,6 +521,18 @@ class BossCatchMixin:
                 logger.info('Boss lock-on not shown, star-link from here')
                 break
 
+    def boss_catch_record(self, boss):
+        """
+        Write a catch into the record that catch() did not write: it showed only after catch() was over, or its name was
+        not read. Then it is `boss` that was weakened and caught here, most likely.
+        """
+        named = self.caught_kibo is not None
+        if not named:
+            self.caught_kibo = boss.pet_keyword
+        if self.throws_log:
+            self._catches_close(None)
+        self._catch_record_add(panel=named)
+
     def boss_weaken_and_catch(
         self,
         boss,
@@ -669,6 +681,8 @@ class BossCatchMixin:
                         throws_spent += 1
 
                 if catch_res == 'caught':
+                    if self.caught_kibo is None:
+                        self.boss_catch_record(boss)
                     logger.info(f'Boss {boss.cn} caught ({self.caught_kibo}) after {len(throw_results)} throws')
                     return BossCatchOutcome(
                         status='caught',
@@ -733,11 +747,12 @@ class BossCatchMixin:
                         if (hasattr(self, 'handle_catch_notice') and self.handle_catch_notice()) or (
                                 hasattr(self, 'appear') and self.appear(STARLINK_SUCCESS)):
                             logger.info(f'Boss {boss.cn} catch notice seen on HUD after Star-link exit -> caught')
+                            self.boss_catch_record(boss)
                             return BossCatchOutcome(
                                 status='caught',
                                 throws=len(throw_results),
                                 cards_spent=throws_spent,
-                                caught_kibo=self.caught_kibo or getattr(boss, 'pet_keyword', None),
+                                caught_kibo=self.caught_kibo,
                                 shiny_name=shiny_info['name'],
                                 screenshot=shiny_info['screenshot'],
                                 throw_results=throw_results,
@@ -757,11 +772,12 @@ class BossCatchMixin:
                         logger.info(
                             f'Boss {boss.cn} vanished after {last_entry.get("rate")}% card hit -> caught'
                         )
+                        self.boss_catch_record(boss)
                         return BossCatchOutcome(
                             status='caught',
                             throws=len(throw_results),
                             cards_spent=throws_spent,
-                            caught_kibo=self.caught_kibo or getattr(boss, 'pet_keyword', None),
+                            caught_kibo=self.caught_kibo,
                             shiny_name=shiny_info['name'],
                             screenshot=shiny_info['screenshot'],
                             throw_results=throw_results,

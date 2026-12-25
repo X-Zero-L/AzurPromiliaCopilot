@@ -399,8 +399,12 @@ class SpecialWatch:
                 return True
         return False
 
-    def is_special_here(self):
+    def is_special_here(self, census=True):
         """
+        Args:
+            census (bool): False to leave out what only the big map showed, up to a day ago. A fight hides the marker,
+                without one it shows by itself
+
         Returns:
             bool: If a special kibo is near: its marker, its figure on the minimap or its plate on this screenshot, one
                 that was left near here, one seen for one look and not looked at again, or one the big map showed
@@ -415,7 +419,7 @@ class SpecialWatch:
         plane, here = self.minimap.plane, self.minimap.position
         if not plane or here is None:
             return False
-        return is_special_left(plane, here) or special_kibo_near(
+        return is_special_left(plane, here) or census and special_kibo_near(
             self.config, plane, here, metres=SPECIAL_KIBO_METRES, since=time.time() - SPECIAL_KIBO_AGE) is not None
 
     def teleport(self, teleport):

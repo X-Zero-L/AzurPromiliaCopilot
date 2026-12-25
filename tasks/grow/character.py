@@ -21,6 +21,7 @@ from tasks.grow.cells import LEVEL_CELLS, Cell, stock_of
 from tasks.grow.keywords import ExpItem
 from tasks.grow.plan import stock_exp
 from tasks.planner.model import plan_load, plan_save
+from tasks.planner.particle import particle_take
 from tasks.planner.stock import OcrBagUni
 
 # 星识等级 on the main menu, "Lv.25" right of the player name; the name itself is never read
@@ -211,7 +212,8 @@ class GrowCharacter(UI):
 
     def spending_book(self, refs, plan=None):
         """
-        Note in the growth plan what was used up, for a Planner that does not get to the end of the bag the next time.
+        Note in the growth plan what was used up, for a Planner that does not get to the end of the bag the next time,
+        and lower the particles saved.
 
         Args:
             refs (list[tuple]): (table, id, amount)
@@ -221,6 +223,7 @@ class GrowCharacter(UI):
         if plan is not None:
             plan.spend(refs)
             plan_save(self.config, plan)
+        particle_take(self.config, refs)
 
     @cached_property
     def grow_short(self):
@@ -426,6 +429,9 @@ class GrowCharacter(UI):
         logger.attr(f'Stats {row}', stats)
         return stats
 
+    # The badge character_kibo_level() read last, '80影蝠'
+    kibo_badge = ''
+
     def character_kibo_level(self):
         """
         Returns:
@@ -434,7 +440,8 @@ class GrowCharacter(UI):
         Pages:
             in: page_character, tab 详情
         """
-        level = kibo_badge_level(OCR_KIBO_BADGE.ocr_single_line(self.device.image))
+        self.kibo_badge = OCR_KIBO_BADGE.ocr_single_line(self.device.image)
+        level = kibo_badge_level(self.kibo_badge)
         logger.attr('KiboOfCharacter', level)
         return level
 

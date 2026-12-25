@@ -66,7 +66,8 @@ MainQuestClear:
 # 入门训练 lessons (tasks/training/training.py): trial teams, nothing spent
 Training:
   args:
-    # State, not shown: lessons left without their steps done and the day, "204:2026-12-17"; tried again a week later
+    # State, not shown: lessons left without their steps done, the day and how many tries, "204:2026-12-17:2"; tried again
+    # after 7, 14, 30, 60 days, one of them a day
     Fails:
       dt: input
       hide: true

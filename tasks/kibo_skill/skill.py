@@ -27,6 +27,7 @@ from module.base.button import ClickButton, get_button
 from module.base.lang import game_lang
 from module.base.server_day import server_day
 from module.ocr.ocr import Ocr
+from module.turns import turn_stopped
 from tasks.codex.detail import KiboCodexDetailUI
 from tasks.codex.keywords import CodexEntry
 from tasks.combat.field import ring_fill
@@ -513,7 +514,8 @@ class KiboSkill(Dungeon, TeamSet, CodexReward, KiboCodexDetailUI):
         done = {s: 0 for s in wanted}
         stamina = None
         misses = 0
-        while any(done[s] < wanted[s] for s in wanted) and time.time() < deadline and misses < 3:
+        while any(done[s] < wanted[s] for s in wanted) and time.time() < deadline and misses < 3 \
+                and not turn_stopped(self.config):
             # The game may stay in the world after a visit, see combat_ready_wait()
             if not (self.combat_ready_wait() or self.combat_reopen()) or not self.combat_prepare():
                 break
@@ -563,6 +565,8 @@ class KiboSkill(Dungeon, TeamSet, CodexReward, KiboCodexDetailUI):
         # the first batch has the preset and the scan behind it, only the ones after it ask for the time again
         first = True
         while first or deadline - time.time() > batch_min:
+            if turn_stopped(self.config):
+                return
             first = False
             # Read the pages of the chosen ones first, a species never read is assumed at 0/3
             for _ in range(5):

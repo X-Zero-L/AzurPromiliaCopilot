@@ -2,7 +2,8 @@
 元素微粒 of the growth plan: how many each 星赐 rune still to give costs, against what the account holds.
 
 The counts are read where the game shows them all, at the 元素石炉 (tasks/particle/ui.py particle_read), and kept in
-config/<name>.particle.json: 'amounts' {'700': 443, ...} and 'read', the unix time of that read.
+config/<name>.particle.json: 'amounts' {'700': 443, ...} and 'read', the unix time of that read. What Grow gives for
+runes and gear is taken off them, the time stays.
 """
 import time
 
@@ -35,11 +36,34 @@ def particle_amounts(config, now=None):
     return amounts
 
 
+def particle_take(config, refs):
+    """
+    Lower the counts saved by what was given since their read, else the next Planner counts it as owned again.
+
+    Args:
+        config (Config):
+        refs (Iterable[tuple]): (table, id, amount) given, what is no particle is passed over
+    """
+    given = [(str(ident), amount) for table, ident, amount in refs if table == 'currency' and ident in PARTICLES]
+    file = ConfigFile(config, 'particle')
+    if not given or config.is_template_config or not file.exists():
+        return
+    data = file.load()
+    amounts = data.get('amounts') or {}
+    for key, amount in given:
+        if key in amounts:
+            amounts[key] = max(amounts[key] - amount, 0)
+    file.save(data)
+
+
 def plan_particle_need(plan, amounts):
     """
+    What the plan needs, less what Grow gave for it since the Planner ran: its needs still hold that, the counts do
+    not. What Grow gave a character that is not planned counts as well, until the next Planner.
+
     Args:
         plan (Plan):
-        amounts (dict[int, int]): currency id -> amount held
+        amounts (dict[int, int]): currency id -> amount held now
 
     Returns:
         dict[int, int] | None: currency id -> amount missing for the whole plan, those with nothing missing left out;
@@ -49,7 +73,7 @@ def plan_particle_need(plan, amounts):
     for item, row in plan.rows().items():
         table, currency = item
         if table == 'currency' and currency in PARTICLES:
-            missing = row.need - amounts.get(currency, 0)
+            missing = row.need - plan.spent.get(item, 0) - amounts.get(currency, 0)
             if missing > 0:
                 need[currency] = missing
     if not need and any(t.star and c.star is None for c, t in zip(plan.characters, plan.targets)):

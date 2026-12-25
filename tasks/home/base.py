@@ -140,6 +140,16 @@ def home_coin_guide(config):
     return home_arg(config, 'Home', 'CoinGuide', False)
 
 
+def home_loop_leads(config):
+    """If 家园循环模式 does the work itself (HomeLoop.Mode run), see tasks/home/loop/run.py for how much of it"""
+    return home_arg(config, 'HomeLoop', 'Mode', 'off') == 'run'
+
+
+def home_guide_leads(config):
+    """If 家园币攻略模式 says which orders to take, what the production buildings make and what is sold"""
+    return home_coin_guide(config) and not home_loop_leads(config)
+
+
 def home_plain_dishes(config):
     """If 家园币攻略模式 also cooks its gold dishes at one star, for which it grinds plain crops of every kind"""
     return home_coin_guide(config) and home_arg(config, 'Home', 'PlainDishes', False)

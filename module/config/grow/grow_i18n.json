@@ -3,15 +3,15 @@
     "_info": {
       "zh-CN": {
         "name": "养成",
-        "help": "完成每日「提升1次角色等级」「提升1次灵子等级」「提升1次奇波等级」，并把当前编队里等级低的成员（一般是主角）升到队伍里最高的等级或所打关卡的推荐等级。只用背包里已有的经验道具，按下面的数量留存；不花秘虹晶，不购买，不分解、不放生任何东西"
+        "help": "完成每日「提升1次角色等级」「提升1次灵子等级」「提升1次奇波等级」，并把当前编队的角色和出战奇波升到目标等级，等级低的先升。只用背包里已有的经验道具，按下面的数量留存；不花秘虹晶，不购买，不分解、不放生任何东西"
       },
       "en-US": {
         "name": "Growth",
-        "help": "Does the daily 提升1次角色等级 / 灵子等级 / 奇波等级 and raises the weakest members of the current team (usually the avatar) to the highest level in the team or the recommended level of the stages you run. Uses only the experience items already in the bag, keeping the amounts below; never spends 秘虹晶, never buys, decomposes or releases anything"
+        "help": "Does the daily 提升1次角色等级 / 灵子等级 / 奇波等级 and raises the characters and the kibo of the current team to the target level, the weakest first. Uses only the experience items already in the bag, keeping the amounts below; never spends 秘虹晶, never buys, decomposes or releases anything"
       },
       "ja-JP": {
         "name": "キャラ・キボ育成",
-        "help": "デイリークエスト「キャラクターを1回レベルアップする」「アニマを1回レベルアップする」「キボを1回レベルアップする」を達成し、現在の編成でレベルの低いメンバー（多くは主人公）を、チームで最も高いレベルまたは挑戦中のステージの推奨レベルまで上げます。バッグにある経験値アイテムだけを使い、下の数だけ残します。秘虹晶は使わず、購入も分解もお別れも一切しません。"
+        "help": "デイリークエスト「キャラクターを1回レベルアップする」「アニマを1回レベルアップする」「キボを1回レベルアップする」を達成し、現在の編成のキャラとキボを、レベルの低い順に目標レベルまで上げます。バッグにある経験値アイテムだけを使い、下の数だけ残します。秘虹晶は使わず、購入も分解もお別れも一切しません。"
       }
     },
     "DailyQuest": {
@@ -45,29 +45,29 @@
     "TeamKibo": {
       "zh-CN": {
         "name": "提升队伍奇波等级",
-        "help": "用星语果把当前编队成员携带的奇波升到其中最高的等级，从等级最低的开始，星语果用到保留数量为止"
+        "help": "用星语果把当前编队成员携带的奇波升到目标等级，从等级最低的开始，星语果用到保留数量为止。开着「升级排队中的奇波」时，马上要被换下的那只最后才喂"
       },
       "en-US": {
         "name": "Level the Team Kibo",
-        "help": "Levels the kibo of the current team members with 星语果 up to the highest of them, the lowest first, until the 星语果 are down to the amounts kept"
+        "help": "Levels the kibo of the current team members with 星语果 up to the target level, the lowest first, until the 星语果 are down to the amounts kept. With \"Level queued kibo\" on, a kibo that is about to be replaced is fed last"
       },
       "ja-JP": {
         "name": "編成キボのレベル強化",
-        "help": "星満の果実を使い、現在の編成のメンバーが連れているキボを、その中で最も高いレベルまで上げます。最もレベルの低いキボから始め、星満の果実が保留数まで減ったら止まります。"
+        "help": "星満の果実を使い、現在の編成のメンバーが連れているキボを、目標レベルまで上げます。最もレベルの低いキボから始め、星満の果実が保留数まで減ったら止まります。「順番待ちのキボをレベルアップ」がオンのとき、もうすぐ入れ替わるキボは最後に与えます。"
       }
     },
     "QueueKibo": {
       "zh-CN": {
         "name": "升级排队中的奇波",
-        "help": "编队配置按攻略挑出、但等级还低于角色现在所带奇波的那只（排队名单在 config/<配置名>.team.json 的 kibo_targets），在队伍奇波之后直接从奇波小屋喂星语果，按同样的保留量升到所带奇波的等级；升够后下次「只换奇波」会把它换上。"
+        "help": "编队配置按攻略挑出、但等级还低于角色现在所带奇波的那只（排队名单在 config/<配置名>.team.json 的 kibo_targets），在队伍奇波之后直接从奇波小屋喂星语果，按同样的保留量升到所带奇波的等级；给当前队伍准备的升到队伍奇波的目标等级。升够后日报会提醒，在工具「编队配置」选「只换奇波」运行一次就会换上。"
       },
       "en-US": {
         "name": "Level queued kibo",
-        "help": "The kibo Team Setup picked by the guides that is still below the level of the kibo its character carries (the queue is kibo_targets in config/<name>.team.json) is fed 星语果 straight from 奇波小屋 after the team's kibo, with the same reserve, up to that level; the next \"Kibo only\" run then swaps it in."
+        "help": "The kibo Team Setup picked by the guides that is still below the level of the kibo its character carries (the queue is kibo_targets in config/<name>.team.json) is fed 星语果 straight from 奇波小屋 after the team's kibo, with the same reserve, up to that level; one for the current team goes up to the target level of the team's kibo. The daily report says when it is ready, a \"Kibo only\" run of Team Setup then swaps it in."
       },
       "ja-JP": {
         "name": "順番待ちのキボをレベルアップ",
-        "help": "チーム編成ツールが攻略に沿って選んだものの、まだキャラが今連れているキボよりレベルが低いキボ（リストは config/<設定名>.team.json の kibo_targets）に、チームのキボの後、キボ小屋から直接星満の果実を与え、同じ保留数を守って、今連れているキボのレベルまで上げます。レベルが足りると、次に「キボのみ変更」を実行したときに入れ替わります。"
+        "help": "チーム編成ツールが攻略に沿って選んだものの、まだキャラが今連れているキボよりレベルが低いキボ（リストは config/<設定名>.team.json の kibo_targets）に、チームのキボの後、キボ小屋から直接星満の果実を与え、同じ保留数を守って、今連れているキボのレベルまで上げます。今のチームに入るキボは、チームのキボの目標レベルまで上げます。レベルが足りると日報で知らせます。チーム編成ツールで「キボのみ変更」を一度実行すると入れ替わります。"
       }
     },
     "TeamGear": {
@@ -89,10 +89,12 @@
         "name": "一键装备",
         "help": [
           "提升队伍装备前是否先点游戏的一键装备。一键装备只比较单件数值，会拆散套装、换上其他属性的武器。",
-          "有空位时：只给有空装备位的成员使用（会同时重选这名成员的其他部位）；每次：每次养成都给全队使用；保持现有装备：从不使用"
+          "有空位时：只给有空装备位的成员使用（会同时重选这名成员的其他部位）；每次：每次养成都给全队使用；保持现有装备：从不使用。",
+          "按规划穿戴：除了给空位使用，还会把背包里养成规划推荐的装备换上。换不换是算出来的：用现有材料强化之后，全队伤害不低于现在，掉的生命也能由多出的伤害补回来，才会换；换下的套装会交给用得上的队员。不划算就保持原样，日报里写明还差什么，差的材料先留着不给其他装备用。换装不花材料，不会拿走别人穿着的，也不会熔炼任何装备"
         ],
         "option_i18n": {
           "empty": "有空位时",
+          "plan": "按规划穿戴",
           "one_key": "每次",
           "keep": "保持现有装备"
         }
@@ -101,10 +103,12 @@
         "name": "一键装备 (one-key equip)",
         "help": [
           "Whether to press the game's 一键装备 before the team's gear is raised. It compares single pieces only: it breaks sets and puts on weapons of another element.",
-          "Empty slot: only on a member with an empty gear slot (its other slots are picked again too); every run: on the whole team each time; keep: never"
+          "Empty slot: only on a member with an empty gear slot (its other slots are picked again too); every run: on the whole team each time; keep: never.",
+          "Wear the plan: besides empty slots, puts on the pieces the growth plan names that lie in the bag. Whether to is calculated, not tested in a fight: only if, raised with the materials you have, the squad deals no less damage than now and the extra damage makes up for any HP lost. A set taken off goes to the member who can use it. Otherwise everything stays, the daily report says what is missing, and those materials are kept from other gear. Changing gear costs nothing, never takes a piece somebody wears, and nothing is ever smelted"
         ],
         "option_i18n": {
           "empty": "Empty slot",
+          "plan": "Wear the plan",
           "one_key": "Every run",
           "keep": "Keep the gear"
         }
@@ -113,10 +117,12 @@
         "name": "一括装備",
         "help": [
           "チームの装備を強化する前に、ゲームの「一括装備」を押すかどうかです。一括装備は1つずつの数値しか比べないため、セットを崩したり、ほかの属性の武器に替えたりします。",
-          "空き枠がある時のみ：装備していない部位があるメンバーにだけ使います（そのメンバーのほかの部位も同時に選び直されます）。毎回：育成のたびにチーム全員に使います。現在の装備を維持：一切使いません。"
+          "空き枠がある時のみ：装備していない部位があるメンバーにだけ使います（そのメンバーのほかの部位も同時に選び直されます）。毎回：育成のたびにチーム全員に使います。現在の装備を維持：一切使いません。",
+          "育成計画どおりに装備：空き枠に使うほか、バッグにある育成計画の推奨装備に入れ替えます。入れ替えるかどうかは計算で決めます（実戦の測定値ではありません）：手持ちの素材で強化したあとにチーム全体のダメージが今より下がらず、減る HP の分もダメージの増加で補える場合だけ入れ替えます。外したセットは、使えるメンバーに渡します。割に合わないときはそのままにして、足りないものをデイリーレポートに書き、その素材はほかの装備に使わず残します。入れ替えに素材は使わず、ほかのキャラが着けている装備は外さず、装備の分解も一切しません。"
         ],
         "option_i18n": {
           "empty": "空き枠がある時のみ",
+          "plan": "育成計画どおりに装備",
           "one_key": "毎回使用する",
           "keep": "現在の装備を維持"
         }
@@ -228,15 +234,53 @@
     "TargetLevel": {
       "zh-CN": {
         "name": "目标等级",
-        "help": "队伍升到的等级。0 = 自动：队伍里最高的等级或所打关卡的推荐等级，取较高的，不超过等级上限"
+        "help": "队伍角色和出战奇波升到的等级，不超过等级上限。0 = 自动，升到哪里由下面的「自动目标」决定"
       },
       "en-US": {
         "name": "Target Level",
-        "help": "Level the team is raised to. 0 = automatic: the highest level in the team or the recommended level of the stages you run, whichever is higher, within the level cap"
+        "help": "Level the characters and the kibo of the team are raised to, within the level cap. 0 = automatic, where to is up to Automatic Target below"
       },
       "ja-JP": {
         "name": "目標レベル",
-        "help": "チームを上げる目標レベルです。0 = 自動：チームで最も高いレベルと、挑戦中のステージの推奨レベルのうち高いほう（レベル上限まで）。"
+        "help": "編成のキャラとキボを上げる目標レベルです（レベル上限まで）。0 = 自動：どこまで上げるかは、下の「自動の目標」で決まります。"
+      }
+    },
+    "TargetAuto": {
+      "zh-CN": {
+        "name": "自动目标",
+        "help": [
+          "「目标等级」为 0 时队伍角色和出战奇波升到哪里。",
+          "推荐等级：队伍里最高的等级或所打关卡的推荐等级，取较高的。",
+          "当前上限：星识等级允许的最高等级，星识提高、上限变高后继续升。经验道具和尤尼会花得更多（一个角色从 80 级到 90 级约 4 万尤尼），各项保留数量照样留下"
+        ],
+        "option_i18n": {
+          "content": "推荐等级",
+          "cap": "当前上限"
+        }
+      },
+      "en-US": {
+        "name": "Automatic Target",
+        "help": [
+          "Where the characters and the kibo of the team are raised to while Target Level is 0.",
+          "Recommended level: the highest level in the team or the recommended level of the stages you run, whichever is higher.",
+          "Current cap: the highest level your 星识等级 allows, and on when a higher 星识等级 lifts it. It spends more experience items and 尤尼 (about 40,000 尤尼 for a character from level 80 to 90); the amounts to keep stay as they are"
+        ],
+        "option_i18n": {
+          "content": "Recommended level",
+          "cap": "Current cap"
+        }
+      },
+      "ja-JP": {
+        "name": "自動の目標",
+        "help": [
+          "「目標レベル」が 0 のとき、編成のキャラとキボをどこまで上げるかを選びます。",
+          "推奨レベル：チームで最も高いレベルと、挑戦中のステージの推奨レベルのうち高いほうまで上げます。",
+          "現在の上限：星識レベルで決まるレベル上限まで上げ、上限が上がればさらに上げます。経験値アイテムとユニを多く使います（キャラ1人をレベル80から90まで上げるのに約4万ユニ）。設定した保留数は必ず残します。"
+        ],
+        "option_i18n": {
+          "content": "推奨レベル",
+          "cap": "現在の上限"
+        }
       }
     },
     "CrystalReserve": {

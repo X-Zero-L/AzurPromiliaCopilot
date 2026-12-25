@@ -550,7 +550,7 @@ def grow_on(clock, monkeypatch, account):
     for key, value in account.settings.items():
         monkeypatch.setattr(main.config.Grow, key, value)
     main.short = None
-    monkeypatch.setattr(grow, 'grow_record', lambda config, short: setattr(main, 'short', set(short)))
+    monkeypatch.setattr(grow, 'grow_record', lambda config, short, **kwargs: setattr(main, 'short', set(short)))
     monkeypatch.setattr(main.config, 'task_call', lambda *a, **k: None)
     monkeypatch.setattr(main.config, 'task_delay', lambda *a, **k: None)
 

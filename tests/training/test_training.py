@@ -3,10 +3,11 @@ from alasio.testing.screenshot import image
 
 from assets.training.asset import TRAINING_START, TRAINING_TAB_BATTLE, TRAINING_TAB_HERO
 from module.base.button import ClickButton
+from module.exception import GameStuckError
 from tasks.base.page import page_training
 from tasks.training import training
 from tasks.training.keywords import TrainingLesson
-from tasks.training.training import Training
+from tasks.training.training import Training, parse_fails
 
 
 class TestTrainingPage:
@@ -47,16 +48,6 @@ class TestTrainingCleared:
         assert {lesson.id: card.cleared for lesson, card in cards.items()} == {
             201: True, 202: True, 203: True, 204: False, 205: False}
         assert main.training_chest_ready()
-
-
-class TestFails:
-    def test_week(self):
-        from tasks.training.training import dump_fails, fail_waits, parse_fails
-        fails = parse_fails('204:2026-12-17;bad;205:')
-        assert fails == {204: '2026-12-17', 205: ''}
-        assert fail_waits(fails[204], '2026-12-20') and not fail_waits(fails[204], '2026-12-24')
-        assert not fail_waits(fails[205], '2026-12-20')
-        assert dump_fails({205: '2026-12-18', 204: '2026-12-17'}) == '204:2026-12-17;205:2026-12-18'
 
 
 class TestHeroTab:
@@ -193,16 +184,81 @@ class TestNothingOpen:
         assert row.reads == 0 and row.pages == []
 
     @image('training/hero_tab.webp')
-    def test_a_lesson_whose_week_is_over_is_played(self, main: Training, monkeypatch, today, waiting):
+    def test_one_lesson_a_day_is_tried_again(self, main: Training, monkeypatch, today, waiting):
+        # 12-25: three lessons whose week was over were played one after the other, 35 min of the morning
         row = HeroRow(main, monkeypatch)
+        result = [False]
+        monkeypatch.setattr(main, 'training_lesson', lambda lesson, card: row.played.append(lesson.cn) or result[0])
         main.config.Training.Fails, main.config.Training.Done = waiting, ''
         main.run()
-        today[0] = '2026-12-25'
-        row.pages = []
+        for day, played in (('2026-12-25', '闪避反制'), ('2026-12-26', '红宝石'), ('2026-12-27', '西芙莉雅')):
+            today[0], row.played = day, []
+            main.run()
+            main.run()
+            assert row.played == [played], day
+        fails = parse_fails(main.config.Training.Fails)
+        assert fails == {
+            lesson_id('闪避反制'): ('2026-12-25', 2), lesson_id('红宝石'): ('2026-12-26', 2),
+            lesson_id('西芙莉雅'): ('2026-12-27', 2), lesson_id('艾妮丝'): ('2026-12-19', 1)}
+        # finished: no fail any more, and nothing to look for the next day
+        today[0], row.played, result[0] = '2026-12-28', [], True
         main.run()
-        assert row.played == ['闪避反制', '红宝石', '西芙莉雅']
-        # finished by the player meanwhile: its ribbon ends the wait
-        row.left, row.played = (), []
+        assert row.played == ['艾妮丝'] and lesson_id('艾妮丝') not in parse_fails(main.config.Training.Fails)
+        # the second wait is longer
+        today[0], row.played, row.reads = '2027-01-07', [], 0
+        main.config.Training.Done = main.config.Training.Done.replace('2026-12-23', '2027-01-02')
+        main.run()
+        assert row.played == [] and row.reads == 0
+        today[0] = '2027-01-08'
+        main.run()
+        assert row.played == ['闪避反制']
+
+    @image('training/hero_tab.webp')
+    def test_a_try_broken_off_is_the_one_of_the_day(self, main: Training, monkeypatch, today, waiting):
+        row = HeroRow(main, monkeypatch)
+        main.config.Training.Fails, main.config.Training.Done = waiting, ''
+        today[0] = '2026-12-25'
+
+        def lesson(lesson, card):
+            row.played.append(lesson.cn)
+            raise GameStuckError('as in a game that hangs')
+
+        monkeypatch.setattr(main, 'training_lesson', lesson)
+        with pytest.raises(GameStuckError):
+            main.run()
+        main.run()
+        assert row.played == ['闪避反制']
+        assert parse_fails(main.config.Training.Fails)[lesson_id('闪避反制')] == ('2026-12-25', 1)
+        # a page that did not open is no try
+        today[0] = '2026-12-26'
+        monkeypatch.setattr(main, 'training_lesson', lambda lesson, card: row.played.append(lesson.cn))
+        main.run()
+        assert row.played[1:] == ['红宝石']
+        assert parse_fails(main.config.Training.Fails)[lesson_id('红宝石')] == ('2026-12-18', 1)
+
+    @image('training/hero_tab.webp')
+    def test_a_new_lesson_is_not_held_up(self, main: Training, monkeypatch, today, waiting):
+        row = HeroRow(main, monkeypatch, left=(*HeroRow.LEFT, '寒悠悠'))
+        main.config.Training.Fails, main.config.Training.Done = waiting, ''
+        today[0] = '2026-12-25'
+        monkeypatch.setattr(main, 'training_lesson', lambda lesson, card: row.played.append(lesson.cn))
+        main.run()
+        assert sorted(row.played) == ['寒悠悠', '闪避反制']
+        # a new one that is not finished is enough for a day
+        row.left, row.played = (*HeroRow.LEFT, '莉莉'), []
+        everything = {x.id for group in (1, 2) for x in training.lessons_of(group)}
+        main.config.Training.Fails = f'{waiting};{lesson_id("莉莉")}:2026-12-25:1'
+        waits = set(parse_fails(main.config.Training.Fails))
+        main.config.Training.Done = training.dump_done('2026-12-25', everything - waits)
+        main.run()
+        assert row.played == []
+
+    @image('training/hero_tab.webp')
+    def test_a_ribbon_ends_the_wait(self, main: Training, monkeypatch, today, waiting):
+        # finished by the player meanwhile
+        row = HeroRow(main, monkeypatch, left=())
+        main.config.Training.Fails, main.config.Training.Done = waiting, ''
+        today[0] = '2026-12-25'
         main.run()
         assert '红宝石' not in row.played and str(lesson_id('红宝石')) not in main.config.Training.Fails
 

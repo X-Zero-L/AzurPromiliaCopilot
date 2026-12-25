@@ -194,7 +194,8 @@ HomeOrder:
 
 HomeLoop:
   args:
-    # 家园循环模式 (tasks/home/loop). dry_run: the plan is logged beside the other modes, nothing is clicked for it
+    # 家园循环模式 (tasks/home/loop). dry_run: the plan is logged beside the other modes, nothing is clicked for it.
+    # run: production, cooking, milling and the sale go by its plan, see tasks/home/loop/run.py
     Mode:
       value: "off"
-      option: [ "off", dry_run ]
+      option: [ "off", dry_run, run ]

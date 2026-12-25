@@ -17,10 +17,10 @@ up for this run; one attempt per node per run, within a time limit. Random chest
 import math
 
 from alasio.base.scheduler.task_entry import alasio_task
-from alasio.base.timer import Timer
 from alasio.ext.cache import cached_property
 from alasio.logger import logger
 
+from module.turns import TurnLimit
 from tasks.chest.chest import ChestOpen
 from tasks.combat.field import FieldCombat, FieldWorldGuard
 from tasks.map.bigmap.bigmap import MAP_TAP_AREA, classify_teleport_icon
@@ -584,7 +584,7 @@ class Explore(FieldWorldGuard, FieldCombat, ChestOpen):
     @alasio_task('Explore')
     def run(self):
         record = self.world_teleports_load()
-        limit = Timer(self.config.Explore.TimeLimit * 60).start()
+        limit = TurnLimit(self.config, self.config.Explore.TimeLimit * 60).start()
         results = {}
         for name in self.config.Explore.Planes:
             plane = MapPlane.find(name)

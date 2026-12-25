@@ -362,12 +362,13 @@ class HomeMill(ProductionPanel, HomeBuildingList, HomeFeed):
         self.panel_collect()
         return True
 
-    def mill_card(self, recipe, guide=False, high=True):
+    def mill_card(self, recipe, guide=False, high=True, plain=False):
         """
         Args:
             recipe (MillRecipe):
             guide (bool): For the guide: at the star asked for, a plain crop only of mill_plain_flours()
             high (bool): With guide, the best star owned, else the lowest
+            plain (bool): A plain crop of every recipe
 
         Returns:
             MillCard | None: The card of a recipe at the quality the game picks (优先低品质食材: the lowest owned),
@@ -387,7 +388,8 @@ class HomeMill(ProductionPanel, HomeBuildingList, HomeFeed):
             return None
         stock, materials = card
         quality = card_quality(OCR_PANEL_NAME.ocr_single_line(self.device.image), default=0 if guide else 1)
-        if guide and (quality <= 0 or (quality == 1 and recipe.outputs[0] not in self.mill_plain_flours())):
+        if guide and (quality <= 0 or (
+                quality == 1 and not plain and recipe.outputs[0] not in self.mill_plain_flours())):
             return None
         owned, need = materials[0]
         out = MillCard(recipe=recipe, quality=quality, stock=stock, owned=owned, need=need, high=guide and high)
@@ -413,10 +415,13 @@ class HomeMill(ProductionPanel, HomeBuildingList, HomeFeed):
         keep = {c.crop: self.config.HomeMill.CropReserve for c in cards}
         if home_plain_dishes(self.config):
             biscuits = self.mill_biscuit_need()
+            # the pot leaves that much of an ingredient alone
+            pot = self.config.cross_get('HomeCook', 'HomeCook', 'MaterialReserve', default=0)
             for card in cards:
                 if card.quality == 1:
                     target[card.flour] = PLAIN_DISHES * plain_flour_use()[card.flour]
-                    keep[card.crop] += biscuits.get(card.crop, 0)
+                    if card.crop in biscuits:
+                        keep[card.crop] = max(keep[card.crop], pot) + biscuits[card.crop]
         return target, keep
 
     def mill_guide_cards(self, recipes, blocked=()):

@@ -40,7 +40,14 @@ def test_a_lit_cell_of_the_squad_is_told_by_its_slots():
     own = [('影蝠', 80), ('嗔怨坊', 56), ('暗夜守望者', 80)]
     assert names[P.identify_own(window, 80, own, names)] == '影蝠'
     lit = frame('kibo_picker_lit')
-    assert names[P.identify_own(P.cell_window(lit, 0, 7), 80, own, names, '暗夜守望者')] == '暗夜守望者'
+    window = P.cell_window(lit, 0, 7)
+    assert names[P.identify_own(window, 80, own, names, '暗夜守望者')] == '暗夜守望者'
+    # the label decides, whatever the glow makes of the sprite (0.34 for 蓬尾狐 here, the floor is 0.33)
+    own = [('星云伊欧', 80), ('蓬尾狐', 80), ('暗夜守望者', 80)]
+    assert names[P.identify_own(P.cell_window(lit, 0, 0), 80, own, names, '暗夜守望者')] == '暗夜守望者'
+    # not of the level its slot shows, or a slot that was not read: nobody, not the next best one
+    assert P.identify_own(window, 56, own, names, '暗夜守望者') == 0
+    assert P.identify_own(window, 80, own[:2] + [('', 0)], names, '暗夜守望者') == 0
 
 
 def test_levels_are_read_right_of_lv():

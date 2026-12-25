@@ -21,6 +21,7 @@ from module.base.button import ClickButton
 from module.base.server_day import server_date, server_day
 from module.base.words import has_word, variants
 from module.ocr.ocr import Ocr
+from module.turns import turn_stopped
 from module.ui.draggable_list import DragList
 from tasks.base.page import page_event_road, page_event_stage, page_main
 from tasks.combat.combat import Combat
@@ -548,7 +549,7 @@ class EventStageRun(EventStageCombat, CombatTeam):
             return 0
         self.event_read_left(event)
         potion = member = False
-        while self.dungeon_tiers.fights_left('event'):
+        while self.dungeon_tiers.fights_left('event') and not turn_stopped(self.config):
             if not self.event_stage_enter(event):
                 return 0
             bonus = self.event_read_bonus()
@@ -558,6 +559,10 @@ class EventStageRun(EventStageCombat, CombatTeam):
             self.event_road_claim()
             if not bonus and not every:
                 self.event_clears_run(event)
+                if turn_stopped(self.config):
+                    # Wins are left out: the event is opened again in the next turn. After an error it is not, the
+                    # commissions have to get their turn
+                    event_record_set(self.config, event.id, day='')
                 return 0
             picked = self.event_stage_pick(event)
             if picked is None:

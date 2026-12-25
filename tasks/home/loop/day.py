@@ -2,8 +2,9 @@
 The day plan of 家园循环模式 on the state record: made once a game day, compared with what a visit started. In the dry
 run it is only logged.
 """
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import timedelta
+from functools import cache
 
 from alasio.logger import logger
 
@@ -70,7 +71,7 @@ class LoopDay:
         logger.attr('LoopBegan', [(name(k), n) for k, n in self.began])
         logger.attr('LoopSell', {name(k): f'{r.marked_up} marked up, else {r.usual}'
                                  for k, r in list(self.sales.items())[:SHOWN]})
-        logger.attr('LoopBlind', [name(k) for k in self.blind[:SHOWN]])
+        logger.attr('LoopBlind', f'{len(self.blind)}: {[name(k) for k in self.blind[:SHOWN]]}')
 
 
 def week_start(now):
@@ -83,18 +84,19 @@ def week_start(now):
     return int(monday.timestamp())
 
 
-def home_stock(state, now, placed, plots):
+def home_stock(state, now, placed, plots, ranks=None):
     """
     Args:
         state (HomeState):
         now (int): Unix seconds
         placed (dict[int, int]): Stations in use -> how many
         plots (int):
+        ranks (Container[int] | None): Levels of the orders goods are made for, all if None
 
     Returns:
         HomeStock: What the rules can count on, a number in doubt is left out
     """
-    counts = {k: state.count(k) for k in state.counts if k.startswith('common_item:')}
+    counts = {k: state.expected(k, now) for k in state.counts if k.startswith('common_item:')}
     out = HomeStock(stock=by_base({k: n for k, n in counts.items() if n is not None}), plots=plots)
     out.inflow = by_base({k: flow for k in counts if (flow := state.flow(k))})
     out.queue_hours = sum(HomeSeed.find(s).grow_seconds / 3600 * n for s, n in state.seed_queue if s)
@@ -104,12 +106,12 @@ def home_stock(state, now, placed, plots):
         station = state.stations.get(building)
         if station is None:
             continue
-        out.free[building] = station.free or 0
+        out.free[building] = state.rows_free(building, HomeBuilding.find(building).queues, now)
         if station.until > now:
-            out.rows[building] = [(recipe_key(product), amount) for product, amount in station.queue]
+            out.rows[building] = [(recipe_key(product), amount) for product, amount in state.rows_left(building, now)]
     for ident, _, _ in state.board:
         order = HomeOrder.find_or_none(ident)
-        if order is not None:
+        if order is not None and (ranks is None or order.level in ranks):
             coins = sum(amount for table, item, amount in order.reward if (table, item) == ('currency', 103))
             out.orders.append((order.cn, by_base({key_of(ref): ref[2] for ref in order.needs}), coins))
     week = week_start(now)
@@ -119,7 +121,8 @@ def home_stock(state, now, placed, plots):
     return out
 
 
-def loop_day(state, now, placed, plots, player_level, hours, began=(), keep=None, foods=None):
+def loop_day(state, now, placed, plots, player_level, hours, began=(), keep=None, foods=None,
+             ranks=None):
     """
     Args:
         state (HomeState): Its day plan and credit are updated
@@ -131,6 +134,7 @@ def loop_day(state, now, placed, plots, player_level, hours, began=(), keep=None
         began (Iterable[tuple[str, int]]): (recipe key, amount) this visit started, for the log
         keep (dict[str, int] | None): Amounts not to be used
         foods (Iterable[int] | None): HomeFood ids the player allows on the table, any if None
+        ranks (Container[int] | None): Levels of the orders goods are made for, all if None
 
     Returns:
         LoopDay:
@@ -141,8 +145,9 @@ def loop_day(state, now, placed, plots, player_level, hours, began=(), keep=None
         return LoopDay(DayPlan(), dry=dry)
     speeds = {b: s.speed for b, s in state.stations.items() if s.speed != 1}
     locked = [key for key, seen in state.locked.items() if now - seen < LOCKED_DAYS * 86400]
-    catalog = home_catalog(player_level, placed, speeds, foods=foods, locked=locked, ingredients=False)
-    home = home_stock(state, now, placed, plots)
+    catalog = home_catalog(player_level, placed, speeds, foods=foods, locked=locked, ingredients=False,
+                           sells=sold_goods())
+    home = home_stock(state, now, placed, plots, ranks=ranks)
     materials = {item for recipe in catalog.recipes.values() for item, _ in recipe.materials}
     known = len(materials & set(home.stock))
 
@@ -172,7 +177,8 @@ def loop_day(state, now, placed, plots, player_level, hours, began=(), keep=None
     out.feed = food_to_lay(home, catalog, plan, hours)
     out.sales = sale_rules(home, catalog, plan, held)
     out.catalog, out.stock, out.hours = catalog, home.stock, hours
-    out.start = rows_to_start(home, catalog, plan, state.credit, LEAD_HOURS,
+    spare = {item: max(amount - (keep or {}).get(item, 0), 0) for item, amount in home.stock.items()}
+    out.start = rows_to_start(replace(home, stock=spare), catalog, plan, state.credit, LEAD_HOURS,
                               first=food_to_make(home, catalog, plan, hours))
     made = {recipe.output for recipe in catalog.recipes.values()}
     wanted = {item for k in plan.rate for item, _ in catalog.recipes[k].materials}
@@ -180,6 +186,17 @@ def loop_day(state, now, placed, plots, player_level, hours, began=(), keep=None
     out.names = {k: item_name(r.output) for k, r in catalog.recipes.items()}
     out.names.update({k: item_name(k) for k in materials | made | set(home.stock) | set(catalog.crops)})
     return out
+
+
+@cache
+def sold_goods():
+    """
+    Returns:
+        frozenset[str]: Keys of what the loop sells: the handicrafts and the gold dishes of the guide. Counted with the
+            raw goods, the flours and the other dishes a day looked a tenth better than it was
+    """
+    from tasks.home.sale import guide_sale_prices
+    return frozenset(base_key(key_of(price.item)) for price in guide_sale_prices().values())
 
 
 def item_name(key):

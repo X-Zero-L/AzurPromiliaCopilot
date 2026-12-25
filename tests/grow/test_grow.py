@@ -1,3 +1,4 @@
+import copy
 from types import SimpleNamespace
 
 import pytest
@@ -462,6 +463,108 @@ class TestLivePopups:
         assert main.grow_team_kibo(player_level=38) is True
         assert len(fed_rows) == 3
 
+    @staticmethod
+    def _kibo_team(main, monkeypatch):
+        """
+        源千代 carries 影蝠 Lv80 and TeamSet wants 小黑小白 Lv45 for her, at 星识 60 with the target `cap` (Lv90)
+        """
+        main.badges = ['80/影蝠', '80蓬尾狐', '80暗夜守望者']
+        main.fed = []
+        main.fruit = True
+        queue = [
+            {'squad': 4, 'member': '源千代', 'kibo': '小黑小白', 'level': 45, 'current': '影蝠', 'current_level': 78},
+            {'squad': 2, 'member': '末音', 'kibo': '雷灵朵', 'level': 23, 'current': '蓬尾狐', 'current_level': 80}]
+        file = SimpleNamespace(load=lambda: {'kibo_targets': copy.deepcopy(queue)}, save=lambda state: setattr(
+            main, 'saved', [row['level'] for row in state['kibo_targets']]))
+        monkeypatch.setattr('module.config.config_file.ConfigFile', lambda config, name: file)
+        monkeypatch.setattr(main.config.Grow, 'TargetAuto', 'cap')
+        for row, name in enumerate(('源千代', '兰香子', '星临者')):
+            main.member(row).name = name
+        for name in ('character_enter', 'kibo_leave'):
+            monkeypatch.setattr(main, name, lambda: None)
+        monkeypatch.setattr(main, 'roster_team_rows', lambda: [0, 1, 2])
+        monkeypatch.setattr(main, 'character_select', lambda row: setattr(main, 'at', row))
+        monkeypatch.setattr('tasks.grow.character.OCR_KIBO_BADGE', SimpleNamespace(
+            ocr_single_line=lambda image: main.badges[main.at]))
+        monkeypatch.setattr(main, 'kibo_team_enter', lambda row: setattr(main, 'at', row))
+        monkeypatch.setattr(main, 'kibo_queue_enter', lambda row: setattr(main, 'at', row['kibo']) or True)
+        monkeypatch.setattr(main, 'plan_fn', lambda line, goal, reserve, keep_small=0: goal)
+
+        def feed(goal, what=''):
+            main.fed.append((main.at, goal))
+            if not main.fruit:
+                main.grow_short.add('fruit')
+                return 45, 60
+            if main.at in range(3):
+                main.badges[main.at] = f'{goal}{main.badges[main.at][2:]}'
+            return 45, goal
+
+        monkeypatch.setattr(main, 'kibo_feed', feed)
+
+    @image('base/world_day.webp')
+    def test_kibo_to_be_replaced_is_fed_last(self, main: Grow, monkeypatch):
+        self._kibo_team(main, monkeypatch)
+        assert main.grow_team_kibo(60)
+        # 影蝠 waits, 末音 is not on this team: her line is no reason to leave out 蓬尾狐
+        assert main.fed == [(1, 90), (2, 90)]
+        assert main.kibo_ready() == []
+        assert main.grow_queue_kibo(60)
+        # the new one goes where the team's kibo go, the other line only to the level of what it replaces
+        assert main.fed[2:] == [('小黑小白', 90), ('雷灵朵', 80)] and main.saved == [90, 80]
+        assert main.grow_replaced_kibo() and main.fed[4:] == [(0, 90)]
+        assert [(row['kibo'], row['level']) for row in main.kibo_ready()] == [('小黑小白', 90)]
+
+    @image('base/world_day.webp')
+    def test_queued_kibo_not_found_in_its_place(self, main: Grow, monkeypatch):
+        self._kibo_team(main, monkeypatch)
+        monkeypatch.setattr(main, 'kibo_queue_enter', lambda row: False)
+        assert main.grow_team_kibo(60) and not main.grow_queue_kibo(60)
+        # the fruits are not kept for it, and it is not said to be ready
+        main.kibo_queue[0]['level'] = 85
+        assert main.grow_replaced_kibo() and main.fed[2:] == [(0, 90)]
+        assert main.kibo_ready() == []
+
+    @image('base/world_day.webp')
+    def test_no_fruit_for_the_kibo_to_be_replaced(self, main: Grow, monkeypatch):
+        self._kibo_team(main, monkeypatch)
+        main.badges[1:] = ['90蓬尾狐', '90暗夜守望者']
+        main.fruit = False
+        assert not main.grow_team_kibo(60) and main.fed == []
+        assert main.grow_queue_kibo(60) and main.saved == [60, 23]
+        assert not main.grow_replaced_kibo() and main.fed == [('小黑小白', 90)]
+        # 影蝠 has two levels more than TeamSet noted, 小黑小白 does not have them yet
+        assert main.kibo_queue[0]['current_level'] == 80 and main.kibo_ready() == []
+
+    @pytest.mark.parametrize('change', ['off', 'kibo', 'member'])
+    @image('base/world_day.webp')
+    def test_queue_of_another_kibo(self, main: Grow, monkeypatch, change):
+        self._kibo_team(main, monkeypatch)
+        if change == 'off':
+            monkeypatch.setattr(main.config.Grow, 'QueueKibo', False)
+        elif change == 'kibo':
+            # the player put another one on since
+            main.badges[0] = '80乐乐蛙'
+        else:
+            main.member(0).name = '莉莉'
+        assert main.grow_team_kibo(60) and main.fed == [(0, 90), (1, 90), (2, 90)]
+        assert not main.kibo_replaced
+
+    @image('base/world_day.webp')
+    def test_target_auto(self, main: Grow, monkeypatch):
+        # 星识 60: the cap goes from 80 to 90, the stages are recommended for Lv80
+        monkeypatch.setattr('tasks.grow.grow.content_level', lambda config, player_level: 80)
+        assert main.team_target([80, 80, 70], 90, 60) == 80
+        monkeypatch.setattr(main.config.Grow, 'TargetAuto', 'cap')
+        assert main.team_target([80, 80, 80], 80, 59) == 80
+        assert main.team_target([80, 80, 80], 90, 60) == 90
+        # 星识等级 not read: 100 is the end of the table and not what the game allows
+        assert main.team_target([80, 80, 70], 100, 0) == 80
+        # The player's number stays, also below the team, and never goes over the cap
+        monkeypatch.setattr(main.config.Grow, 'TargetLevel', 40)
+        assert main.team_target([31, 48, 50], 60, 38) == 40
+        monkeypatch.setattr(main.config.Grow, 'TargetLevel', 100)
+        assert main.team_target([31, 48, 50], 60, 38) == 60
+
     @image('base/world_day.webp')
     def test_ocr_star_owned_parses_1m_and_gear_affordable_detects_count_shortfall(self, main: Grow, monkeypatch):
         from tasks.grow import gear as gear_mod
@@ -481,6 +584,13 @@ class TestLivePopups:
         monkeypatch.setattr(gear_mod.Ocr, 'ocr_single_line', lambda self, _img: vals[self.area])
         ok, cost, uni = main.gear_enhance_affordable(uni_reserve=100_000)
         assert ok is False and cost == 500 and uni == 1_000_000
+
+
+def test_kibo_by_label():
+    from tasks.grow.kibo import kibo_by_label
+    assert [kibo_by_label(text).cn for text in ('80/影蝠', '80 蓬尾狐', '星彩小黑小白', '80/莲尾狐')] == [
+        '影蝠', '蓬尾狐', '小黑小白', '蓬尾狐']
+    assert kibo_by_label('M') is None and kibo_by_label('') is None
 
 
 def test_kibo_badge_level():

@@ -368,15 +368,15 @@
     "_info": {
       "zh-CN": {
         "name": "数据更新",
-        "help": "每天读取一次总览面板上的数值：背包里的秘虹晶和尤尼、体力、往厄残影剩余次数、危机讨伐的晶钥石"
+        "help": "每天读取一次总览面板上的数值：商城里的秘虹晶、背包里的尤尼、体力、往厄残影剩余次数、危机讨伐的晶钥石"
       },
       "en-US": {
         "name": "Data Update",
-        "help": "Once a day, read what the overview dashboard shows: crystals and Uni in the bag, stamina, weekly remnant claims and crisis keys"
+        "help": "Once a day, read what the overview dashboard shows: crystals in the shop, Uni in the bag, stamina, weekly remnant claims and crisis keys"
       },
       "ja-JP": {
         "name": "データ更新",
-        "help": "1日1回、概要ダッシュボードの数値を読み取ります：バッグの秘虹晶とユニ、原初の潮、災厄の残影の残り回数、危機討伐の晶鍵石。"
+        "help": "1日1回、概要ダッシュボードの数値を読み取ります：ショップの秘虹晶、バッグのユニ、原初の潮、災厄の残影の残り回数、危機討伐の晶鍵石。"
       }
     }
   },

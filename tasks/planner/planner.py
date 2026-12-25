@@ -6,10 +6,11 @@ from alasio.logger import logger
 
 from tasks.combat.keywords import CharacterKit
 from tasks.combat.tiers import TierMemory
+from tasks.grow.keywords import Gear
 from tasks.planner.farm import daily_sources, farm_days, source_of, stage_opened
 from tasks.planner.model import (
-    AVATAR, PLANNER_SLOTS, UNI, Plan, Targets, auto_order, character_bill, item_text, level_text, plan_load, plan_needs,
-    plan_save, stock_text)
+    AVATAR, PLANNER_SLOTS, UNI, GearState, Plan, Targets, auto_order, character_bill, item_text, level_text, plan_load,
+    plan_needs, plan_save, stock_text)
 from tasks.planner.particle import particle_amounts
 from tasks.planner.report import dashboard_values, held_lines, locked_lines, plan_lines, unfarmable
 from tasks.planner.scan import ROSTER_LIST, PlannerScan
@@ -18,6 +19,8 @@ from tasks.weekly.boss import boss_planned
 
 # Characters of a squad: a custom plan of more is no squad, each of them is then planned alone
 SQUAD_SIZE = 3
+# Days a Grow run tells which gear its members wait to put on
+WAITS_DAYS = 3
 # Minutes until a bag that was not read to its end is read again, once: the next time is the next day
 PARTIAL_RETRY = 30
 
@@ -182,6 +185,27 @@ class Planner(PlannerStock, PlannerScan):
         from tasks.tool.team import abyss_second_team
         self.planner_add(abyss_second_team(self.config.config_name), states, targets, '汐变圜影 open, its second team')
 
+    def planner_gear_waits(self, states):
+        """
+        Setting Grow.GearEquip `plan`: the pieces in the bag that Grow puts on once they can be raised, with what that
+        takes. Without them nothing would be farmed for the next step of the gear plan, and its materials not be read.
+        """
+        from tasks.grow.feed import grow_file
+        if self.config.cross_get('Grow', 'Grow', 'GearEquip', '') != 'plan' \
+                or not self.config.cross_get('Grow', 'Grow', 'TeamGear', False):
+            return
+        record = grow_file(self.config).load() or {}
+        if time.time() - int(record.get('time') or 0) > WAITS_DAYS * 86400:
+            return
+        waits = ((record.get('loose') or {}).get('next') or {}).get('waits') or {}
+        for state in states:
+            worn = {piece.gear for piece in state.gear}
+            state.waits = tuple((GearState(**piece), level) for piece, level in waits.get(state.name, ())
+                                if piece['gear'] not in worn and Gear.find_or_none(piece['gear']) is not None)
+            if state.waits:
+                logger.attr('GearWaits', f'{state.name}: '
+                                         f'{[f"{Gear.find(piece.gear).cn} +{level}" for piece, level in state.waits]}')
+
     def planner_dashboard(self, values):
         """
         Args:
@@ -214,6 +238,7 @@ class Planner(PlannerStock, PlannerScan):
     def run(self):
         player_level = self.player_level_get()
         states, targets = self.planner_characters()
+        self.planner_gear_waits(states)
         bills = [character_bill(state, target, player_level) for state, target in zip(states, targets)]
         stock, full = self.planner_stock(stock_scan_items(bills) + kibo_scan_items(self.config),
                                          boxes=stock_needs_boxes(bills))

@@ -385,8 +385,8 @@ def test_special_kibo_is_faced_without_swinging(monkeypatch):
                                minimap=SimpleNamespace(update=lambda image, view=view: SimpleNamespace(
                                    camera=view.view())))
         monkeypatch.setattr(special_catch, 'special_where', lambda metres, bearing, high: bearing)
-        face.map_camera = None
-        for name in ('special_look_aside', 'special_camera'):
+        face.map_camera = face._special_swung = None
+        for name in ('special_look_aside', 'special_camera', 'special_view'):
             setattr(face, name, getattr(special_catch.SpecialKiboCatch, name).__get__(face))
         special_catch.SpecialKiboCatch.special_face(face)
         assert face.special_place is not None

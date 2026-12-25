@@ -213,7 +213,7 @@ def day_plan(home, catalog, keep=None, hold=HOLD_DAYS):
         program.limit(('item', item), have[item])
         if item in catalog.foods:
             program.column(('feed', item), 0., {('item', item): 1., 'satiety': -catalog.foods[item]})
-        if item in catalog.price:
+        if catalog.sold(item):
             coins = catalog.price[item] * (1 + MARKUP * catalog.chance.get(item, 0.))
             program.column(('sell', item), coins, {('item', item): 1.})
     program.column(('base', ''), SATIETY_WORTH, {'satiety': 1., 'base': 1.})
@@ -324,7 +324,7 @@ def sale_rules(home, catalog, plan, held=None, hold=HOLD_DAYS):
     outputs = {recipe.output for recipe in catalog.recipes.values()}
     out = {}
     for item, stock in home.stock.items():
-        if item not in outputs or item in used or item in plan.feed or not catalog.price.get(item):
+        if item not in outputs or item in used or item in plan.feed or not catalog.sold(item):
             continue
         free = int(stock - max(held.get(item, 0), catalog.demand.get(item, 0)))
         if free <= 0:

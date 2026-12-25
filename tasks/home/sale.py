@@ -56,10 +56,18 @@ def sale_name(text):
 
 
 @cache
+def guide_dishes():
+    """
+    Returns:
+        set[tuple[str, int]]: (table, id) of the gold dishes of the guide, every star
+    """
+    return {('common_item', item) for ident in GUIDE_GOLD_DISHES for _, _, item in HomeCooking.find(ident).variants}
+
+
+@cache
 def guide_sale_prices():
     """Prices by the item name in every language of the game (CN and JP names never meet on one screen)"""
-    dishes = {('common_item', item) for ident in GUIDE_GOLD_DISHES
-              for _, _, item in HomeCooking.find(ident).variants}
+    dishes = guide_dishes()
     boards = {HomeProduct.find(ident).output[:2] for ident in (302001, 302002)}
     crafts = {r.output[:2] for r in HomeProduct.all() if r.tab == '1008' and r.output[0] == 'common_item'} - boards
     return {name: price for price in HomeSellPrice.all()
@@ -334,18 +342,19 @@ class HomeSale(HomeUI):
         self.wait_until_stable(SALE_STOCK)
         return True
 
-    def sell_guide_goods(self, guide=True, surplus=False):
+    def sell_guide_goods(self, guide=True, surplus=False, goods=None):
         """
         Args:
             guide (bool): Sell the guide's boosted gold dishes and handicrafts
             surplus (bool): Sell the goods only for sale (耀目 crops), Home.SellSurplus
+            goods (dict | None): More of them, as sale_goods() gives them
 
         Returns:
             int: Coins of the verified sales
         """
         if not self.sale_open():
             return 0
-        goods = sale_goods(guide=guide, surplus=surplus)
+        goods = {**sale_goods(guide=guide, surplus=surplus), **(goods or {})}
         keep = order_goods(known_player_level(getattr(self, 'config', None), default=0))
         sold = 0
         total = 0

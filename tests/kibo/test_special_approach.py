@@ -14,6 +14,7 @@ from tasks.kibo import special_catch
 from tasks.kibo.marker import MINIMAP_RIM, ORBIT, MinimapSpecial, SpecialMarker, marker_side
 from tasks.kibo.special_catch import (
     CATCH_METRES, LOST_LOOKS, SpecialKiboCatch, kibo_layer, place_by_distances, way_left)
+from tasks.map.control.control import MapControl
 from tasks.map.resource.resource import angle_diff, bearing, distance
 
 FOCAL = 623.5
@@ -29,9 +30,11 @@ class Place(SpecialKiboCatch):
         way_up (bool): If there is a way to the level it is on
         low (int): Px the view is too low by, after an aim
         hidden (int): Looks at the minimap until her place is found again
+        heading (float): Where she faces, the mount turns the view back there
     """
 
-    def __init__(self, kibo, camera=321., flipped=(), icon='', way_up=True, there=True, low=0, hidden=0):
+    def __init__(self, kibo, camera=321., flipped=(), icon='', way_up=True, there=True, low=0, hidden=0,
+                 heading=None):
         super().__init__(Config('template'), device=SimpleNamespace(
             image=np.zeros((720, 1280, 3), np.uint8), screenshot=lambda: None))
         self.kibo, self.view, self.flipped, self.icon, self.way_up = kibo, camera, flipped, icon, way_up
@@ -43,8 +46,9 @@ class Place(SpecialKiboCatch):
             self.minimap.position = None
         self.__dict__['joystick'] = SimpleNamespace(camera_turn=self.turn, camera_rest=lambda: None)
         self.walks, self.reports, self.turns, self.sunk = [], [], [], []
-        # Metres the marker shows, and if she is in the air
-        self.reach, self.flying = 35, False
+        self.heading = camera if heading is None else heading
+        # Metres the marker shows on foot and on the mount, and if she is in the air
+        self.reach, self.reach_ride, self.flying = 35, 35, False
 
     def cone(self, image, **kwargs):
         self.cones += 1
@@ -60,7 +64,7 @@ class Place(SpecialKiboCatch):
         return math.hypot(distance(self.at, self.kibo[:2]), self.kibo[2] - self.up)
 
     def special_marker(self, seconds=1.2):
-        if not self.there or self.metres() > self.reach:
+        if not self.there or self.metres() > (max(self.reach, self.reach_ride) if self.riding else self.reach):
             return None
         off = angle_diff(bearing(self.at, self.kibo[:2]), self.view)
         flat = max(distance(self.at, self.kibo[:2]), .1)
@@ -94,18 +98,25 @@ class Place(SpecialKiboCatch):
         return False
 
     def ensure_on_foot(self):
-        self.riding = False
+        if self.riding:
+            self.mount_set(False)
 
-    def mount_set(self, ride):
-        self.riding = ride
+    def is_mounted(self):
+        return self.riding
+
+    def mounted(self, ride):
+        # As on 12-25: the view goes back behind her
+        self.riding = self.nav_riding = ride
+        self.view = self.heading
         return True
 
     def is_flying(self):
         return self.flying
 
-    def fly_land(self, dismount=False, quick=False, drop_height=None):
+    def landed(self, dismount=False, quick=False, drop_height=None):
         self.sunk.append(round(drop_height))
         self.up, self.flying = self.up - drop_height, False
+        self.view = self.heading
 
     def camera_set(self, target, threshold=15, trials=5):
         self.view = self.map_camera = target
@@ -135,6 +146,8 @@ class Place(SpecialKiboCatch):
 
     def walk(self, position, height):
         self.walks.append(position)
+        if distance(self.at, position) > 1:
+            self.heading = bearing(self.at, position)
         self.at, self.up = tuple(position), height
         self.minimap.position = self.at
 
@@ -198,6 +211,9 @@ def on_the_minimap(monkeypatch):
         centre = MinimapSpecial((0, 0), 1.).offset
         return MinimapSpecial((away * math.sin(angle) - centre[0], -away * math.cos(angle) - centre[1]), .9)
 
+    # The game's part of a ride, SpecialKiboCatch has its own to do
+    monkeypatch.setattr(MapControl, 'mount_set', lambda self, ride: self.mounted(ride))
+    monkeypatch.setattr(MapControl, 'fly_land', lambda self, **kwargs: self.landed(**kwargs))
     monkeypatch.setattr(special_catch, 'minimap_special', icon)
     monkeypatch.setattr(special_catch, 'star_world', lambda tracker, star: (
         tracker.position[0] + star.offset[0] / 1.2, tracker.position[1] - star.offset[1] / 1.2))
@@ -216,6 +232,97 @@ def test_view_cone_the_wrong_way_round():
     assert main.metres() <= CATCH_METRES + 1
     # Never away from it
     assert distance(main.walks[0], main.kibo[:2]) < 15
+
+
+def test_view_cone_the_wrong_way_round_all_the_time():
+    """More readings tell nothing (12-23: 1 and 2 for two seconds), the turns on foot do"""
+    main = Place(around(132, 32), flipped=range(1, 200))
+    assert main.special_approach() is not None
+    assert distance(main.walks[0], main.kibo[:2]) < 15
+
+
+def test_turns_on_foot_judge_the_cone():
+    """Live 12-23 17:09, from the log: half a turn off, after nine turns on foot"""
+    main = Place(around(174, 32), camera=322.)
+    for turn in (31, 70, 70, 30, -65, 70, -70, 70):
+        main.special_look_aside(turn)
+    assert main.special_camera(1.) == pytest.approx(168) and main.special_camera(174.) == 174.
+
+
+def test_a_ride_ends_the_turns():
+    """
+    Live 12-25 11:50: about 75 m off to the right, the marker shows on the mount only. The view was back at 206 after
+    each of eight rides, by the turns it was at 9 then: believed against 208 on the cone, and she flew the other way
+    """
+    main = Place(around(278, 75), camera=219., heading=208.)
+    main.reach_ride = 100
+    for _ in range(3):
+        assert main.special_look_aside(90) is None and main.map_camera is not None
+    assert main.special_ride_ready() and main.map_camera is None
+    main.special_look_aside(70)
+    assert main.special_camera(278.) == 278. and main.special_camera(98.) == 278.
+    main.ensure_on_foot()
+    assert main.special_camera(208.4) == 208.4
+
+    main = Place(around(278, 75), camera=219., heading=208.)
+    main.reach_ride = 100
+    main.special_approach()
+    assert distance(main.walks[0], main.kibo[:2]) < 45
+
+
+def test_turned_to_on_the_mount():
+    """Live 12-25 12:08: 325 by the turns, 108 on the cone. She flew north-west, it stood to the east-south-east"""
+    main = Place((-169., 648., 0.), camera=242., heading=253.)
+    main.at = main.minimap.position = (-202.5, 664.2)
+    assert main.special_ride_ready()
+    for turn in (-39, -49, -44):
+        main.special_look_aside(turn)
+    main.ensure_on_foot()
+    for turn in (-32, -46, -67):
+        main.special_look_aside(turn)
+    assert main.special_camera(107.9) == 107.9
+    main.special_locate(SpecialMarker((746, 354), 37))
+    assert distance(main._special_at, main.kibo[:2]) < 5
+
+
+def test_a_walk_after_the_ride_tells_the_view():
+    main = Place(around(90, 30), camera=10.)
+    main.special_ride_ready()
+    main.special_look_aside(90)
+    main.ensure_on_foot()
+    # As the walk leaves it, off the view cone
+    main.map_camera = 50.
+    main.special_look_aside(100)
+    assert main.special_camera(330.) == 150.
+    main.fly_land(drop_height=0)
+    assert main.special_camera(330.) == 330.
+
+
+@pytest.mark.parametrize('position', [None, (100., 160.)])
+def test_the_place_is_lost_on_the_way(on_the_minimap, position):
+    """Live 12-25 12:12: a figure on the rim took the place away, the walk back to it ended the task with an error"""
+    main = on_the_minimap.place = Place(around(0, 70), camera=0., icon='always')
+    main._special_at = (100., 160.)
+    looks, lost = [], []
+
+    def sign(seconds=1.2):
+        looks.append(1)
+        return Place.special_marker(main) if len(looks) == 1 else None
+
+    main.reach, main.special_sign, main.special_marker = 100, sign, lambda seconds=1.2: None
+    goto = main.goto
+
+    main.goto = lambda *waypoints: lost.append(main._special_at is None) or goto(*waypoints)
+    main.special_approach(position)
+    # The walk to where the marker showed, without a place: the next look finds nothing
+    assert lost[0] and len(looks) > 1
+
+
+def test_no_way_off_a_lost_place():
+    main = Place(around(0, 20))
+    main._special_at = None
+    main.special_walk_off(10)
+    assert not main.walks and main.special_gone_from_off() is None
 
 
 @pytest.mark.parametrize('degrees', range(0, 360, 30))
@@ -606,6 +713,14 @@ def test_minimap_figure():
     assert math.hypot(*icon.offset) > MINIMAP_RIM
 
 
+@pytest.mark.parametrize('away, on_rim', [(38.2, False), (54.9, True), (59.3, True)])
+def test_minimap_rim(away, on_rim):
+    """The farthest figure on the way, and the nearest and farthest one on the rim, 12-22 to 12-25. 54.9 px to the west
+    was no rim on 12-25, and a direction was taken for a place"""
+    centre = MinimapSpecial((0, 0), 1.).offset
+    assert MinimapSpecial((-away - centre[0], -centre[1]), .9).on_rim is on_rim
+
+
 def test_way_left():
     # 24 m on the map, 14 m up: 20 m walked towards it
     assert way_left((0, 0), 27.8, (0, 20), 14.6, 0.) == pytest.approx(4, abs=.2)
@@ -803,3 +918,36 @@ def test_on_the_mount_first_where_only_its_direction_is_known(on_the_minimap):
     main.mount_set = lambda ride: log.append('ride') or mount(ride)
     main.special_look_aside = lambda turn: log.append('turn') or aside(turn)
     assert main.special_approach(around(0, 40)[:2]) is not None and log[0] == 'ride'
+
+
+def test_special_approach_does_not_call_world_goto_when_special_at_cleared():
+    """Live 12-25 10:25: steep 'up' locate cleared _special_at while gone_to stayed False, crashing world_goto(None)."""
+    main = Place(around(0, 41, 30), there=True)
+    main._special_at = (120., 120.)
+    signs = iter([
+        SpecialMarker((714, 130), 41, 'up'),
+        SpecialMarker((714, 130), 41, 'up'),
+        SpecialMarker((714, 130), 41, 'up'),
+        None,
+    ])
+    main.special_sign = lambda seconds=1.2: next(signs, None)
+    main.special_lift_view = lambda: None
+
+    def clear_locate(marker, steep=''):
+        main._special_at = None
+        return 0., 41., 0.
+
+    main.special_locate = clear_locate
+    main.special_there = lambda *args, **kwargs: None
+    main.special_search = lambda ride=False: None
+    goto_positions = []
+    orig_world_goto = main.world_goto
+
+    def checked_world_goto(plane, position, *args, **kwargs):
+        goto_positions.append(position)
+        assert position is not None
+        return orig_world_goto(plane, position, *args, **kwargs)
+
+    main.world_goto = checked_world_goto
+    assert main.special_approach() is None
+    assert goto_positions == []
