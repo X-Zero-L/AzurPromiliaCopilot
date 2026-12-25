@@ -95,6 +95,13 @@ ROUTE_JUMP = 1.
 # a run. Seconds of a step. The next one waits for a frame that much younger than the last one
 ROUTE_EDGE = 0.15
 ROUTE_STEPS = (1.2, 0.8, 0.4)
+# Metres she may be off from which she does not go on towards a drop where the sky tells where she is: at the last look
+# before the four falls of 620 on 12-24 and 12-25 it was 4.9 to 5.4, at most 3.6 on three of the four ways past the root
+# without one. Degrees the marker is put to the side for another view, how often she looks or goes a step back, and
+# metres after which she does so again
+ROUTE_UNSURE = 4.5
+ROUTE_VIEWS = (25, -25, None, 25, -25)
+ROUTE_VIEWS_AGAIN = 5.
 # Metres and pixels the marker is off at most if a step did not move her, and the degrees off the way of the steps after
 # such a one, None is a jump
 ROUTE_STOOD, ROUTE_STOOD_PIXELS = 0, 6
@@ -328,6 +335,9 @@ class ApproachWalk:
     _approach_stepped = 0.
     _approach_step_from = None
     _approach_steps = 0
+    # Looks for where she is before a drop, and where she was at the last of them
+    _approach_views = 0
+    _approach_views_at = None
     # Time of the last look, seconds between the looks of this walk
     _approach_looked = 0.
     _approach_gaps = ()
@@ -381,7 +391,7 @@ class ApproachWalk:
         self._approach_stuck = self._approach_near = 0
         self._approach_metres = 0
         self._approach_step_from = None
-        self._approach_steps = 0
+        self._approach_steps = self._approach_views = 0
         self._approach_above = 0
         self._approach_falls = 0
         self._approach_left = 0.
@@ -641,6 +651,8 @@ class ApproachWalk:
                 return True
         else:
             self._approach_still = (target.distance, left, now)
+        if self._approach_find(target, bearing, now, turning):
+            return True
         # While the view is on its way the marker shows where it was
         turn = self._approach_turn_view(position.marker() if turning else bearing)
         heading, run, jump = position.heading(now)
@@ -657,6 +669,59 @@ class ApproachWalk:
             joystick.jump()
             position.jump(heading)
             self._approach_jumped = now
+        return True
+
+    def _approach_find(self, target, bearing, now, turning):
+        """
+        Towards a drop only if it is known where she stands: another view of the sky, then a step back the way she came
+
+        Args:
+            target (MarkerPoint):
+            bearing (float): Degrees from the middle of the view to the marker
+            now (float):
+            turning (bool): If the view still turns
+
+        Returns:
+            bool: If that takes this look
+        """
+        position, joystick = self._approach_position, self.joystick
+        heading, _, _ = position.heading(now)
+        if (position.spread() < ROUTE_UNSURE or not position.sky_known()
+                or position.drop((bearing or 0.) if heading is None else heading, now=now) <= ROUTE_EDGE):
+            self._approach_views = 0
+            return False
+        place = float(position.x.mean()), float(position.z.mean())
+        if self._approach_views >= len(ROUTE_VIEWS):
+            if math.dist(place, self._approach_views_at) < ROUTE_VIEWS_AGAIN:
+                return False
+            self._approach_views = 0
+        if joystick.point is not None:
+            logger.info(f'A drop ahead and she may be {position.spread():.0f}m off, look where she is')
+            self._approach_walk.stand()
+            position.steer(time.time(), 0., 0.)
+            self._approach_stick = (0., 0.)
+            return True
+        if turning or now - self._approach_stepped < ROUTE_STEP_SEEN:
+            return True
+        side = ROUTE_VIEWS[self._approach_views]
+        back = position.back() if side is None else None
+        self._approach_views += 1
+        self._approach_views_at = place
+        self._approach_still = self._approach_step_from = None
+        if back is not None:
+            back, seconds = position.step(back, ROUTE_STEPS[-1:])
+            begin = time.time()
+            joystick.camera = 0.
+            joystick.push(back, seconds, run=True)
+            self._approach_stepped = time.time()
+            position.steer(begin, back, MotionModel.RUN_SPEED)
+            position.steer(self._approach_stepped, 0., 0.)
+        elif side is not None and bearing is not None:
+            joystick.camera = 0.
+            joystick.camera_turn(bearing - side)
+            self._approach_turned = time.time()
+            self._approach_view_turned(bearing - side)
+        self._approach_walk.unsettle()
         return True
 
     def _approach_is_above(self, target):

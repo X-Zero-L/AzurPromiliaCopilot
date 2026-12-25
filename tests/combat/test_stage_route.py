@@ -14,7 +14,7 @@ from dev_tools.combat_route_extract import drops
 from tasks.chest.indicator import ChestIndicator
 from tasks.combat import marker_walk, stage_route
 from tasks.combat.indicator_walk import frame_age
-from tasks.combat.marker_walk import ApproachWalk, DistanceReader, MarkerPoint
+from tasks.combat.marker_walk import ROUTE_STEPS, ROUTE_VIEWS_AGAIN, ApproachWalk, DistanceReader, MarkerPoint
 from tasks.combat.skyline import ACROSS, ROWS, scene_part
 from tasks.combat.stage_route import COAST, SPOTS, StagePosition, StageRoute
 from tasks.crisis.keywords import CrisisStage
@@ -438,6 +438,48 @@ class TestEdges:
         assert position.drop(90) == 1 and position.drop(-90) == 0
         # Known from the mesh only
         assert on_ground(StagePosition(StageRoute.of(3034), 1), 118, 66).drop(0) == 0
+
+    def test_unsure_before_a_drop(self, monkeypatch):
+        # 12-24 and 12-25, 10101 and 10402: 4.9 to 5.4 m off at the last look before each of four falls
+        now = [100.]
+        monkeypatch.setattr('time.time', lambda: now[0])
+        monkeypatch.setattr(StagePosition, 'heading', lambda self, now=None: (90., True, False))
+        done = []
+
+        def push(self, bearing, seconds, run=False):
+            now[0] += seconds
+            done.append(('step', bearing, seconds))
+        main = type('Main', (ApproachWalk,), {})()
+        main.joystick = stick = type('Stick', (), {
+            'point': (1, 1), 'camera': 0., 'push': push, 'camera_turn': lambda self, degree: done.append(degree),
+            'release': lambda self: setattr(self, 'point', None)})()
+        main._approach_position = position = StagePosition(StageRoute.of(3003), 2)
+        x, z = self.drop(position)
+        on_ground(position, x, z)
+        target = MarkerPoint((640, 300), 60)
+
+        def find(bearing=0., turning=False):
+            now[0] += 1
+            return main._approach_find(target, bearing, now[0], turning)
+        # Sure of it, on the run
+        assert not find() and stick.point
+        position.x, position.z = (v + position.random.normal(0, 3.7, SPOTS) for v in (x, z))
+        position.track = [(x - 4, z)]
+        assert find() and stick.point is None and not done
+        # Another view with the marker to one side, then to the other, once the view stands
+        assert find() and find(turning=True) and find(25.)
+        assert done == [-25., 50.]
+        assert find(-25.) and done[-1] == ('step', pytest.approx(-90, abs=60), ROUTE_STEPS[-1])
+        assert find(-25.) and find(25.) and done[-2:] == [-50., 50.]
+        # Enough of it: on in steps, and again some metres further
+        assert not find() and not find()
+        position.x = position.x - ROUTE_VIEWS_AGAIN - 1
+        monkeypatch.setattr(StagePosition, 'drop', lambda self, *args, **kwargs: 1.)
+        monkeypatch.setattr(StagePosition, 'sky_known', lambda self: True)
+        assert find() and done[-1] == -25.
+        # No table of the sky: another view tells nothing
+        monkeypatch.setattr(StagePosition, 'sky_known', lambda self: False)
+        assert not find()
 
     @pytest.mark.parametrize('bearing, over_a_gap, jumps', [(90., False, 0), (-90., False, 1), (90., True, 1)])
     def test_no_jump_off_an_edge(self, monkeypatch, bearing, over_a_gap, jumps):

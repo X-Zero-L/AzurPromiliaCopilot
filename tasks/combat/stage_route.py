@@ -72,6 +72,9 @@ RISE_LEAST = 0.05
 # tells nothing. How much more than at the best place makes a spot count a third, and the least one counts: one picture
 # alone does not move her, the next one has to agree
 SKY_MOST, SKY_OFF, SKY_LEAST = 0.03, 0.01, 0.05
+# Up to SKY_AWAY at the best place it still tells that she is not where the spots are, if it is SKY_APART more there
+# (12-25, 10402: 12 % where the spots were, 4.4 % 20 m away, off the edge a moment later)
+SKY_AWAY, SKY_APART = 0.06, 0.04
 # Seconds between two, and metres she went or degrees the view turned: what a picture has wrong the same one has again
 SKY_EVERY, SKY_MOVED, SKY_TURNED = 0.7, 1.5, 15.
 # Metres round the spots she may be instead, and degrees the camera looks down more or less there than at the spots
@@ -730,7 +733,7 @@ class StagePosition:
             still = None not in (now, camera) and abs((now - camera + 180) % 360 - 180) < SKY_TURNED
             if still and math.hypot(self.x.mean() - x, self.z.mean() - z) < SKY_MOVED:
                 return False
-        return bool(line.known(self.x, self.z).mean() > 0.5)
+        return self.sky_known()
 
     def look_up(self, view, distance, marker=None):
         """
@@ -753,11 +756,13 @@ class StagePosition:
 
     def _look_up(self, view, distance, marker):
         misfit = self.route.skyline.misfit
-        least = SKY_MOST
+        least = most = SKY_MOST
         i, j, _ = self._cell(self.x, self.z)
         camera, pitch = self.camera, self.pitch
         if marker is not None and distance:
             # All places of that distance: she may be where no spot is
+            height = self.height[i, j]
+            spots = misfit(view, self.x, self.z, height, *self._camera(self.x, self.z, height, marker))
             i, j, x, z, metres = self._ring(distance)
             if not len(x):
                 return None
@@ -767,7 +772,10 @@ class StagePosition:
             wrong = np.where(np.isfinite(wrong) & (np.abs(off) < 3), wrong, np.inf)
             least = wrong.min()
             if least > SKY_MOST:
-                return None
+                spots = spots[np.isfinite(spots)]
+                if least > SKY_AWAY or not len(spots) or spots.min() < least + SKY_APART:
+                    return None
+                most = SKY_AWAY
             weight = np.exp(-(wrong - least) / SKY_OFF
                             - 0.5 * ((metres - distance) / DISTANCE_STANDING) ** 2 - 0.5 * off ** 2)
             pick = self.random.choice(len(x), SCATTER, p=weight / weight.sum())
@@ -778,7 +786,7 @@ class StagePosition:
             self.camera[:SCATTER] = camera[:SCATTER]
         wrong = misfit(view, self.x, self.z, self.height[i, j], camera, pitch)
         known = np.isfinite(wrong)
-        if known.mean() < 0.5 or wrong[known].min() > SKY_MOST:
+        if known.mean() < 0.5 or wrong[known].min() > most:
             return None
         least = min(least, wrong[known].min())
         weight = np.exp(-(np.where(known, wrong, np.median(wrong[known])) - least) / SKY_OFF) + SKY_LEAST
@@ -834,6 +842,21 @@ class StagePosition:
             float: Metres of the way left
         """
         return float(np.median(self.left(self.x, self.z)))
+
+    def spread(self):
+        """
+        Returns:
+            float: Metres she may be from where the spots are in the mean
+        """
+        return math.hypot(self.x.std(), self.z.std())
+
+    def sky_known(self):
+        """
+        Returns:
+            bool: If the sky can tell where she is round here
+        """
+        line = self.route.skyline
+        return line is not None and bool(line.known(self.x, self.z).mean() > 0.5)
 
     def marker(self):
         """
@@ -917,5 +940,5 @@ class StagePosition:
 
     def __str__(self):
         return (f'({np.median(self.x):.0f}, {np.median(self.z):.0f}) '
-                f'+-{math.hypot(self.x.std(), self.z.std()):.0f}m, '
+                f'+-{self.spread():.0f}m, '
                 f'{self.to_go():.0f}m to go')

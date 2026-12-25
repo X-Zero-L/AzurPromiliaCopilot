@@ -7,6 +7,7 @@ import cv2
 import numpy as np
 import pytest
 
+from tasks.combat.marker_walk import ROUTE_UNSURE
 from tasks.combat.skyline import BACK, CELL, EYE, FOCAL, LOW, sky_view
 from tasks.combat.stage_route import SKY_EVERY, SKY_MOVED, SKY_TURNED, SPOTS, StagePosition, StageRoute
 
@@ -153,6 +154,24 @@ class TestLookUp:
         assert position.look_up(sky_view(image, drawn.marker), drawn.metres, drawn.marker) is None
         assert position.look_up(None, drawn.metres, drawn.marker) is None
         assert (position.x == before[0]).all() and (position.z == before[1]).all()
+
+    @pytest.mark.parametrize('there, here, told', [(0.044, 0.12, True), (0.044, 0.07, False), (0.07, 0.2, False)])
+    def test_not_where_the_spots_are(self, route, monkeypatch, there, here, told):
+        """12-25 10:18:51, 10402: no place fits the sky well, but one 20 m away much better, she fell a moment later"""
+        monkeypatch.setattr(type(route.skyline), 'misfit', lambda self, view, x, z, *_: np.where(
+            np.hypot(x - WAY[1][0], z - WAY[1][1]) < 3, there, here))
+        drawn = Drawn(route, *WAY[1])
+        position = spots(route, *THOUGHT, 117., spread=1.)
+        before = position.x.copy()
+        found = position.look_up(drawn.view, drawn.metres, drawn.marker)
+        if not told:
+            assert found is None and (position.x == before).all()
+            return
+        # One picture makes her unsure, the next ones move her
+        assert found == there and position.spread() > ROUTE_UNSURE
+        for _ in range(2):
+            position.look_up(drawn.view, drawn.metres, drawn.marker)
+        assert off(position, WAY[1]) < 4 and position.spread() < ROUTE_UNSURE
 
     def test_marker_out_of_view(self, route):
         """The spots know where the camera looks to: they are weighed, none is put anywhere"""
