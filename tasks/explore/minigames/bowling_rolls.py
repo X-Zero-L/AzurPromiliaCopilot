@@ -39,8 +39,11 @@ BOUNCES = 10
 ALL_OFF = 5.
 AIM_ERROR = 1.5
 BOUNCE_ERROR = 5.
-# Sets of such rebounds, and rounds played for a decision
-VARIANTS = 4
+# How far beside the place read from the barrels she stands, metres (middle error east and north). At the end of a fence
+# this decides where a roll goes
+PLACE_ERROR = .2
+# Sets of such rebounds and places, and rounds played for a decision
+VARIANTS = 6
 ROUNDS = 600
 # How far she can go from the middle of the launch, to the sides and ahead or back, metres, and how far she goes with
 # one push. 12036 on 12-25: 1.05 to 1.3 m ahead after six pushes, 4.3 and 4.45 m to the side after two, and 3.2 m a
@@ -121,7 +124,7 @@ def roll(origin, bearings, barrels, rails, *, area=None, travel=TRAVELS[-1], bou
     Rolls along some bearings, all at once.
 
     Args:
-        origin: The launch, (x, z)
+        origin: Where they start, (x, z) or (rolls, 2)
         bearings: Degrees
         barrels: [(x, z)]
         rails: See spec_rails
@@ -133,7 +136,7 @@ def roll(origin, bearings, barrels, rails, *, area=None, travel=TRAVELS[-1], bou
             of the area (rolls), inf where it does not
     """
     angle = np.radians(np.asarray(bearings, float))
-    p = np.repeat(np.asarray(origin, float)[None], len(angle), 0)
+    p = np.broadcast_to(np.asarray(origin, float), (len(angle), 2))
     u = np.stack([np.sin(angle), np.cos(angle)], 1)
     ends = [_rail_ends(rail) for rail in rails]
     walls = (np.array([e[0] for e in ends]).reshape(-1, 2), np.array([e[1] for e in ends]).reshape(-1, 2),
@@ -191,6 +194,7 @@ class Rolls:
         self.bearings = np.arange(0., 360., STEP)
         self.random = np.random.default_rng(seed)
         self.turned = np.repeat(self.random.normal(0., BOUNCE_ERROR, (VARIANTS, BOUNCES)), len(self.bearings), 0)
+        self.stands = np.repeat(self.random.normal(0., PLACE_ERROR, (VARIANTS, 2)), len(self.bearings), 0)
         self.bits = 1 << np.arange(len(barrels))
         self.counts = np.array([bin(i).count('1') for i in range(1 << len(barrels))])
         stars = sum((self.counts >= score).astype(float) for score in scores)
@@ -221,7 +225,7 @@ class Rolls:
         """
         place = round(place[0], 1), round(place[1], 1)
         if place not in self.places:
-            origin = self.launch[0] + place[0], self.launch[1] + place[1]
+            origin = np.asarray(self.launch, float) + place + self.stands
             down, out = roll(origin, np.tile(self.bearings, VARIANTS), self.barrels, self.rails, area=self.area,
                              turned=self.turned)
             shape = VARIANTS, len(self.bearings), len(TRAVELS)

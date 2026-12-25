@@ -227,9 +227,44 @@ def test_from_where_she_stood_at_1106_the_lane_of_the_launch_hits_nothing():
     assert chooser.lane((0., 0.))[1] > 4.
     after, stays, _ = chooser._from((4.2, -.6))
     assert not after[61].any() and stays[61].mean() < .1
-    assert chooser.share((4.2, -.6), 60.6) < .1
+    chooser.push((4.2, -.6))
+    assert chooser.share((4.2, -.6), 60.6)[0] < .3
     # There is a good one from there, too
     assert chooser.lane((4.2, -.6))[1] > 4.
+
+
+def _wall(pid):
+    spec = minigame_spec(pid)
+    chooser = rolls.spec_rolls(spec)
+    chooser.start(0)
+    return chooser
+
+
+def test_the_wall_slides_her_along_the_launch():
+    # 12036 12-25 14:50, east and north of the launch by the barrels: seen at (2.2, .3), (3.8, -.2), (4.4, -.6) after
+    # pushes along 59, 52 and 46°. The first two are known from there on
+    chooser = _wall(12036)
+    assert math.dist(chooser.pushed((2.2, .3), 52.), (3.8, -.2)) < .7
+    assert math.dist(chooser.pushed((3.8, -.2), 46.), (4.4, -.6)) < .7
+    # However often she is pushed, she stays in the zone
+    place = 0., 0.
+    for _ in range(6):
+        place = chooser.pushed(place, 52.)
+    assert math.hypot(*place) < math.hypot(rolls.SIDE, rolls.AHEAD) + .01
+
+
+@pytest.mark.parametrize('pid', BOARDS)
+def test_a_push_is_chosen_by_where_it_ends(pid):
+    chooser = _wall(pid)
+    for place in ((0., 0.), (4.4, -.6), (-2., 1.)):
+        bearing, looks = chooser.push(place)
+        if not looks:
+            place = chooser.pushed(place, bearing)
+            bearing, looks = chooser.push(place)
+        assert looks
+        ends = chooser.pushed(place, bearing)
+        share, stays = chooser.share(ends, bearing)
+        assert share > .6 and stays >= rolls.STAYS - .05, (pid, place, bearing, share, stays)
 
 
 def test_the_barrels_that_are_gone_count_not_only_how_many():
