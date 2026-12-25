@@ -632,12 +632,15 @@ class TestClickRecord:
             assert ui.catch(card='blue', reserve=5, throws=3) == 'none'
         assert ui.taps == 60 and not ui.device.click_record
 
-    def test_starlink_that_does_not_open(self):
+    def test_starlink_that_does_not_open(self, monkeypatch, tmp_path):
+        """What was on the screen then is kept, masked"""
+        monkeypatch.setattr('module.base.frames.log_folder', lambda name: tmp_path / name)
         ui = _SlowCatchUI()
         ui.opens = False
         with pytest.raises(GameTooManyClickError):
             for _ in range(15):
                 assert ui.catch(card='blue', reserve=5, throws=3) == 'refused'
+        assert list((tmp_path / 'kibo').glob('*_starlink_refused.png'))
 
 
 class TestCatchCardConsumption:

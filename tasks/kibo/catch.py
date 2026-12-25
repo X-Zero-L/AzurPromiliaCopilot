@@ -2183,7 +2183,9 @@ class KiboCatchUI(UI):
                         if self.is_kibo_box_full_toast():
                             result = 'box_full'
                             break
-                        logger.warning('Star-link mode does not open')
+                        # 12-25: 8 of 74 tries, without a word of the game. Nobody has seen yet how she stands then
+                        file = save_frame(self.device.image, 'kibo', 'starlink_refused', keep=20)
+                        logger.warning(f'Star-link mode does not open: {file}')
                         result = 'refused'
                         break
                 if self.handle_starlink_enter():
