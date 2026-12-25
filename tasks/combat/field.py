@@ -16,6 +16,7 @@ from tasks.combat.boss_catch import (
 )
 from tasks.combat.controller import CombatController
 from tasks.combat.enemy import enemy_bars
+from tasks.combat.pauses import FightPauses
 from tasks.combat.state import JOYSTICK_RADIUS, WALK_SPIRAL, CombatState
 from tasks.combat.team import SIDE_PORTRAITS, CombatTeam
 from tasks.kibo.plate import guard_levels, guard_plates
@@ -823,10 +824,12 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
         self._urgent_null_tries = 0
         # The controller fights by hand from the first look that needs it on (tasks/combat/controller.py)
         manual = False
+        pauses = FightPauses()
         prev_disable_hp_lock = getattr(self, '_control_disable_hp_lock', False)
         self._control_disable_hp_lock = True
         try:
             for _ in self.loop(skip_first=skip_first_screenshot and self.device.has_cached_screenshot()):
+                pauses.look()
                 if time.time() - start > timeout:
                     logger.warning('Field fight timeout')
                     break
@@ -842,9 +845,12 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
                     result = 'retreat'
                     break
 
+                asked = time.time()
                 special = self.field_special_kibo()
+                pauses.search += time.time() - asked
                 if special is not None:
                     self._field_kibo_at = self._field_special_at = time.time()
+                    pauses.why = 'special'
                 if special is not None and special[0] == 'marker':
                     # Its marker is on screen: no attack from here on, star-link as the player set it, then the fight
                     # goes on without it, or is left to it
@@ -995,10 +1001,12 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
                     idle.clear()
                     if plates and not kibo:
                         # A plate on this frame only: nothing pressed until the next frame tells
+                        pauses.why = 'plate'
                         self.control_release()
                         continue
                     if kibo:
                         # Enemies fight next to a kibo that does not: away from it first, then fight
+                        pauses.why = 'kibo'
                         self.control_release()
                         if aways >= KIBO_AWAY_TRIES:
                             logger.warning(f'A kibo stays next to the fight {plates}, leave the fight')
@@ -1025,6 +1033,7 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
                     if (boss is None and bar is None and not seen
                             and time.time() - self._field_kibo_at < KIBO_QUIET_FIGHT):
                         # The kibo of a look ago is out of the picture and no bar says what is fought: wait for one
+                        pauses.why = 'quiet'
                         self.control_release()
                         if low_hp_streak >= 2:
                             logger.warning(f'HP of the member on the field is {hp:.0%} next to a kibo')
@@ -1062,11 +1071,13 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
                         self.control_reset(keep_team=True, record_ocr=False)
                         self._control_is_boss = boss is not None
                     if boss is None and self.field_far_walk(bars):
+                        pauses.why = 'far'
                         self._manual_locked = False
                         continue
                     if boss_unknown:
                         # The value of a look before says nothing about the hits since: 85.8 % stayed in the log while
                         # the bar fell to 2 % (live 12-22, 阿玛尔蒂亚)
+                        pauses.why = 'boss unread'
                         self.control_release()
                         if auto:
                             # Native auto battle hits on, a push of the joystick takes over from it
@@ -1136,6 +1147,7 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
 
                 # Nothing fights on screen: nothing is pressed, what attacks shows up again with its bar or the counter
                 if fought:
+                    pauses.why = 'nothing on screen'
                     self.control_release()
                     if not idle.started():
                         if boss is not None and not self.is_field_locked_on():
@@ -1198,6 +1210,7 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
             self._control_disable_hp_lock = prev_disable_hp_lock
             if manual:
                 self.control_end()
+            pauses.log()
         self.device.screenshot_interval_set()
         logger.attr('FieldFight', result)
         return result

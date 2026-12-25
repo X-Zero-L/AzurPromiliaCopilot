@@ -188,6 +188,18 @@ BAR_LEFT = -50
 BAR_EDGE = 24
 # All ten bars of old frames had 1.0 of the width, the most of 49 plates of kibo .87
 BAR_SHARE = .95
+# Its fill, on a far one: where it begins by the number of emblems before the level, px to a side of that, where its
+# middle is and how thick it is. 312 bars of fights (12-14 to 12-25) are at most so far off, but for effects over them
+FILL_LEFT = (-20, -33.5, -48)
+FILL_ASIDE = 4.5
+FILL_Y = (9.3, 12.7)
+FILL_HEIGHT = (1, 5.5)
+# So much of it is a bar by itself, less of it needs a line under so much of the text
+FILL_LONG = 20
+FILL_SHORT = 3
+FILL_SHARE = .75
+# The HP bar of her own, over a kibo that stands low on the screen: a line as straight as theirs (live 12-25, 星彩浮云)
+OWN_BAR = (501, 650, 778, 658)
 
 
 def kibo_level_plates(image, area=PLATE_AREA, similarity=None):
@@ -386,8 +398,9 @@ def _same_plate(plate, other):
 
 def has_bar(image, plate, bars=()):
     """
-    If the 「Lv.N」 of a plate stands over an HP bar: an enemy that fights, no kibo. A straight line right under it,
-    wider than the text, whatever its colour (red, green, nearly empty). A kibo has its name there.
+    If the 「Lv.N」 of a plate stands over an HP bar: something that fights, no calm kibo. A straight line right under
+    it, wider than the text, whatever its colour (red, green, nearly empty), or the fill where that of a bar begins.
+    A kibo has its name there.
 
     Args:
         image: Screenshot, RGB
@@ -400,20 +413,63 @@ def has_bar(image, plate, bars=()):
     if any(BAR_Y[0] * scale <= bar.y - y <= BAR_Y[1] * scale
            and x + BAR_LEFT * scale <= bar.x <= x + 20 * scale and bar.x + bar.w >= x for bar in bars):
         return True
-    return any(_has_line(image, (int(x + left * scale), int(x + right * scale)), y, scale) for left, right in BAR_X)
+    if (x + BAR_X[1][0] * scale < OWN_BAR[2] and x + BAR_X[0][1] * scale > OWN_BAR[0]
+            and y + BAR_Y[0] * scale - 2 < OWN_BAR[3] and y + BAR_Y[1] * scale + 5 > OWN_BAR[1]):
+        return False
+    line = max(_line_share(image, (int(x + left * scale), int(x + right * scale)), y, scale) for left, right in BAR_X)
+    if line >= BAR_SHARE:
+        return True
+    fill = _fill_length(image, x, y, scale)
+    return bool(fill >= FILL_LONG or fill >= FILL_SHORT and line >= FILL_SHARE)
 
 
-def _has_line(image, columns, y, scale):
+def _fill_length(image, x, y, scale):
+    """
+    The fill of the HP bar of a level, red for an enemy and green for her own kibo. An effect over the bar breaks its
+    line: on 12-25 she stood still beside the guards of 20398 because of that, 13 of 149 pictures showed 「a kibo」.
+
+    Args:
+        image: Screenshot, RGB
+        x, y (float): Middle of the 「Lv.」
+        scale (float): Of the plate
+
+    Returns:
+        float: Its length in px of a far plate, FILL_LONG and more for all of a long one, 0 for none
+    """
+    left, top = int(x + (FILL_LEFT[-1] - FILL_ASIDE - 2) * scale), int(y + (FILL_Y[0] - FILL_HEIGHT[1]) * scale)
+    right, bottom = int(x + (FILL_LEFT[0] + FILL_ASIDE + FILL_LONG) * scale) + 1, int(y + 2 * FILL_Y[1] * scale)
+    left, right, bottom = max(left, 0), min(right, image.shape[1]), min(bottom, image.shape[0])
+    if top < 0 or bottom - top < 3 or right - left < 3:
+        return 0.
+    red, green, blue = np.moveaxis(image[top:bottom, left:right].astype(np.int16), 2, 0)
+    length = 0.
+    for fill in ((red > 150) & (red - green > 70) & (red - blue > 70),
+                 (green > 130) & (green - red > 60) & (green - blue > 5)):
+        fill = cv2.morphologyEx(fill.astype(np.uint8), cv2.MORPH_OPEN, np.ones((1, max(int(3 * scale), 3)), np.uint8))
+        for x1, y1, wide, high, area in cv2.connectedComponentsWithStats(fill)[2][1:]:
+            begin, middle = (left + x1 - x) / scale, (top + y1 + high / 2 - y) / scale
+            # What the edge of the screen cuts off may begin anywhere
+            if (left + x1 > 0 and area >= .5 * wide * high and FILL_HEIGHT[0] <= high / scale <= FILL_HEIGHT[1]
+                    and FILL_Y[0] <= middle <= FILL_Y[1]
+                    and any(abs(begin - start) <= FILL_ASIDE for start in FILL_LEFT)):
+                length = max(length, wide / scale)
+    return length
+
+
+def _line_share(image, columns, y, scale):
+    """
+    Returns:
+        float: Share of the columns with the upper and the lower edge of a straight line under the 「Lv.」
+    """
     x1, x2 = columns
     y1, y2 = int(y + BAR_Y[0] * scale) - 2, int(y + BAR_Y[1] * scale) + 5
     if x1 < 0 or y1 < 0 or x2 > image.shape[1] or y2 > image.shape[0]:
-        return False
+        return 0.
     part = image[y1:y2, x1:x2].astype(np.int16)
     # Share of the width with an edge at each height
     edges = (np.abs(part[2:] - part[:-2]).max(axis=2) > BAR_EDGE).mean(axis=1)
-    # Its upper and its lower edge
-    return any(min(upper, edges[k + 2:k + 3 + int(7 * scale)].max(initial=0.)) >= BAR_SHARE
-               for k, upper in enumerate(edges))
+    return max((min(upper, edges[k + 2:k + 3 + int(7 * scale)].max(initial=0.)) for k, upper in enumerate(edges)),
+               default=0.)
 
 
 def guard_plates(image, area=PLATE_AREA):

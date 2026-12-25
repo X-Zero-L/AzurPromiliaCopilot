@@ -19,8 +19,11 @@ that can win a spot it lost before; shared code (approach, start row, squad) rai
 # 12-25: a pilot that looks while it runs (24)
 # 12-25: half as long between two looks, the order before the counter is read (26)
 # 12-26: the pillars by the angles of the game, the far child before the challenge ends, the board inside one (14)
-# 12-26: the tick on a tent is read on any ground, so an old tower with stars missing is taken down (16)
-SOLVER_VERSION = {2: 5, 5: 2, 14: 3, 16: 4, 19: 3, 23: 2, 24: 3, 26: 4, 35: 2}
+# 12-26: the tick on a tent is read on any ground, so an old tower with stars missing is taken down (16, 7)
+# 12-26: no standing still beside an enemy whose HP bar was not seen as one (the types with a fight)
+SOLVER_VERSION = {
+    2: 5, 3: 2, 5: 2, 7: 2, 12: 2, 13: 2, 14: 3, 16: 4, 19: 3, 23: 3, 24: 3, 26: 4, 28: 2, 29: 2, 35: 2,
+}
 # Types with a fight: a higher 星识等级 is worth another try
 FIGHT_TYPES = (3, 12, 13, 23, 28, 29)
 

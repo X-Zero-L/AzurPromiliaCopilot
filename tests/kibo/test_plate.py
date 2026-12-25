@@ -9,7 +9,7 @@ from tasks.combat.enemy import EnemyBar
 from tasks.combat.field import FieldCombat
 from tasks.kibo.catch import KiboCatchUI
 from tasks.kibo import shiny
-from tasks.kibo.plate import KiboPlate, guard_plates, has_bar, kibo_level_plates, kibo_plates, plate_level
+from tasks.kibo.plate import KiboPlate, _fill_length, guard_plates, has_bar, kibo_level_plates, kibo_plates, plate_level
 from tasks.kibo.shiny import catch_plates, plate_name
 
 
@@ -191,3 +191,59 @@ class TestBar:
         # The bar of another enemy, not under it
         assert not has_bar(screen, plate, [EnemyBar(550, 360, 40, 4)])
         assert not has_bar(screen, plate, [EnemyBar(640, 316, 60, 4)])
+
+    @staticmethod
+    def broken(fill, x=551, y=312, wide=30, high=4, track=60):
+        """A bar whose track is seen for `track` px only: an effect is over the rest of it"""
+        screen = np.full((720, 1280, 3), 90, np.uint8)
+        screen[y:y + high, x:x + track] = 160
+        screen[y:y + high, x:x + wide] = fill
+        return screen
+
+    @pytest.mark.parametrize('fill', [(231, 62, 60), (66, 219, 160)])
+    def test_the_fill_tells_where_an_effect_breaks_the_line(self, fill):
+        # 12-25, the cage of 20398: such levels were taken for calm kibo, and she stood still beside her enemies
+        plate = level(600, 300)
+        for x in 551, 535, 519:
+            # Under one emblem, two, three
+            assert has_bar(self.broken(fill, x=x, track=40), plate) is True
+        # Nearly empty: with most of the track, else it may be anything
+        assert has_bar(self.broken(fill, wide=5, track=62), plate) is True
+        assert has_bar(self.broken(fill, wide=5, track=45), plate) is False
+
+    @pytest.mark.parametrize('kwargs', [
+        # Begins where no bar of this level does, stands too high or where the name is, is a blob or a hair
+        {'x': 541}, {'x': 575}, {'y': 304}, {'y': 319}, {'high': 9}, {'high': 1, 'y': 313},
+    ])
+    def test_red_that_is_no_fill(self, kwargs):
+        assert has_bar(self.broken((231, 62, 60), track=40, **kwargs), level(600, 300)) is False
+
+    @pytest.mark.parametrize('scale', [1., 1.5, 2.4])
+    def test_a_line_cut_by_the_edge_of_the_screen_begins_nowhere(self, scale):
+        # A red line of the scene that runs off the screen at the left, below any 「Lv.」 it could belong to
+        for x in range(0, 200, 2):
+            screen = np.full((720, 1280, 3), 90, np.uint8)
+            screen[300 + round(9.5 * scale):300 + round(12.5 * scale), 0:600] = 231, 62, 60
+            assert _fill_length(screen, x, 300, scale) == 0, x
+            # The bar that begins on the screen is one
+            if x >= 22 * scale:
+                screen[:, :round(x - 20 * scale)] = 90
+                assert _fill_length(screen, x, 300, scale) >= 20, x
+
+    def test_her_own_hp_bar_is_not_theirs(self):
+        # 12-25: 星彩浮云 low on the screen, the bar of the HUD ran right under its level
+        screen = np.full((720, 1280, 3), 90, np.uint8)
+        screen[651:657, 501:778] = 255
+        assert not has_bar(screen, level(638, 631, 2.43))
+        assert has_bar(np.roll(screen, -200, axis=0), level(638, 431, 2.43))
+
+    @image('kibo/plate_never_caught.webp')
+    def test_the_name_of_a_kibo_is_no_bar(self, main: KiboCatchUI):
+        # Red and green light over a calm plate, everywhere but where a bar begins
+        screen = main.device.image
+        for plate in guard_plates(screen):
+            x, y = plate.icon
+            for light in (231, 62, 60), (66, 219, 160):
+                lit = screen.copy()
+                lit[y + 4:y + 40, x - 30:x + 40] = light
+                assert not has_bar(lit, plate)
