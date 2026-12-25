@@ -541,7 +541,7 @@ def play_bowling(ui, spec):
             logger.warning(f'T19 pl={spec.id}: the round could not be left, no further challenge now')
 
 
-def _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place=(0., 0.)):
+def _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place=(0., 0.), later=False):
     """
     Turn her onto the best lane from where she stands and roll. The push for the turn moves her, so the place is read
     from the barrels after it, and the line on the ground tells if the roll from there is a good one.
@@ -550,43 +550,49 @@ def _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place=(0., 0.)):
         yaw (float): Bearing of the view
         weak (bool): Roll no further than a few metres
         place: Metres east and north of the launch where she stands
+        later (bool): Not the first roll. No line on the ground was seen at these
 
     Returns:
         tuple[bool, tuple[float, float]]: If there was a roll, and where she stands
     """
-    from tasks.explore.minigames.bowling_plan import (ENOUGH, PUSH, PUSH_GOES, SAFE_CHARGE, SAME_LANE, charged_roll,
-                                                      turn_to)
+    from tasks.explore.minigames.bowling_plan import (ENOUGH, NEAR_LANE, PUSH, SAFE_CHARGE, SAME_LANE, STAYS_LAST,
+                                                      charged_roll, turn_to)
+    from tasks.explore.minigames.bowling_rolls import PUSH_GOES, STAYS
     from tasks.explore.minigames.bowling_view import barrel_place
 
     if weak:
         return charged_roll(ui, charge=SAFE_CHARGE), place
-    lane = None
+    lane = way = None
     for enough in ENOUGH:
         before = lane
-        lane, after, stays = rolls.lane(place)
-        logger.info(f'T19 pl={spec.id}: from {place[0]:+.1f}, {place[1]:+.1f} m along {lane:.1f}°, view {yaw:.1f}°, '
-                    f'{after:.1f} down after it, {stays:.0%} inside')
+        lane, last = rolls.push(place)
+        logger.info(f'T19 pl={spec.id}: from {place[0]:+.1f}, {place[1]:+.1f} m a push along {lane:.0f}°'
+                    f'{"" if last else " to a better place"}, view {yaw:.1f}°')
         turn_to(ui, lane, yaw, PUSH)
         ui._mg_settle(.5)
         if not _launch_there(ui):
             logger.warning(f'T19 pl={spec.id}: the launch is gone, no roll')
             return False, place
-        angle = math.radians(lane)
-        place = place[0] + PUSH_GOES * math.sin(angle), place[1] + PUSH_GOES * math.cos(angle)
-        seen = barrel_place(ui.device.image, spec, yaw, place, knocked)
-        place = place if seen is None else seen[0]
+        # Something she stands at may have held her before the wall
+        ends = rolls.pushed(place, lane), rolls.pushed(place, lane, PUSH_GOES / 2)
+        seen = (barrel_place(ui.device.image, spec, yaw, ends[0], knocked)
+                or barrel_place(ui.device.image, spec, yaw, ends[1], knocked))
+        place = ends[0] if seen is None else seen[0]
+        if not last:
+            continue
         way = lane
 
         def fits(line, place=place, enough=enough, before=before, lane=lane):
             nonlocal way
-            if line is None:
-                # The second push the same way brings her there
-                logger.info(f'T19 pl={spec.id}: no line on the ground')
-                return not enough or before is not None and abs(angle_diff(before, lane)) < SAME_LANE
-            way = (yaw + line) % 360.
-            share = rolls.share(place, way)
-            logger.info(f'T19 pl={spec.id}: the line on the ground goes along {way:.0f}°, {share:.0%} of the best roll')
-            return share >= enough
+            seen = line is not None and abs(angle_diff(yaw + line, lane)) < NEAR_LANE
+            # Else it may be the way back from a fence, that the line shows too. Then she looks where she was pushed to:
+            # at the first roll, where a line is there, she is pushed that way twice
+            way = (yaw + line) % 360. if seen else lane
+            sure = seen or later or not enough or before is not None and abs(angle_diff(before, lane)) < SAME_LANE
+            share, stays = rolls.share(place, way)
+            logger.info(f'T19 pl={spec.id}: {"the line on the ground" if seen else f"no line that fits ({line}), it"} '
+                        f'goes along {way:.0f}°, {share:.0%} of the best roll, {stays:.0%} inside')
+            return sure and share >= enough and stays >= (STAYS if enough else STAYS_LAST)
 
         # Work it out before the charge
         rolls.share(place, lane)
@@ -598,6 +604,10 @@ def _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place=(0., 0.)):
             logger.warning(f'T19 pl={spec.id}: the cancelled roll went')
             went = True
             break
+    else:
+        # No way was good enough: a weak one keeps what is down, and the next one starts from the launch
+        logger.warning(f'T19 pl={spec.id}: no good way for this roll, a weak one')
+        return charged_roll(ui, charge=SAFE_CHARGE), place
     if went:
         rolls.rolled(place, way)
     return went, place
@@ -652,7 +662,7 @@ def _planned_turns(ui, spec, total, rolls):
             place, looks = (place, None) if seen is None else seen
             rolls.start(knocked, looks, went=left <= ours)
             logger.info(f'T19 pl={spec.id}: {knocked}/{total}, roll {4 - left}{", a weak one" if weak else ""}')
-            went, place = _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place)
+            went, place = _aimed_roll(ui, spec, rolls, yaw, knocked, weak, place, later=left < 3)
         if not went:
             # The counter and the world tell the next view if the round goes on
             ui._mg_settle(1.)

@@ -11,8 +11,12 @@ A push of the stick turns her, and she walks 1 to 2 m with it. 12036 on 12-25 11
 moved her 4.2 m, along the lane planned from the launch she went past every barrel and left the area. So a roll is
 planned from the place where she stands, and the line on the ground tells the way it goes.
 
-A roll comes off the fences like a ball, up to six times inside a pen, and goes on for 40 to 60 m. One that gets out of
-the challenge area loses the round with all that is down.
+There is a wall around the launch, and she goes 3 m with every push. 12036 on 12-25 14:50: three pushes along 59, 52
+and 46° slid her 4.3 m to the right along the wall, away from where each lane was planned, and at last the roll went
+from the corner (it left the area). So a push is chosen by the place it ends at.
+
+A roll comes off the fences like a ball, up to six times inside a pen, and goes on for 50 m and more. The barrels do not
+turn it. One that gets out of the challenge area loses the round with all that is down.
 """
 import math
 from functools import lru_cache
@@ -27,8 +31,8 @@ BODY_RADIUS = .5
 # Bearings looked at, degrees
 STEP = 1.
 # How far a roll goes, metres, released at .58 of the gauge. Seen: under 50 on 12035 (it came back over the launch and
-# lay inside), over 40 on 12036, about 60 down the slope of 20202
-TRAVELS = 30., 37., 45., 52., 60.
+# lay inside), over 51 on 12036 (14:51, off two fences and out), about 60 down the slope of 20202
+TRAVELS = 37., 45., 52., 60., 70.
 BOUNCES = 10
 # Degrees the rolls of a round may go beside the line read on the ground, all by the same, at most, and each by itself
 # (middle error). And off a fence beside the angle of a ball (middle error)
@@ -38,6 +42,18 @@ BOUNCE_ERROR = 5.
 # Sets of such rebounds, and rounds played for a decision
 VARIANTS = 4
 ROUNDS = 600
+# How far she can go from the middle of the launch, to the sides and ahead or back, metres, and how far she goes with
+# one push. 12036 on 12-25: 1.05 to 1.3 m ahead after six pushes, 4.3 and 4.45 m to the side after two, and 3.2 m a
+# push where only the wall ahead held her
+SIDE, AHEAD = 4.3, 1.1
+PUSH_GOES = 3.2
+# A push may end this much beside its place, and what one more push has to be worth
+SPREAD = .4
+ANOTHER = .06
+# The part of the simulated rounds in which a roll has to stay in the area, and what a round that is lost by it takes
+# away beside what is down: what the later rolls bring
+STAYS = .9
+LOST = 1.5
 # How much a place without a barrel looks like one: the middle of 66 places beside the barrels of 12036
 NO_BARREL = .2
 # The same barrel looks the same within this much from view to view
@@ -160,8 +176,18 @@ class Rolls:
     simulated rounds, that have as many barrels down as the screen shows.
     """
 
-    def __init__(self, launch, barrels, rails, area, scores, seed=1):
+    def __init__(self, launch, barrels, rails, area, scores, seed=1, front=None):
+        """
+        Args:
+            front (float): Bearing the wall around the launch looks to, None: to the barrels
+        """
         self.launch, self.barrels, self.rails, self.area = launch, barrels, rails, area
+        to = np.mean(barrels, 0) - np.asarray(launch, float)
+        turn = math.atan2(*to) if front is None else math.radians(front)
+        # Unit east and north, to the barrels
+        ahead = np.array([math.sin(turn), math.cos(turn)])
+        self.ahead = ahead if ahead @ to >= 0 else -ahead
+        self.best = None
         self.bearings = np.arange(0., 360., STEP)
         self.random = np.random.default_rng(seed)
         self.turned = np.repeat(self.random.normal(0., BOUNCE_ERROR, (VARIANTS, BOUNCES)), len(self.bearings), 0)
@@ -204,7 +230,7 @@ class Rolls:
             index = (np.arange(len(self.bearings))[:, None] + self.beside) % len(self.bearings)
             after = falls[self.variant, index, self.travel] | self.down
             stays = stays[self.variant, index, self.travel]
-            self.places[place] = after, stays, np.where(stays, self.worth[after], 0.).mean(1)
+            self.places[place] = after, stays, np.where(stays, self.worth[after], -LOST).mean(1)
         return self.places[place]
 
     def start(self, knocked, looks=None, went=True):
@@ -243,6 +269,67 @@ class Rolls:
         self.down, self.off = down[chosen], off[chosen]
         self._draw()
 
+    def _end(self, side, ahead, bearings, goes=PUSH_GOES):
+        """Metres to the side and ahead after a push: along the wall where it goes into it"""
+        turn = np.radians(bearings) - math.atan2(*self.ahead)
+        return (np.clip(side + goes * np.sin(turn), -SIDE, SIDE), np.clip(ahead + goes * np.cos(turn), -AHEAD, AHEAD))
+
+    def pushed(self, place, bearing, goes=PUSH_GOES):
+        """
+        Returns:
+            tuple[float, float]: Metres east and north of the launch, where a push brings her
+        """
+        x, z = self.ahead
+        side, ahead = self._end(place[0] * z - place[1] * x, place[0] * x + place[1] * z, bearing, goes)
+        return float(side * z + ahead * x), float(ahead * z - side * x)
+
+    def _worth(self, place):
+        """What a roll is worth for each bearing, nothing where it may leave the area"""
+        _, stays, value = self._from(place)
+        return np.where(stays.mean(1) >= STAYS, value, 0.)
+
+    def _spots(self):
+        """What a roll is worth from each metre along the wall ahead, (spots, bearings)"""
+        x, z = self.ahead
+        spots = np.arange(-math.floor(SIDE), math.floor(SIDE) + 1.)
+        return spots, np.stack([self._worth((s * z + AHEAD * x, AHEAD * z - s * x)) for s in spots])
+
+    def push(self, place):
+        """
+        The next push of the stick.
+
+        Args:
+            place: Metres east and north of the launch where she stands
+
+        Returns:
+            tuple[float, bool]: Bearing, and if she looks along a lane after it. Else it only brings her to a place
+                from where the lane is better
+        """
+        x, z = self.ahead
+        side, ahead = place[0] * z - place[1] * x, place[0] * x + place[1] * z
+        spots, worth = self._spots()
+        lanes = np.arange(len(self.bearings))
+
+        def ends_in(side, ahead):
+            """What the lane of each push is worth from where it ends, (pushes from places, bearings)"""
+            side, ahead = self._end(np.asarray(side)[..., None], np.asarray(ahead)[..., None], self.bearings)
+            value = 0.
+            for beside in (-SPREAD, SPREAD):
+                at = np.clip(side + beside, spots[0], spots[-1]) - spots[0]
+                low = np.minimum(at.astype(int), len(spots) - 2)
+                value = value + (worth[low, lanes] * (1 - at + low) + worth[low + 1, lanes] * (at - low)) / 2
+            # Known along the wall ahead only
+            return np.where(ahead >= AHEAD - .3, value, 0.)
+
+        once = ends_in(side, ahead)
+        lane = int(once.argmax())
+        first = np.arange(0, 360, 15)
+        twice = ends_in(*self._end(side, ahead, first.astype(float))).max(1)
+        self.best = float(max(once[lane], twice.max()))
+        if once[lane] >= twice.max() - ANOTHER * self.best:
+            return float(self.bearings[lane]), True
+        return float(first[twice.argmax()]), False
+
     def lane(self, place):
         """
         Returns:
@@ -250,15 +337,22 @@ class Rolls:
                 stays in the area
         """
         after, stays, value = self._from(place)
+        worth = self._worth(place) if (stays.mean(1) >= STAYS).any() else value
         # The middle of bearings that are as good
-        around = np.stack([np.roll(value, k) for k in range(-2, 3)]).mean(0)
-        best = int((value + .1 * around).argmax())
+        around = np.stack([np.roll(worth, k) for k in range(-2, 3)]).mean(0)
+        best = int((worth + .1 * around).argmax())
         return float(self.bearings[best]), float(self.counts[after[best]].mean()), float(stays[best].mean())
 
     def share(self, place, bearing):
-        """What a roll along a bearing is worth, as part of the best one from there"""
-        value = self._from(place)[2]
-        return float(value[round(bearing / STEP) % len(value)] / max(value.max(), 1e-6))
+        """
+        Returns:
+            tuple[float, float]: What a roll along a bearing is worth, as part of the best one she can get to, and how
+                likely it stays in the area
+        """
+        _, stays, value = self._from(place)
+        n = round(bearing / STEP) % len(value)
+        best = self.best or value.max()
+        return float(value[n] / max(best, 1e-6)), float(stays[n].mean())
 
     def rolled(self, place, bearing=None):
         """A roll was let go, None: nobody knows which way"""
@@ -287,7 +381,10 @@ def spec_rolls(spec):
     board = _board(spec)
     if board is None:
         return None
-    return Rolls(*board, spec_rails(spec), (spec.pos[:2], spec.range), spec.scores, seed=spec.id)
+    from tasks.explore.minigames.bowling_rails import AIRWALL
+
+    front = AIRWALL[spec.id][2] if spec.id in AIRWALL else None
+    return Rolls(*board, spec_rails(spec), (spec.pos[:2], spec.range), spec.scores, seed=spec.id, front=front)
 
 
 def view_bearing(spec):

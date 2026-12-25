@@ -360,9 +360,9 @@ def test_a_view_that_came_back_a_little_beside_is_not_waited_for_until_the_end(m
 class Round:
     """The steps of a round one by one: the view before each roll, and which way the line on the ground goes"""
 
-    def __init__(self, monkeypatch, views, lines, places=()):
+    def __init__(self, monkeypatch, views, lines, places=(), pushes=(), stays=1.):
         self.calls = []
-        views, self.lines, places = iter(views), iter(lines), iter(places)
+        views, self.lines, places, pushes = iter(views), iter(lines), iter(places), iter(pushes)
         self.ui = MagicMock()
         self.ui._bowling_yaw = 28.
         self.ui.is_in_main.return_value = False
@@ -393,9 +393,11 @@ class Round:
             return went
 
         self.rolls = MagicMock()
-        self.rolls.lane.side_effect = lambda place: self.calls.append(('lane', place)) or (57., 5., 1.)
+        self.rolls.push.side_effect = lambda place: self.calls.append(('lane', place)) or next(pushes, (57., True))
+        # Metres ahead and nothing to the side
+        self.rolls.pushed.side_effect = lambda place, way, goes=2.: (place[0] + goes, place[1])
         # What a roll is worth: all along 57, nothing from 10 degrees beside it
-        self.rolls.share.side_effect = lambda place, way: max(0., 1. - abs(way - 57.) / 10.)
+        self.rolls.share.side_effect = lambda place, way: (max(0., 1. - abs(way - 57.) / 10.), stays)
         self.rolls.start.side_effect = lambda knocked, looks, went: self.calls.append(('start', knocked, went))
         self.rolls.rolled.side_effect = lambda place, way=None: self.calls.append(('rolled', place, way))
         monkeypatch.setattr(plan, 'rear_view', rear_view)
@@ -421,8 +423,8 @@ def test_every_roll_starts_where_the_push_brought_her(monkeypatch):
     assert game.of('view') == [(28., 3, 0, None), (27., 2, 0, 'a'), (27.5, 1, 5, 'b')]
     assert game.of('start') == [(0, True), (5, True), (8, True)]
     assert game.of('turn') == [(57., 27., plan.PUSH), (57., 27.5, plan.PUSH)]
-    # Not seen by the barrels: as far along the lane as a push goes. The line tells the way of the roll
-    assert game.of('rolled') == [((1.6, 1.2), 57.), (pytest.approx((1.174, .762), abs=.01), 57.)]
+    # Not seen by the barrels: where a push ends. The line tells the way of the roll
+    assert game.of('rolled') == [((1.6, 1.2), 57.), ((2., 0.), 57.)]
     # With the 6 of three stars down the last one is weak
     assert game.of('roll') == [(None, True), (None, True), (plan.SAFE_CHARGE, True)]
 
@@ -438,17 +440,56 @@ def test_she_is_pushed_again_and_planned_from_the_new_place(monkeypatch):
     assert game.of('rolled')[0] == ((3., 3.), pytest.approx(57.6))
 
 
-def test_the_last_push_rolls_whatever_the_line_shows(monkeypatch):
-    game = Round(monkeypatch, [(0, 3, 27., 'a'), (0, 2, 27., 'b'), None], [60.] * 5 + [30.] * 2)
+def test_the_last_push_rolls_whatever_it_is_worth(monkeypatch):
+    game = Round(monkeypatch, [(0, 3, 27., 'a'), (0, 2, 27., 'b'), None], [40.] * 7 + [30.] * 2)
     game.play()
-    assert [went for _, went in game.of('roll')][:6] == [False] * 4 + [True, True]
+    assert [went for _, went in game.of('roll')][:8] == [False] * 6 + [True, True]
 
 
-def test_without_a_line_the_second_push_the_same_way_is_right(monkeypatch):
-    game = Round(monkeypatch, [(0, 3, 27., 'a'), None, None], [None] * 4)
+def test_no_roll_out_of_the_area(monkeypatch):
+    # It would lose the round with all that is down. A weak one keeps it, and the next one starts from the launch
+    game = Round(monkeypatch, [(3, 3, 27., 'a'), None, None], [30.] * 20, stays=.6)
+    game.play()
+    assert game.of('roll')[:8] == [(None, False)] * 7 + [(plan.SAFE_CHARGE, True)]
+    # At the last push a little risk is taken
+    game = Round(monkeypatch, [(3, 3, 27., 'a'), None, None], [30.] * 20, stays=.85)
+    game.play()
+    assert [went for _, went in game.of('roll')][:7] == [False] * 6 + [True]
+
+
+@pytest.mark.parametrize('line', (None, -93.))
+def test_without_a_line_of_hers_the_second_push_the_same_way_is_right(monkeypatch, line):
+    # 12036 14:50:52: 294° read for 52°, that was the way back from the fence
+    game = Round(monkeypatch, [(0, 3, 27., 'a'), None, None], [line] * 4)
     game.play()
     assert [went for _, went in game.of('roll')][:2] == [False, True]
-    assert game.of('rolled')[0] == (pytest.approx((2.348, 1.525), abs=.01), 57.)
+    assert game.of('rolled')[0] == ((4., 0.), 57.)
+
+
+def test_later_rolls_show_no_line(monkeypatch):
+    # 20202 12-24: at the second roll there was none
+    game = Round(monkeypatch, [(0, 3, 27., 'a'), (2, 2, 27., 'b'), (3, 1, 27., 'c')], [30., None, None])
+    game.play()
+    assert [went for _, went in game.of('roll')] == [True, True, True]
+
+
+def test_a_push_to_a_better_place_is_no_roll(monkeypatch):
+    game = Round(monkeypatch, [(0, 3, 27., 'a'), None, None], [30.] * 3, [(-3., 1.), (-2., 1.1)],
+                 pushes=[(285., False), (57., True)])
+    game.play()
+    assert game.of('lane')[:2] == [((0., 0.),), ((-3., 1.),)]
+    assert [lane for lane, _, _ in game.of('turn')] == [285., 57.]
+    assert game.of('rolled')[0] == ((-2., 1.1), 57.)
+    names = [c[0] for c in game.calls]
+    assert names[:names.index('roll')].count('turn') == 2
+
+
+def test_she_is_looked_for_on_the_way_when_she_did_not_get_to_the_end(monkeypatch):
+    game = Round(monkeypatch, [(0, 3, 27., 'a'), None, None], [30.] * 3, [None, (.7, .2)])
+    game.play()
+    looked = [expected for _, expected, _ in game.of('place')]
+    assert looked[1] == (2., 0.) and 1. < looked[2][0] < 2.
+    assert game.of('rolled')[0] == ((.7, .2), 57.)
 
 
 def test_she_stays_where_she_was_when_the_game_did_not_take_the_roll(monkeypatch):
@@ -478,15 +519,15 @@ def test_one_look_without_the_button_ends_nothing(monkeypatch):
 
 
 def test_a_charge_without_a_gauge_is_no_roll(monkeypatch):
-    game = Round(monkeypatch, [(0, 3, 27., 'a'), (0, 3, 27., None), (2, 2, 27., 'b'), (3, 1, 27., 'c')], [30.] * 8,
-                 [(1., 1.)] * 8)
-    # Five times nothing is seen of the gauge
-    charged, first = plan.charged_roll, iter([False] * 5)
+    game = Round(monkeypatch, [(0, 3, 27., 'a'), (0, 3, 27., None), (2, 2, 27., 'b'), (3, 1, 27., 'c')], [30.] * 12,
+                 [(1., 1.)] * 12)
+    # Nothing is seen of the gauge
+    charged, first = plan.charged_roll, iter([False] * 8)
     monkeypatch.setattr(plan, 'charged_roll', lambda ui, **kw: charged(ui, **kw) and next(first, True))
     assert game.play() == ('finish', 3, True)
     # The next view is one of the same roll, from where she stands
     assert [left for _, left, _, _ in game.of('view')] == [3, 3, 2, 1]
-    assert game.of('view')[1][3] is None and game.of('place')[6][1] == (1., 1.)
+    assert game.of('view')[1][3] is None and game.of('place')[8][1] == (1., 1.)
 
 
 def test_all_down_ends_the_round(monkeypatch):

@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from tasks.explore.minigames import bowling, bowling_rolls as rolls
+from tasks.explore.minigames.bowling_rails import AIRWALL
 from tasks.explore.minigames.data import minigame_spec
 
 BOARDS = 12035, 12036, 20009, 20095, 20202, 20203
@@ -141,6 +142,8 @@ class Meadow:
         self.yaw = rolls.view_bearing(self.spec)
         # She looks as she walked to the sign
         self.place, self.faces = (0., 0.), self.rng.uniform(0., 360.)
+        turn = math.radians(AIRWALL[pid][2])
+        self.ahead = math.sin(turn), math.cos(turn)
         self.down, self.left, self.lost, self.log = set(), 3, False, []
         # Barrels behind a fence look less like one
         self.looks = [self.rng.uniform(.35, .9) for _ in self.barrels]
@@ -166,11 +169,17 @@ class Meadow:
 
     def turn_to(self, ui, lane, yaw, seconds):
         turn = (lane - self.faces + 180.) % 360. - 180.
-        # After .6 s she looks nearly there, and the further she turned the longer she stood
-        goes = max(.7, self.rng.uniform(1.4, 2.3) - abs(turn) / 180.)
+        # After .6 s she looks nearly there
+        goes = self.rng.uniform(2.6, 3.4) - abs(turn) / 360.
         self.faces = lane - turn * self.rng.uniform(0., .08) + self.rng.gauss(0., 2.)
         angle = math.radians(self.faces - turn * .15)
-        self.place = self.place[0] + goes * math.sin(angle), self.place[1] + goes * math.cos(angle)
+        east, north = self.place[0] + goes * math.sin(angle), self.place[1] + goes * math.cos(angle)
+        # The wall around the launch: 12036 12-25 14:50, three pushes along 59, 52 and 46° took her 1.9, 1.7 and .7 m
+        # to the right along it, and she was 1.1, 1.2 and 1.05 m ahead of the launch after each
+        x, z = self.ahead
+        side, ahead = east * z - north * x, east * x + north * z
+        side, ahead = max(-4.3, min(4.3, side)), max(-1.15, min(1.15, ahead))
+        self.place = side * z + ahead * x, ahead * z - side * x
 
     def barrel_place(self, image, spec, yaw, expected, missing=0):
         far = math.dist(expected, self.place) > 2.4 or len(self.barrels) - missing < 4
@@ -181,13 +190,16 @@ class Meadow:
         return tuple(v + self.rng.gauss(0., .15) for v in self.place), np.array(looks)
 
     def charged_roll(self, ui, charge=None, fits=None):
-        # Now and then the line on the ground is not seen
-        line = None if self.rng.random() < .05 else self.faces - self.yaw + self.rng.gauss(0., 1.5)
+        # Not seen at the second roll of 20202 on 12-24, now and then at the first one too. Or something else is taken
+        # for it (294° for 52° at 14:50:52)
+        line = None if self.left < 3 or self.rng.random() < .05 else self.faces - self.yaw + self.rng.gauss(0., 1.5)
+        if line is not None and self.rng.random() < .1:
+            line = self.rng.uniform(-120., 120.)
         if fits is not None and not fits(line):
             return False
         self.left -= 1
         start = self.origin[0] + self.place[0], self.origin[1] + self.place[1]
-        travel = 4. if charge else self.rng.uniform(32., 58.)
+        travel = 4. if charge else self.rng.uniform(34., 72.)
         points = _path(start, self.faces + self.off + self.rng.gauss(0., 1.), self.ends, travel, self.rng, 6.)
         for a, b in zip(points, points[1:]):
             length = max(math.dist(a, b), 1e-6)

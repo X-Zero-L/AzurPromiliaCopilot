@@ -26,13 +26,15 @@ from tasks.map.resource.resource import angle_diff
 # Seconds the stick is pushed to turn the armadillo. 12036 12-25 11:05: she looked 5° beside the way asked after .6 s,
 # 29° after .3 s
 PUSH = .6
-# Metres she goes with it: 1.8 and 2.2, and .7 on the way she already looked
-PUSH_GOES = 1.4
-# A roll goes when its line on the ground is worth this part of the best one from there, else it is cancelled and she is
-# pushed again. The last one goes whatever it is worth
-ENOUGH = .92, .92, .85, .75, 0.
+# A roll goes when its line on the ground is worth this part of the best one she can get to, and stays in the area, else
+# it is cancelled and she is pushed again. The last one goes if it stays in the area
+ENOUGH = .9, .9, .9, .85, .8, .7, 0.
+STAYS_LAST = .8
 # Degrees between two pushes that go the same way
 SAME_LANE = 20.
+# Degrees from the way of the push to a line on the ground that can be hers. 12036 12-25 14:50:52: 294° for 52°, that
+# was the way back from a fence
+NEAR_LANE = 40.
 # The charge gauge: an arc right of the roll button, filled from the bottom (blue under 115) over a pale track
 # (blue about 150). Rows of the arc and its left edge on 720p.
 GAUGE_TOP, GAUGE_BOTTOM = 405, 690
