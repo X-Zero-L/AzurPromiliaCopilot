@@ -190,8 +190,10 @@ def _at(x, kind):
 
 @pytest.mark.parametrize('kinds, bars, turn', [
     ([], [], None),
-    ([_at(600, ORDINARY)], [], None),
-    # Nothing known to strike, or the unread plate stands where the strike would go
+    # The name of another species is no permission, a 闪光 one has it too
+    ([_at(600, ORDINARY)], [], 0.),
+    ([_at(200, ORDINARY)], [_bar(700)], None),
+    # Nothing known to strike, or the plate stands where the strike would go
     ([_at(600, UNKNOWN)], [], 0.),
     ([_at(600, UNKNOWN)], [_bar(640)], 0.),
     # The attacker is clear of it
@@ -200,5 +202,5 @@ def _at(x, kind):
     ([_at(600, UNKNOWN)], [_bar(640), _bar(1000, 40)], pytest.approx(28.)),
     ([_at(600, UNKNOWN), _at(280, ATTACKER)], [], None),
 ])
-def test_no_strike_towards_an_unread_plate(kinds, bars, turn):
+def test_no_strike_towards_the_plate_of_another_kibo(kinds, bars, turn):
     assert scarecrow._hold_strike(None, kinds, bars) == turn
