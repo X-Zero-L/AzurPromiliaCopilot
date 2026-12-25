@@ -23,6 +23,7 @@ the post loses HP anyway (a bird went back to it), fight at the post until it st
 """
 import math
 import re
+import threading
 import time
 
 import cv2
@@ -36,8 +37,10 @@ from module.base.lang import game_lang
 from module.device.control import TouchBuilder
 from module.ocr.ocr import Ocr
 from tasks.combat.boss_catch import boss_active_layer_ratio, boss_hp_ratio
+from tasks.combat.controller import CONTACT_ATTACK, TAP_DOWN_MS
 from tasks.combat.enemy import EnemyBar, enemy_bars
-from tasks.combat.field import FIELD_RETREAT_HP
+from tasks.combat.field import FIELD_RETREAT_HP, FIGHT_ATTACK
+from tasks.combat.technique import CHAIN_GAP_MS
 from tasks.explore.minigames.camps import _position
 from tasks.explore.minigames.rewards import open_reward
 from tasks.map.control.joystick import CONTACT_JOYSTICK, JOYSTICK_CENTER, RADIUS_RUN, angle_to_point
@@ -95,6 +98,11 @@ STEP_OFF = 1.8
 BURST_BARS = 2
 # Seconds between lock-on taps, so the hits move from bird to bird
 LOCK_CYCLE = 2.5
+# The attack chain takes a tap every CHAIN_GAP_MS, and a look at the defence takes longer: 12-21 20396 lasted 52 s with
+# 50 attacks in 85 looks, .95 a second. The fights that do 5,400 to 7,900 damage a second make 2.9
+CHAIN_TAPS = 2
+# Seconds without a look for plates after one that found none: it takes a third of the whole look
+PLATE_EVERY = .5
 # Seconds a plate at the post is read before it is left, and seconds without it that count as gone
 PLATE_WAIT = 9.
 PLATE_GONE = 1.5
@@ -574,6 +582,28 @@ class GuardPlan:
         return f'{self.mode}, HP lost per wave {self.waves}'
 
 
+class AttackTaps:
+    """The next taps of the attack chain while the round is looked at: the device waits for them, not the look."""
+
+    def __init__(self, ui):
+        self.ui = ui
+        self.thread = None
+
+    def follow(self, taps=CHAIN_TAPS - 1):
+        """After an attack tap. Nothing while the last ones are still going out"""
+        if self.thread is not None and self.thread.is_alive():
+            return
+        builder = TouchBuilder(self.ui.device, contact=CONTACT_ATTACK)
+        for _ in range(taps):
+            builder.wait(CHAIN_GAP_MS).down(*FIGHT_ATTACK).commit().wait(TAP_DOWN_MS).up().commit()
+        self.thread = threading.Thread(target=builder.send, name='T23 attack', daemon=True)
+        self.thread.start()
+
+    def done(self):
+        if self.thread is not None:
+            self.thread.join(1.)
+
+
 def unplayed_log():
     logger.warning('守护稻草人：目前的打法还没有赢过一次，先不打 / '
                    'Scarecrow defence: never won with the current way to play it, left out for now')
@@ -626,6 +656,8 @@ def defend_scarecrow(ui, spec):
     last_hit = last_lock = start
     holding = False
     seen = 0
+    kinds, next_plates = [], start
+    taps = AttackTaps(ui)
     try:
         for _ in ui.loop(skip_first=False, timeout=guard + interval + 24):
             now = time.monotonic()
@@ -736,7 +768,9 @@ def defend_scarecrow(ui, spec):
                     continue
                 previous = now, fix.position, fix.camera
             bars = _wave_bars(frame)
-            kinds = reader.look(_plates(ui, spec), now)
+            if kinds or now >= next_plates:
+                kinds = reader.look(_plates(ui, spec), now)
+                next_plates = now + PLATE_EVERY
             if any(kind == SPECIAL for _, kind in kinds):
                 logger.warning(f'T23 pl={spec.id}: the plate of a special kibo in the round, leaving')
                 return SKIP
@@ -768,6 +802,8 @@ def defend_scarecrow(ui, spec):
             # The ultimate and the kibo (a taunting kibo on the combat squad, runner.mg_team_combat) are kept for
             # two birds and more on screen: a trio arriving, not the last bird of one
             action = ui.control_step(bars, no_burst=len(bars) < BURST_BARS)
+            if action == 'attack':
+                taps.follow()
             if action in ('switch', 'ultimate', 'skill', 'kibo'):
                 logger.info(f'T23 pl={spec.id}: {action}, {len(bars)} visible bars')
             if located and now - last_hit >= QUIET_TURN and now >= next_turn:
@@ -784,6 +820,7 @@ def defend_scarecrow(ui, spec):
         else:
             return FAILED
     finally:
+        taps.done()
         if manual:
             ui.control_end()
             ui.device.screenshot_interval_set()
