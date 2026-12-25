@@ -221,17 +221,28 @@ class TestReport:
     def test_planned_gear_in_the_bag(self, account):
         account.config.get_all_tasks = lambda: []
         account.done(NOON)
-        loose = {'源千代': ['勇者的锐意', '散月之华']}
-        self._file(account, 'grow', {'time': int(NOON.timestamp()), 'short': [], 'loose': loose})
-        content = self._report(account)[1]
-        assert '背包里有规划的装备没穿（源千代：勇者的锐意、散月之华）' in content and '按规划穿戴' in content
-        account.config.cross_set('Grow', 'Grow', 'GearEquip', 'plan')
-        assert '这次没有换上（源千代：勇者的锐意、散月之华）' in self._report(account)[1]
-        # A run of days ago, and one that found nothing
-        for hours, pieces in ((-48, loose), (0, {})):
+        loose = {'pieces': {'源千代': ['暗华缭乱', '散月之华']},
+                 'whole': {'damage': 1.02, 'who': '源千代', 'hp': 0.61, 'pieces': ['暗华缭乱', '散月之华']},
+                 'next': {'damage': 1.08, 'who': '源千代', 'hp': 1.0, 'pieces': ['暗华缭乱 +8'],
+                          'missing': {'普通的灵粹': 10}}}
+
+        def report(data, hours=0):
             when = int((NOON + timedelta(hours=hours)).timestamp())
-            self._file(account, 'grow', {'time': when, 'short': [], 'loose': pieces})
-            assert '规划的装备' not in self._report(account)[1]
+            self._file(account, 'grow', {'time': when, 'short': [], 'loose': data})
+            return self._report(account)[1]
+
+        content = report(loose)
+        assert '背包里有规划的装备没穿（源千代：暗华缭乱、散月之华）' in content
+        assert '全队伤害约 ×1.02，源千代生命 ×0.61' in content
+        assert '下一步是暗华缭乱 +8：全队伤害约 ×1.08，还缺普通的灵粹 10' in content and '全额返还' in content
+        better = {'pieces': loose['pieces'], 'better': loose['next']}
+        assert '可以手动换上' in report(better) and '按规划穿戴' in report(better)
+        account.config.cross_set('Grow', 'Grow', 'GearEquip', 'plan')
+        assert '这次没换上' in report(better)
+        # Nothing known but that they are there
+        assert report({'pieces': loose['pieces']}).count('背包里有规划的装备没穿') == 1
+        # A run of days ago, and one that found nothing
+        assert '规划的装备' not in report(loose, hours=-48) and '规划的装备' not in report({})
 
     def test_stations_of_the_homestead(self, account):
         account.config.get_all_tasks = lambda: []

@@ -336,6 +336,15 @@ class GearSet(Keyword):
 
 
 @dataclass(repr=False, eq=False)
+class GearMain(Keyword):
+    """The attributes of a piece of gear by level (accessory_main), its id is the one of the Gear"""
+
+    # ((name in the game, its value at level 0, 1, ..), ...): 攻击 a number, 攻击% and the like a share in ‱. The page
+    # shows them with the share of the 品阶 on top
+    stats: Tuple[Tuple[str, Tuple[int, ...]], ...]
+
+
+@dataclass(repr=False, eq=False)
 class GearAdvice(Keyword):
     """The gear the game recommends for a character from a 星识等级 on (accessory_recommend)"""
 

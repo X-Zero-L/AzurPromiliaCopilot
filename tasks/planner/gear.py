@@ -158,6 +158,33 @@ def gear_goals(gear, plan, carry):
     return first, second, rest
 
 
+def gear_order(members, guide=True):
+    """
+    The order the gear of a squad is raised in, a piece once per step it has a part in.
+
+    Args:
+        members (list[tuple[iterable[GearState], GearPlan | None, bool]]): What each wears, its plan, is_carry()
+        guide (bool): Setting GearOrder: the steps of gear_goals(), in each the damage dealer and the pieces that carry
+            the damage first. False: every piece to its end, one member after the other
+
+    Returns:
+        list[tuple[int, int, int, int]]: (step, number of the member, slot, level to raise it to)
+    """
+    out = []
+    for who, (gear, plan, carry) in enumerate(members):
+        if guide:
+            goals = gear_goals(gear, plan, carry)
+        else:
+            goals = {piece.slot: Gear.find(piece.gear).max_level for piece in gear if piece.gear},
+        levels = {piece.slot: piece.level for piece in gear}
+        for step, own in enumerate(goals):
+            for slot, goal in own.items():
+                if goal > levels[slot]:
+                    key = (step, not carry, slot not in KEY_CARRY, who, slot) if guide else (who, slot)
+                    out.append((key, (step, who, slot, goal)))
+    return [entry for _, entry in sorted(out)]
+
+
 def gear_plan(name, squad, player_level):
     """
     Args:

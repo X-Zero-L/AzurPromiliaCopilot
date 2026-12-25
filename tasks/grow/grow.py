@@ -17,7 +17,7 @@ from tasks.grow.plan import Member, exp_plan, level_targets, plan_exp, spendable
 from tasks.grow.soul import GrowSoul
 from tasks.grow.star import GrowStar
 from tasks.grow.wear import GrowWear
-from tasks.planner.gear import KEY_CARRY, gear_goals, gear_plan, is_carry
+from tasks.planner.gear import gear_goals, gear_order, gear_plan, is_carry
 from tasks.planner.model import UNI, item_text
 
 # The activity quests of a level-up: 提升1次角色等级, 提升1次灵子等级, 提升1次奇波等级
@@ -51,7 +51,7 @@ class Grow(GrowKibo, GrowStar, GrowWear, GrowSoul, ActivityUI):
         """Roster row -> what is known of the team member there"""
         return {}
 
-    # Character -> pieces of its gear plan that lie in the bag, see grow_gear_wear()
+    # Gear of the plans that lies in the bag and what it would do, see grow_gear_wear()
     gear_loose = None
 
     @cached_property
@@ -575,13 +575,14 @@ class Grow(GrowKibo, GrowStar, GrowWear, GrowSoul, ActivityUI):
         members = self.grow_gear_read(rows)
         squad = [name for name, _ in members.values()]
         carries = [row for row, (name, _) in members.items() if is_carry(name, squad)]
-        order = []
+        known = {}
         for row, (name, gear) in members.items():
             if gear is None:
                 logger.warning(f'Gear of {name} not read, it stays as it is in this run')
                 continue
             plan = gear_plan(name, squad, player_level)
             goals = gear_goals(gear, plan, row in carries)
+            known[row] = gear, plan, row in carries
             missing = [piece.cn for piece in plan.missing(gear)] if plan is not None else []
             logger.attr('GearPlan', f'{name}{" (damage)" if row in carries else ""}: '
                                     f'{plan.text() if plan is not None else "none"}, not worn: {missing}')
@@ -593,10 +594,11 @@ class Grow(GrowKibo, GrowStar, GrowWear, GrowSoul, ActivityUI):
                     continue
                 steps = [own[piece.slot] for own in goals if own.get(piece.slot, 0) > piece.level]
                 logger.attr('GearGoal', f'{name} {keyword.cn} +{piece.level} -> {steps or "stays"}')
-                order += [((step, row not in carries, piece.slot not in KEY_CARRY, rows.index(row), piece.slot),
-                           (row, piece, own[piece.slot]))
-                          for step, own in enumerate(goals) if own.get(piece.slot, 0) > piece.level]
-        return [entry for _, entry in sorted(order, key=lambda o: o[0])]
+        # In the order of the roster
+        rows = sorted(known, key=rows.index)
+        pieces = {(row, piece.slot): piece for row in rows for piece in known[row][0]}
+        return [(rows[who], pieces[rows[who], slot], goal)
+                for _, who, slot, goal in gear_order([known[row] for row in rows])]
 
     def gear_same(self, row, piece, level, levels):
         """

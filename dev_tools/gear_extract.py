@@ -1,8 +1,9 @@
 """
-Generate tasks/grow/keywords/gear_advice.py: the gear the game itself recommends for each character. With --icons also
-assets/grow/icons, the pictures of the pieces.
+Generate tasks/grow/keywords/gear_advice.py: the gear the game itself recommends for each character, and the attributes
+of every piece. With --icons also assets/grow/icons, the pictures of the pieces.
 
 - accessory_set: the gear sets, with the skills of their 2 and 4 piece effect;
+- accessory, accessory_main: the main and the element attribute of a piece at each level;
 - accessory_recommend: per character and 星识等级 (15, 30, 45) one piece of gear for each slot.
 
 Reads the raw tables of AzurPromiliaData (output/tables-<version>/tables); the data repo is not a runtime dependency,
@@ -47,9 +48,29 @@ def parse_skills(text):
     return tuple(tuple(int(x) for x in part.split('#')) for part in text.split('|') if part)
 
 
+def main_stats(tables):
+    """
+    Returns:
+        dict[int, tuple]: Gear id -> ((name of the attribute, (its value at level 0, 1, ..)), ...). The names are those
+            of the game (battleInfoName): 攻击 is a number, 攻击% a share in ‱. Before the share of the 品阶
+    """
+    table = load(tables, 'accessory_main')
+    texts = next(iter(table['texts'].values()), {})
+    groups = {}
+    for row in sorted(table['rows'], key=lambda r: (r['groupId'], r['level'])):
+        attributes = groups.setdefault(row['groupId'], {})
+        attributes.setdefault(texts[str(row['battleInfoName'])], []).append(row['value'])
+    out = {}
+    for row in load(tables, 'accessory')['rows']:
+        stats = {**groups.get(row['mainAttr'], {}), **groups.get(row['elementAttr'], {})}
+        if stats:
+            out[row['id']] = tuple((name, tuple(values)) for name, values in stats.items())
+    return out
+
+
 def generate(tables, tables_jp=None):
     version = f'resources {os.path.basename(os.path.normpath(tables)).removeprefix("tables-")}'
-    module = Module(OUTPUT, ['GearAdvice', 'GearSet'], version)
+    module = Module(OUTPUT, ['GearAdvice', 'GearMain', 'GearSet'], version)
     cn, jp = names(tables, 'accessory_set'), names(tables_jp, 'accessory_set')
     for row in sorted(load(tables, 'accessory_set')['rows'], key=lambda r: r['id']):
         ident = row['id']
@@ -60,6 +81,10 @@ def generate(tables, tables_jp=None):
         ident = row['heroId'] * 100 + row['lv']
         module.add('GearAdvice', f'GearAdvice_{ident}', id=ident, name=f'GearAdvice_{ident}', cn='', en='', jp='',
                    hero=row['heroId'], level=row['lv'], gear=tuple(row[f'recommend{i}'] for i in range(1, 6)))
+    pieces = names(tables, 'accessory')
+    for ident, stats in sorted(main_stats(tables).items()):
+        module.add('GearMain', f'GearMain_{ident}', comment=pieces[ident], id=ident, name=f'GearMain_{ident}', cn='',
+                   en='', jp='', stats=stats)
     content = module.render().replace(
         '# ``` python -m dev_tools.keyword_extract --data <AzurPromiliaData projection> ```',
         '# ``` python -m dev_tools.gear_extract --tables <AzurPromiliaData>/output/tables-<version> ```')

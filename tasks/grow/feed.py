@@ -61,8 +61,8 @@ def grow_record(config, short, now=None, loose=None):
     Args:
         config:
         short (set[str]): Kinds of KINDS
-        loose (dict[str, list[str]] | None): Character -> pieces of its gear plan that lie in the bag, for the report of
-            the day; None if this run did not look
+        loose (dict | None): GrowWear.gear_left(), planned gear that lies in the bag, for the report of the day; None if
+            this run did not look
         now (float): Epoch seconds
     """
     now = time.time() if now is None else now

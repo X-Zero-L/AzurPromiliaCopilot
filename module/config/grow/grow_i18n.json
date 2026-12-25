@@ -89,7 +89,8 @@
         "name": "一键装备",
         "help": [
           "提升队伍装备前是否先点游戏的一键装备。一键装备只比较单件数值，会拆散套装、换上其他属性的武器。",
-          "有空位时：只给有空装备位的成员使用（会同时重选这名成员的其他部位）；按规划穿戴：在此之外，把背包里养成规划推荐的装备换上，也会替换不在规划里的装备，不会拿走别人穿着的，不花材料；每次：每次养成都给全队使用；保持现有装备：从不使用"
+          "有空位时：只给有空装备位的成员使用（会同时重选这名成员的其他部位）；每次：每次养成都给全队使用；保持现有装备：从不使用。",
+          "按规划穿戴：除了给空位使用，还会把背包里养成规划推荐的装备换上。换不换是算出来的：用现有材料强化之后，全队伤害不低于现在，掉的生命也能由多出的伤害补回来，才会换；换下的套装会交给用得上的队员。不划算就保持原样，日报里写明还差什么，差的材料先留着不给其他装备用。换装不花材料，不会拿走别人穿着的，也不会熔炼任何装备"
         ],
         "option_i18n": {
           "empty": "有空位时",
@@ -102,7 +103,8 @@
         "name": "一键装备 (one-key equip)",
         "help": [
           "Whether to press the game's 一键装备 before the team's gear is raised. It compares single pieces only: it breaks sets and puts on weapons of another element.",
-          "Empty slot: only on a member with an empty gear slot (its other slots are picked again too); wear the plan: also puts on the pieces the growth plan names that lie in the bag, over gear the plan does not name, never takes a piece somebody wears, costs nothing; every run: on the whole team each time; keep: never"
+          "Empty slot: only on a member with an empty gear slot (its other slots are picked again too); every run: on the whole team each time; keep: never.",
+          "Wear the plan: besides empty slots, puts on the pieces the growth plan names that lie in the bag. Whether to is calculated, not tested in a fight: only if, raised with the materials you have, the squad deals no less damage than now and the extra damage makes up for any HP lost. A set taken off goes to the member who can use it. Otherwise everything stays, the daily report says what is missing, and those materials are kept from other gear. Changing gear costs nothing, never takes a piece somebody wears, and nothing is ever smelted"
         ],
         "option_i18n": {
           "empty": "Empty slot",
@@ -115,7 +117,8 @@
         "name": "一括装備",
         "help": [
           "チームの装備を強化する前に、ゲームの「一括装備」を押すかどうかです。一括装備は1つずつの数値しか比べないため、セットを崩したり、ほかの属性の武器に替えたりします。",
-          "空き枠がある時のみ：装備していない部位があるメンバーにだけ使います（そのメンバーのほかの部位も同時に選び直されます）。育成計画どおりに装備：それに加えて、バッグにある育成計画の推奨装備を着けます。計画にない装備とも入れ替えますが、ほかのキャラが着けている装備は外さず、素材も使いません。毎回：育成のたびにチーム全員に使います。現在の装備を維持：一切使いません。"
+          "空き枠がある時のみ：装備していない部位があるメンバーにだけ使います（そのメンバーのほかの部位も同時に選び直されます）。毎回：育成のたびにチーム全員に使います。現在の装備を維持：一切使いません。",
+          "育成計画どおりに装備：空き枠に使うほか、バッグにある育成計画の推奨装備に入れ替えます。入れ替えるかどうかは計算で決めます（実戦の測定値ではありません）：手持ちの素材で強化したあとにチーム全体のダメージが今より下がらず、減る HP の分もダメージの増加で補える場合だけ入れ替えます。外したセットは、使えるメンバーに渡します。割に合わないときはそのままにして、足りないものをデイリーレポートに書き、その素材はほかの装備に使わず残します。入れ替えに素材は使わず、ほかのキャラが着けている装備は外さず、装備の分解も一切しません。"
         ],
         "option_i18n": {
           "empty": "空き枠がある時のみ",

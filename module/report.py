@@ -180,27 +180,54 @@ def undone(config, row, lang, current=True, folder=None, now=None):
 
 def _loose_gear(config, data, day, lang):
     """
-    Pieces the gear plans of the team name and the bag has, but nobody wears
+    Pieces the gear plans of the team name and the bag has, but nobody wears, and what they would do
 
     Args:
         config (Config):
-        data (dict): config/<config>.grow.json, of the last Grow run
+        data (dict): config/<config>.grow.json, of the last Grow run. `loose` is of GrowWear.gear_left()
         day (str): Of the report
 
     Returns:
         list[str]:
     """
     loose = data.get('loose') or {}
-    if not loose or server_day(int(data.get('time') or 0)) < day:
+    if not loose.get('pieces') or server_day(int(data.get('time') or 0)) < day:
         return []
-    names = text(lang, '；', '; ').join(
-        f'{name}{text(lang, "：", ": ")}{text(lang, "、", ", ").join(pieces)}' for name, pieces in loose.items())
-    if config.cross_get('Grow', 'Grow', 'GearEquip', '') == 'plan':
-        return [text(lang, f'背包里有规划的装备，这次没有换上（{names}），下次养成再试',
-                     f'Planned gear in the bag was not put on ({names}), the next Growth run tries again')]
-    return [text(lang, f'背包里有规划的装备没穿（{names}）。可以手动换上，或把养成的「一键装备」改为「按规划穿戴」',
-                 f'Planned gear lies in the bag ({names}). Put it on by hand, or set 一键装备 of Growth to '
-                 f'"Wear the plan"')]
+
+    def listed(names):
+        return text(lang, '、', ', ').join(names)
+
+    def does(note):
+        """全队伤害约 ×1.02，源千代生命 ×0.61"""
+        out = text(lang, f'全队伤害约 ×{note["damage"]:.2f}', f'squad damage about x{note["damage"]:.2f}')
+        if note['hp'] < 0.99:
+            out += text(lang, f'，{note["who"]}生命 ×{note["hp"]:.2f}', f', HP of {note["who"]} x{note["hp"]:.2f}')
+        return out
+
+    wear = config.cross_get('Grow', 'Grow', 'GearEquip', '') == 'plan'
+    names = text(lang, '；', '; ').join(f'{name}{text(lang, "：", ": ")}{listed(pieces)}'
+                                       for name, pieces in loose['pieces'].items())
+    out = text(lang, f'背包里有规划的装备没穿（{names}）。', f'Planned gear lies in the bag ({names}). ')
+    better, whole, after = loose.get('better'), loose.get('whole'), loose.get('next')
+    if better:
+        out += text(lang, f'按计算换上{listed(better["pieces"])}后{does(better)}，',
+                    f'By calculation, with {listed(better["pieces"])} on: {does(better)}. ')
+        out += text(lang, '这次没换上，下次养成再试', 'It was not put on this time, the next Growth run tries again') \
+            if wear else text(lang, '可以手动换上，或把养成的「一键装备」改为「按规划穿戴」',
+                              'Put it on by hand, or set 一键装备 of Growth to "Wear the plan"')
+        return [out]
+    if whole:
+        out += text(lang, f'按计算现在换上还不划算（{does(whole)}），先不换。',
+                    f'By calculation it does not pay yet ({does(whole)}), so it stays off. ')
+    if after:
+        out += text(lang, f'下一步是{listed(after["pieces"])}：{does(after)}',
+                    f'Next would be {listed(after["pieces"])}: {does(after)}')
+        missing = listed(f'{name} {amount}' for name, amount in after['missing'].items())
+        if missing:
+            out += text(lang, f'，还缺{missing}。手动熔炼不用的装备会全额返还它的强化材料',
+                        f'; still missing: {missing}. Smelting gear you no longer use, by hand, gives back all of its '
+                        f'enhancement materials')
+    return [out.rstrip('。 ')]
 
 
 def _side_quests(data, day, lang):

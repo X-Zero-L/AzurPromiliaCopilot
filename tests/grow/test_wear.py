@@ -1,19 +1,23 @@
 import os
 
+import numpy as np
 import pytest
 from alasio.base.image.imfile import image_load
 
 from module.config.config import Config
 from tasks.grow import wear
+from tasks.grow.character import Stats
 from tasks.grow.gear import GEAR_SLOT_IDS
 from tasks.grow.grow import Grow
 from tasks.grow.keywords import Gear
 from tasks.grow.wear import (
-    GearOffer, REPLACE_LIST, cell_is_gear, cell_rarity, cell_worn, gear_icons, replace_cells, replace_page, wear_picks)
+    REPLACE_LIST, cell_is_gear, cell_rarity, cell_worn, gear_icons, gear_same, gear_text, gear_wanted, replace_cells,
+    replace_page)
 from tasks.planner.gear import GearPlan
+from tasks.planner.gear_value import Choice, Move, Outlook
 from tasks.planner.model import GearState
 from tests.jp_util import jp  # noqa: F401
-from tests.sim import SimDevice
+from tests.sim import GuardDevice
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # 头饰: 截岳力 +0 史诗 is the first loose one, one more is worn
@@ -27,6 +31,10 @@ def frame(name):
 
 def named(cn):
     return Gear.find(cn)
+
+
+def piece(cn, level=0, quality=3):
+    return GearState(named(cn).slot, named(cn).id, level, quality)
 
 
 class TestList:
@@ -54,62 +62,47 @@ class TestList:
 
     def test_page(self):
         image = frame(SHORT)
-        offers, drawn, more = replace_page(image, named('截岳力'))
+        offers, drawn, below = replace_page(image, [named('截岳力')])
         # 4th cell; the one before it has a portrait. The page ends with pieces of a lower rarity
-        assert [(o.level, o.quality) for o in offers] == [(0, 4)] and drawn and not more
-        x1, y1, x2, y2 = offers[0].button.area
-        assert ((x1 + x2) // 2, (y1 + y2) // 2) == (158, 298)
-        # Worn by others only, not there, and more of its rarity may follow
-        assert replace_page(image, named('断空印记')) == ([], True, False)
-        assert replace_page(image, named('裂隙')) == ([], True, False)
-        assert replace_page(image, named('巡林者耳饰'))[2] is True
-        offers, _, more = replace_page(frame(JP_HAND), named('青流华'))
-        assert [o.level for o in offers] == [8, 0] and more
-        assert offers[0].quality == offers[1].quality == 4
+        assert [offer.piece for offer in offers] == [piece('截岳力', 0, 4)] and drawn and below == 2
+        assert offers[0].cell == (158, 298) and offers[0].button.area == (133, 273, 183, 323)
+        # Worn by others only, and not there
+        assert replace_page(image, [named('断空印记'), named('裂隙')]) == ([], True, 2)
+        offers, _, below = replace_page(frame(JP_HAND), [named('青流华')])
+        assert [offer.piece for offer in offers] == [piece('青流华', 8, 4), piece('青流华', 0, 4)] and below == 3
 
     def test_not_drawn(self):
         # The cells come before their pictures: not the same as not there
         image = frame(SHORT).copy()
         image[266:306, 128:190] = image[180, 114]
-        assert replace_page(image, named('截岳力')) == ([], False, False)
+        assert replace_page(image, [named('截岳力')]) == ([], False, 2)
 
 
-def offers(*pieces):
-    return {named(cn).slot: GearOffer(named(cn).id, level, 3, None) for cn, level in pieces}
+class TestWanted:
+    def test_wanted(self):
+        plan = GearPlan(pieces={1: named('无瑕重刃'), 4: named('负岳之印'), 5: named('磐途遗痕')}, set=11)
+        wanted = gear_wanted([((piece('汹潮', 12), piece('负岳之印')), plan),
+                              ((), GearPlan(pieces={5: named('散月之华')}, set=9))])
+        # The 负岳之印 of the plan is worn. A weapon has no set
+        assert list(wanted) == [1, 5] and wanted[1] == ([named('无瑕重刃')], [])
+        names, others = wanted[5]
+        assert names == [named('磐途遗痕'), named('散月之华')]
+        assert named('汹潮') in others and not set(names) & set(others) and {g.set for g in others} <= {9, 11}
+
+    def test_texts(self):
+        assert gear_text(piece('汹潮', 12)) == '汹潮 +12 精良' and gear_text(piece('汹潮', 0, 0)) == '汹潮 +0'
+        assert gear_text(None) == gear_text(GearState(5, 0)) == 'nothing'
+        assert gear_same(piece('汹潮', 3), piece('汹潮', 3, 0)) and not gear_same(piece('汹潮', 3), piece('汹潮', 3, 4))
 
 
-def worn(*pieces):
-    return tuple(GearState(named(cn).slot, named(cn).id, level, 3) for cn, level in pieces)
+RING, WORN = piece('截岳力', 0, 4), piece('望月之芳', 1)
 
 
-class TestPicks:
-    """源千代 in the squad of 12-25: 燃铁之响 and four of 行旅磨锋 worn, 藏锋破势 planned"""
-    PLAN = GearPlan(pieces={named(cn).slot: named(cn) for cn in (
-        '暗华缭乱', '勇者的锐意', '勇者的篇章', '彼岸之影', '散月之华')}, set=9, game_set=9, weapons=(1468011,))
-    WORN = (('燃铁之响', 8), ('未竟的征途', 5), ('未尽的荒路', 5), ('激流', 9), ('汹潮', 12))
-    NEW = (('暗华缭乱', 0), ('勇者的锐意', 0), ('勇者的篇章', 0), ('彼岸之影', 0), ('散月之华', 0))
-
-    def test_whole_set(self):
-        assert wear_picks(worn(*self.WORN), self.PLAN, offers(*self.NEW)) == [1, 2, 3, 4, 5]
-
-    def test_set_effect_kept(self):
-        # One of the new set breaks up four of the old for nothing, two bring 2 + 2 for the 4
-        assert wear_picks(worn(*self.WORN), self.PLAN, offers(*self.NEW[:2])) == [1]
-        assert wear_picks(worn(*self.WORN), self.PLAN, offers(*self.NEW[:3])) == [1, 2, 3]
-        # Of three only two: 3 + 1 is one effect of two
-        assert wear_picks(worn(*self.WORN), self.PLAN, offers(*self.NEW[1:4])) == [2, 3]
-        # Nothing worn: whatever there is
-        assert wear_picks((), self.PLAN, offers(self.NEW[4])) == [5]
-
-    def test_planned_set_with_a_higher_level(self):
-        plan = GearPlan(pieces={5: named('散月之华')}, set=9, game_set=11, weapons=())
-        assert wear_picks(worn(('汹潮', 12)), plan, offers(('散月之华', 0))) == []
-        assert wear_picks(worn(('汹潮', 0)), plan, offers(('散月之华', 0))) == [5]
-
-
-class WearSim(SimDevice):
+class WearSim(GuardDevice):
     """装备替换 of 头饰: a tap on the 4th cell shows 截岳力 with 替换, which puts it on or asks"""
-    asks = stays = selected = on = asking = False
+    # What goes wrong: a question, 替换 does nothing, the tap does nothing, somebody took it since
+    asks = stays = dead = taken = False
+    selected = on = asking = False
 
     def __init__(self, clock):
         self.list, self.popup = frame(SHORT), frame('base/popup_confirm.webp')
@@ -118,12 +111,21 @@ class WearSim(SimDevice):
         super().__init__(clock)
 
     def render(self):
-        return self.popup if self.asking else self.offer if self.selected and not self.on else self.list
+        if self.asking:
+            return self.popup
+        if not self.selected or self.on:
+            return self.list
+        if self.taken:
+            # The portrait of the first cell on the 4th
+            image = self.offer.copy()
+            image[331:353, 184:203] = image[211:233, 184:203]
+            return image
+        return self.offer
 
     def on_click(self, button):
         if button.name == 'REPLACE_CELL':
             assert button.area == (133, 273, 183, 323)
-            self.selected = True
+            self.selected = not self.dead
         elif button.name == 'REPLACE_EQUIP':
             self.asking = self.asks
             self.on = not self.asks and not self.stays
@@ -131,14 +133,25 @@ class WearSim(SimDevice):
             self.asking = False
 
 
+def choices(better):
+    """A gear_choices() that takes the first loose piece, or would not"""
+    def gear_choices(wearers, loose, stock, guide=True):
+        return [Choice(moves=(Move(0, own),), levels=(3,), outlook=Outlook(1.2 if better else 0.9, {'源千代': 0.95}))
+                for own in loose[:1]]
+    return gear_choices
+
+
 @pytest.fixture
 def main(clock, monkeypatch):
     main = Grow(Config('template'), device=WearSim(clock))
     monkeypatch.setattr(main.config.Grow, 'GearEquip', 'plan')
-    ring, plan = named('截岳力'), GearPlan(pieces={4: named('截岳力')}, set=1)
+    plan = GearPlan(pieces={4: named('截岳力')}, set=1)
     monkeypatch.setattr(wear, 'gear_plan', lambda name, squad, level: plan)
-    monkeypatch.setattr(main, 'grow_gear_read', lambda rows: {0: ('源千代', worn(('望月之芳', 1)))})
-    monkeypatch.setattr(main, 'gear_title_read', lambda: (ring.cn, 0) if main.device.selected else ('望月之芳', 1))
+    monkeypatch.setattr(wear, 'gear_choices', choices(better=True))
+    monkeypatch.setattr(wear, 'next_choice', lambda wearers, loose: None)
+    monkeypatch.setattr(main, 'grow_gear_read', lambda rows: {0: ('源千代', (WORN,))})
+    monkeypatch.setattr(main, 'gear_page_stats', lambda row: Stats(13095, 1866, 355))
+    monkeypatch.setattr(main, 'gear_title_read', lambda: ('截岳力', 0) if main.device.selected else ('望月之芳', 1))
     main.opened = []
     monkeypatch.setattr(main, 'character_show', main.opened.append)
     monkeypatch.setattr(main, 'soul_replace_open', lambda: True)
@@ -147,30 +160,57 @@ def main(clock, monkeypatch):
     return main
 
 
+def clicks(main):
+    return [button.name for button in main.device.clicks]
+
+
 class TestWear:
     def test_put_on(self, main):
         assert main.grow_gear_wear([0], 60) == {}
-        assert [(p.gear, p.level, p.quality) for p in main.gear_worn[0]] == [(named('截岳力').id, 0, 4)]
+        assert main.gear_worn[0] == (RING,)
         assert main.raised == {0} and main.opened == [0, 'left']
-        assert [c.name for c in main.device.clicks] == ['REPLACE_CELL', 'REPLACE_EQUIP']
+        assert clicks(main) == ['REPLACE_CELL', 'REPLACE_EQUIP']
 
     def test_only_noted(self, main, monkeypatch):
         # The default: nothing is opened for it
         monkeypatch.setattr(main.config.Grow, 'GearEquip', 'empty')
-        assert main.grow_gear_wear([0], 60) == {'源千代': ['截岳力']}
-        assert main.opened == [] and main.device.clicks == []
+        left = main.grow_gear_wear([0], 60)
+        assert left['pieces'] == {'源千代': ['截岳力']}
+        assert left['better'] == {'damage': 1.2, 'who': '源千代', 'hp': 0.95, 'pieces': ['截岳力']}
+        assert main.opened == [] and clicks(main) == []
 
-    def test_question(self, main):
-        main.device.asks = True
-        assert main.grow_gear_wear([0], 60) == {'源千代': ['截岳力']}
-        names = [c.name for c in main.device.clicks]
-        assert 'POPUP_CONFIRM' not in names and names.count('REPLACE_EQUIP') == 1
-        assert not main.gear_worn and main.opened == [0, 'left']
+    def test_weaker(self, main, monkeypatch):
+        # Nothing changes, and what the next step lacks is not spent on other gear
+        small = 'common_item', 1600031
+        monkeypatch.setattr(wear, 'gear_choices', choices(better=False))
+        monkeypatch.setattr(wear, 'next_choice', lambda wearers, loose: Choice(
+            moves=(Move(0, loose[0]),), levels=(3,), outlook=Outlook(1.1, {'源千代': 1.0})))
+        monkeypatch.setattr(main, 'gear_stock', lambda: {small: 4})
+        left = main.grow_gear_wear([0], 60)
+        assert left['whole']['damage'] == 0.9 and 'better' not in left
+        assert left['next']['pieces'] == ['截岳力 +3'] and left['next']['missing']['普通的灵粹'] == 10
+        assert main.opened == [] and clicks(main) == [] and small in main.gear_items_short
 
-    def test_not_taken(self, main):
-        main.device.stays = True
-        assert main.grow_gear_wear([0], 60) == {'源千代': ['截岳力']}
-        assert [c.name for c in main.device.clicks].count('REPLACE_EQUIP') == wear.WEAR_PRESSES
+    def test_member_not_read(self, main, monkeypatch):
+        monkeypatch.setattr(main, 'grow_gear_read', lambda rows: {0: ('源千代', (WORN,)), 1: ('末音', None)})
+        assert main.grow_gear_wear([0, 1], 60) == {} and main.opened == []
+
+    @pytest.mark.parametrize('wrong, taps, presses', [
+        ('asks', 1, 1), ('stays', 1, wear.WEAR_PRESSES), ('dead', wear.CELL_TAPS, 0), ('taken', 1, 0)])
+    def test_not_put_on(self, main, wrong, taps, presses):
+        setattr(main.device, wrong, True)
+        left = main.grow_gear_wear([0], 60)
+        # It lies there still, for the next run
+        assert left['pieces'] == {'源千代': ['截岳力']} and left['better']
+        names = clicks(main)
+        assert (names.count('REPLACE_CELL'), names.count('REPLACE_EQUIP')) == (taps, presses)
+        assert 'POPUP_CONFIRM' not in names
+        assert not main.gear_worn and main.raised == set() and main.opened == [0, 'left']
+
+    def test_slot_not_empty(self, main, monkeypatch):
+        # Read as empty before, but the tab opens with a piece that can be taken off
+        monkeypatch.setattr(main, 'grow_gear_read', lambda rows: {0: ('源千代', ())})
+        assert main.grow_gear_wear([0], 60)['pieces'] and clicks(main) == []
 
     def test_not_in_the_bag(self, main, monkeypatch):
         # The page seen before says it all: 裂隙 is not there, and what follows has a lower rarity
@@ -178,34 +218,82 @@ class TestWear:
         assert main.grow_gear_wear([0], 60) == {}
         assert main.opened == []
 
+    def test_all_or_nothing(self, main, monkeypatch):
+        # 星临者 is to take what 源千代 takes off. It is refused, so she gets it back
+        worn = []
 
-class ListSim(SimDevice):
-    """Two pages of 手饰, the wanted one on the second"""
-    page = 0
+        def put_on(own, old):
+            if own == piece('激流', 9) and old == piece('朝雾蒸', 2):
+                return False
+            worn.append((gear_text(old), gear_text(own)))
+            return True
 
-    def __init__(self, clock):
-        first = frame(JP_HAND)
-        second = first.copy()
-        x1, y1, x2, y2 = REPLACE_LIST.area
-        # The first page without its loose 汹潮
-        first[366:474, 215:328] = first[366:474, 328:441]
-        self.pages = [first, second]
+        monkeypatch.setattr(main, 'gear_put_on', put_on)
+        wearers = [wear.wearers_of([(row, name, (own,), GearPlan(), Stats(9000, 1300, 300))], [name])[0]
+                   for row, name, own in ((0, '源千代', piece('激流', 9)), (2, '星临者', piece('朝雾蒸', 2)))]
+        choice = Choice(moves=(Move(0, piece('彼岸之影')), Move(1, piece('激流', 9))), levels=(0, 9))
+        assert main.gear_wear_choice(wearers, choice) is False
+        assert worn == [('激流 +9 精良', '彼岸之影 +0 精良'), ('彼岸之影 +0 精良', '激流 +9 精良')]
+        assert main.gear_worn == {0: (piece('激流', 9),)}
+        assert main.opened == [0, 'left', 2, 'left', 0, 'left']
+
+
+class ListSim(GuardDevice):
+    """手饰: two rows of worn ones, `blocks` times five rows of others, then two rows of loose ones"""
+    ROW, TOP = 120, 120
+    blocks = 1
+
+    def __init__(self, clock, blocks=1):
+        x1, self.y1, x2, self.y2 = REPLACE_LIST.area
+        self.columns = slice(x1, x2)
+        self.page = frame(JP_HAND)
+        self.offset = 0
+
+        def row(image, index):
+            y = (178, 298, 417, 537)[index] - 58
+            return image[y:y + self.ROW, self.columns]
+
+        head, short = frame(JP_HEAD), frame(SHORT)
+        others = [row(head, 0), row(head, 1), row(head, 2), row(short, 0), row(short, 1)]
+        self.strip = np.concatenate([row(self.page, 0), row(self.page, 1), *others * blocks, row(self.page, 2),
+                                     row(self.page, 3)])
+        self.end = len(self.strip) - (self.y2 - self.y1)
         super().__init__(clock)
 
     def render(self):
-        return self.pages[self.page]
+        image = self.page.copy()
+        image[self.y1:self.y2, self.columns] = self.strip[self.offset:self.offset + self.y2 - self.y1]
+        return image
 
     def on_drag(self, p1, p2):
-        self.page = min(max(self.page + (1 if p2[1] < p1[1] else -1), 0), 1)
+        self.offset = int(np.clip(self.offset + p1[1] - p2[1], 0, self.end))
 
 
 @pytest.mark.usefixtures('jp')
-def test_scrolled(clock):
-    main = Grow(Config('template'), device=ListSim(clock))
-    offer = main.gear_offer_find(named('汹潮'))
-    assert main.device.page == 1 and offer.level == 0
-    # Not there: to the end of the list, that is where a drag moves nothing
-    main.device.page = 0
-    main.device.drags.clear()
-    assert main.gear_offer_find(named('历战勇士之戒')) is None
-    assert len(main.device.drags) == 2
+class TestScrolled:
+    def test_to_the_end(self, clock):
+        # More drags than the click record of a device allows on a list that stands still
+        main = Grow(Config('template'), device=ListSim(clock, blocks=9))
+        found = main.gear_offers_find(5, [named('汹潮')], [named('青流华')])
+        assert main.device.offset == main.device.end and len(main.device.drags) > 12
+        assert sorted((Gear.find(p.gear).cn, p.level) for p in found) == [('汹潮', 0), ('青流华', 0), ('青流华', 8)]
+
+    def test_no_further_than_its_rarity(self, clock):
+        main = Grow(Config('template'), device=ListSim(clock))
+        # 碎雪之晶 is on the first page. The next one ends with a row of a lower rarity: no more of them behind it
+        found = main.gear_offers_find(5, [named('碎雪之晶')])
+        assert [p.level for p in found] == [0]
+        assert len(main.device.drags) == 1 and main.device.offset < main.device.end
+
+    def test_from_the_top_again(self, clock):
+        main = Grow(Config('template'), device=ListSim(clock))
+        ring = main.gear_offers_find(5, [named('汹潮')])[0]
+        # Seen on the page in sight
+        main.device.drags.clear()
+        assert main.gear_offer_find(ring).piece == ring and not main.device.drags
+        main.device.offset = 0
+        first = main.gear_offers_find(5, [named('碎雪之晶')])[0]
+        assert main.gear_offer_find(first).cell == (158, 298) and main.device.offset == 0
+        main.device.drags.clear()
+        assert main.gear_offer_find(ring).piece == ring and main.device.offset > 0
+        assert main.gear_offer_find(piece('历战勇士之戒')) is None
