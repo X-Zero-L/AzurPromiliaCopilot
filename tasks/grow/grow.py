@@ -16,6 +16,7 @@ from tasks.grow.kibo import FEED_LIST_Y, GrowKibo
 from tasks.grow.plan import Member, exp_plan, level_targets, plan_exp, spendable, stock_exp, team_target
 from tasks.grow.soul import GrowSoul
 from tasks.grow.star import GrowStar
+from tasks.grow.wear import GrowWear
 from tasks.planner.gear import KEY_CARRY, gear_goals, gear_plan, is_carry
 from tasks.planner.model import UNI, item_text
 
@@ -39,7 +40,7 @@ class Seen:
     soul: Optional[Tuple[Tuple[int, int, int, int], Soul]] = None
 
 
-class Grow(GrowKibo, GrowStar, GrowSoul, ActivityUI):
+class Grow(GrowKibo, GrowStar, GrowWear, GrowSoul, ActivityUI):
     """
     Each part of a team member is read once a run (seen) and again only after the run changed it. On 12-23 a run of 16
     minutes read the level of three members at Lv80 fifteen times each.
@@ -49,6 +50,9 @@ class Grow(GrowKibo, GrowStar, GrowSoul, ActivityUI):
     def seen(self) -> Dict[int, Seen]:
         """Roster row -> what is known of the team member there"""
         return {}
+
+    # Character -> pieces of its gear plan that lie in the bag, see grow_gear_wear()
+    gear_loose = None
 
     @cached_property
     def raised(self):
@@ -527,6 +531,7 @@ class Grow(GrowKibo, GrowStar, GrowSoul, ActivityUI):
             return
         self.gear_failed.clear()
         self.gear_worn[row] = gear
+        self.gear_pages = {**self.gear_pages, row: self.replace_pages}
         self.member(row).soul = self.soul_worn
 
     def grow_gear_read(self, rows):
@@ -647,8 +652,9 @@ class Grow(GrowKibo, GrowStar, GrowSoul, ActivityUI):
 
     def grow_team_gear(self, player_level):
         """
-        一键装备 where the setting GearEquip allows it (free), then the pieces raised with their materials and 尤尼 in
-        the order of the setting GearOrder; all: every piece of a member as far as it goes, then the next member.
+        一键装备 where the setting GearEquip allows it, then the pieces of the gear plans the bag has (both free), then
+        the pieces raised with their materials and 尤尼 in the order of the setting GearOrder; all: every piece of a
+        member as far as it goes, then the next member.
 
         Args:
             player_level (int): 星识等级
@@ -657,6 +663,9 @@ class Grow(GrowKibo, GrowStar, GrowSoul, ActivityUI):
         self.character_enter()
         rows = self.roster_team_rows()
         guide = self.config.Grow.GearOrder == 'guide'
+        # one_key would take the pieces of the plans off again in the next run, with keep the player chooses them, and
+        # empty only looks where the gear is read anyway
+        plan = self.config.Grow.GearEquip == 'plan' or guide and self.config.Grow.GearEquip == 'empty'
         for row in rows:
             if self.gear_equip(row):
                 # What the others wear may have moved too
@@ -664,8 +673,10 @@ class Grow(GrowKibo, GrowStar, GrowSoul, ActivityUI):
                 for seen in self.seen.values():
                     seen.soul = None
                 self.raised.add(row)
-            if guide:
+            if guide or plan:
                 self.gear_worn_read(row)
+        if plan:
+            self.gear_loose = self.grow_gear_wear(rows, player_level)
         if guide:
             self.grow_gear_guide(rows, player_level)
             return
@@ -774,7 +785,7 @@ class Grow(GrowKibo, GrowStar, GrowSoul, ActivityUI):
             if not done.get('kibo') and 'kibo' not in leveled:
                 self.grow_daily_kibo(player_level)
         self.spending.log()
-        grow_record(self.config, self.grow_short)
+        grow_record(self.config, self.grow_short, loose=self.gear_loose)
         self.ui_goto_main()
         self.config.task_call('DailyQuest')
         self.config.task_call('BattlePass')

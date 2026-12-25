@@ -8,7 +8,7 @@ import typing_extensions as e
 # This file was auto-generated, do not modify it manually. To generate:
 # ``` python -m module.config.gen ```
 
-LITERAL_Grow_GearEquip = t.Literal['empty', 'one_key', 'keep']
+LITERAL_Grow_GearEquip = t.Literal['empty', 'plan', 'one_key', 'keep']
 LITERAL_Grow_GearOrder = t.Literal['guide', 'all']
 LITERAL_Grow_TargetAuto = t.Literal['content', 'cap']
 

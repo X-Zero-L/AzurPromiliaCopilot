@@ -89,10 +89,11 @@
         "name": "一键装备",
         "help": [
           "提升队伍装备前是否先点游戏的一键装备。一键装备只比较单件数值，会拆散套装、换上其他属性的武器。",
-          "有空位时：只给有空装备位的成员使用（会同时重选这名成员的其他部位）；每次：每次养成都给全队使用；保持现有装备：从不使用"
+          "有空位时：只给有空装备位的成员使用（会同时重选这名成员的其他部位）；按规划穿戴：在此之外，把背包里养成规划推荐的装备换上，也会替换不在规划里的装备，不会拿走别人穿着的，不花材料；每次：每次养成都给全队使用；保持现有装备：从不使用"
         ],
         "option_i18n": {
           "empty": "有空位时",
+          "plan": "按规划穿戴",
           "one_key": "每次",
           "keep": "保持现有装备"
         }
@@ -101,10 +102,11 @@
         "name": "一键装备 (one-key equip)",
         "help": [
           "Whether to press the game's 一键装备 before the team's gear is raised. It compares single pieces only: it breaks sets and puts on weapons of another element.",
-          "Empty slot: only on a member with an empty gear slot (its other slots are picked again too); every run: on the whole team each time; keep: never"
+          "Empty slot: only on a member with an empty gear slot (its other slots are picked again too); wear the plan: also puts on the pieces the growth plan names that lie in the bag, over gear the plan does not name, never takes a piece somebody wears, costs nothing; every run: on the whole team each time; keep: never"
         ],
         "option_i18n": {
           "empty": "Empty slot",
+          "plan": "Wear the plan",
           "one_key": "Every run",
           "keep": "Keep the gear"
         }
@@ -113,10 +115,11 @@
         "name": "一括装備",
         "help": [
           "チームの装備を強化する前に、ゲームの「一括装備」を押すかどうかです。一括装備は1つずつの数値しか比べないため、セットを崩したり、ほかの属性の武器に替えたりします。",
-          "空き枠がある時のみ：装備していない部位があるメンバーにだけ使います（そのメンバーのほかの部位も同時に選び直されます）。毎回：育成のたびにチーム全員に使います。現在の装備を維持：一切使いません。"
+          "空き枠がある時のみ：装備していない部位があるメンバーにだけ使います（そのメンバーのほかの部位も同時に選び直されます）。育成計画どおりに装備：それに加えて、バッグにある育成計画の推奨装備を着けます。計画にない装備とも入れ替えますが、ほかのキャラが着けている装備は外さず、素材も使いません。毎回：育成のたびにチーム全員に使います。現在の装備を維持：一切使いません。"
         ],
         "option_i18n": {
           "empty": "空き枠がある時のみ",
+          "plan": "育成計画どおりに装備",
           "one_key": "毎回使用する",
           "keep": "現在の装備を維持"
         }

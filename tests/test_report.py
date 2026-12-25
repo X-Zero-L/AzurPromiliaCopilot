@@ -218,6 +218,21 @@ class TestReport:
             content = self._report(account)[1]
             assert ('危机讨伐：自动选关跳过了「外围清扫」、「机会难得」' in content) is told
 
+    def test_planned_gear_in_the_bag(self, account):
+        account.config.get_all_tasks = lambda: []
+        account.done(NOON)
+        loose = {'源千代': ['勇者的锐意', '散月之华']}
+        self._file(account, 'grow', {'time': int(NOON.timestamp()), 'short': [], 'loose': loose})
+        content = self._report(account)[1]
+        assert '背包里有规划的装备没穿（源千代：勇者的锐意、散月之华）' in content and '按规划穿戴' in content
+        account.config.cross_set('Grow', 'Grow', 'GearEquip', 'plan')
+        assert '这次没有换上（源千代：勇者的锐意、散月之华）' in self._report(account)[1]
+        # A run of days ago, and one that found nothing
+        for hours, pieces in ((-48, loose), (0, {})):
+            when = int((NOON + timedelta(hours=hours)).timestamp())
+            self._file(account, 'grow', {'time': when, 'short': [], 'loose': pieces})
+            assert '规划的装备' not in self._report(account)[1]
+
     def test_stations_of_the_homestead(self, account):
         account.config.get_all_tasks = lambda: []
         account.done(NOON)

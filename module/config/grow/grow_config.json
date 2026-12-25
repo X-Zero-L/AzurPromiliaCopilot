@@ -43,7 +43,7 @@
         "arg": "GearEquip",
         "dt": "select",
         "value": "empty",
-        "option": ["empty", "one_key", "keep"]
+        "option": ["empty", "plan", "one_key", "keep"]
       },
       "GearOrder": {
         "task": "Grow",

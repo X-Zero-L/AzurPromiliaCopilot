@@ -165,6 +165,7 @@ def undone(config, row, lang, current=True, folder=None, now=None):
         out.append(text(lang, f'奇波对决：完成支线任务「{names}」后开放下一地区等级{f"（{why[0]}）" if why else ""}',
                         f'Kibo duel: the next region level opens with the side quest {names}'
                         f'{f" ({why[1]})" if why else ""}'))
+    out += _loose_gear(config, _side_file(config, 'grow', folder), row['day'], lang)
     out += _side_quests(_side_file(config, 'side_story', folder), row['day'], lang)
     out += _events(config, _side_file(config, 'events', folder).get('events') or {}, row['day'], lang, now)
     unproven = (_side_file(config, 'tiers', folder).get('unproven') or {}).get('crisis') or {}
@@ -175,6 +176,31 @@ def undone(config, row, lang, current=True, folder=None, now=None):
                         f'Choose the stage by hand to try it'))
     out += _stations(_side_file(config, 'home_loop', folder), row['day'], lang)
     return out
+
+
+def _loose_gear(config, data, day, lang):
+    """
+    Pieces the gear plans of the team name and the bag has, but nobody wears
+
+    Args:
+        config (Config):
+        data (dict): config/<config>.grow.json, of the last Grow run
+        day (str): Of the report
+
+    Returns:
+        list[str]:
+    """
+    loose = data.get('loose') or {}
+    if not loose or server_day(int(data.get('time') or 0)) < day:
+        return []
+    names = text(lang, '；', '; ').join(
+        f'{name}{text(lang, "：", ": ")}{text(lang, "、", ", ").join(pieces)}' for name, pieces in loose.items())
+    if config.cross_get('Grow', 'Grow', 'GearEquip', '') == 'plan':
+        return [text(lang, f'背包里有规划的装备，这次没有换上（{names}），下次养成再试',
+                     f'Planned gear in the bag was not put on ({names}), the next Growth run tries again')]
+    return [text(lang, f'背包里有规划的装备没穿（{names}）。可以手动换上，或把养成的「一键装备」改为「按规划穿戴」',
+                 f'Planned gear lies in the bag ({names}). Put it on by hand, or set 一键装备 of Growth to '
+                 f'"Wear the plan"')]
 
 
 def _side_quests(data, day, lang):

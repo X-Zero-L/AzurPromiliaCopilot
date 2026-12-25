@@ -12,10 +12,11 @@ Grow:
     # Each piece of gear of the team raised with its materials and 尤尼, after GearEquip
     TeamGear: false
     # 一键装备 before that. empty: only a member with an empty slot; one_key: every member each run; keep: never.
-    # 一键装备 looks at the numbers of each piece alone, it breaks sets and picks weapons of a foreign element
+    # 一键装备 looks at the numbers of each piece alone, it breaks sets and picks weapons of a foreign element.
+    # plan: as empty, then the pieces of the gear plan (tasks/planner/gear.py) that lie in the bag, over others too
     GearEquip:
       value: empty
-      option: [ empty, one_key, keep ]
+      option: [ empty, plan, one_key, keep ]
     # guide: weapon, 头饰 and 手饰 of the damage dealer and the 手饰 of the others to +8, the damage dealer's to +12,
     # then the rest, and pieces the recommended set replaces only to +5 / +8; all: every piece to its end, one after
     # the other. The Planner counts and farms in the same order
