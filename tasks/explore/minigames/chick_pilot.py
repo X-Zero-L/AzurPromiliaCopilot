@@ -29,6 +29,8 @@ OFF, HOLDS, OLD = .8, .5, .97
 # Metres to a corner of the way at which she turns, on the ground and in the air, and to the end of it at which she is
 # there
 CORNER, TURN, THERE = .5, .25, .45
+# Metres to a take-off at which a picture shows her there, when a lift beside it went wrong
+AT = .7
 # Metres a second between hers in the air and on the ground
 FLYING = 4.
 # Seconds the pushes are kept: longer than a picture and the delay
@@ -247,6 +249,8 @@ class Pilot:
         self.tries = [0] * len(planner.seeds)
         # Plans without a way to anything while a seed was left
         self.blocked = [0] * len(planner.seeds)
+        # Where she took off and came up against something
+        self.bumped = []
         # Where and when something was in her way
         self.held = []
         # Of the speed she should have on the ground, look by look where she goes the way she was sent
@@ -616,6 +620,28 @@ class Pilot:
         ahead = x + (towards[0] - x) * .7 / gap, z + (towards[1] - z) * .7 / gap
         self.planner.ways.block(ahead, self.height, radius=.6)
 
+    def _arrive(self, spot):
+        """
+        A lift near there ended under a roof. The last metre to a take-off is timed by the clock: where something held
+        her she took off beside it, under the same roof again and again (20011 12-26, for the rest of the round).
+
+        Args:
+            spot: Of the take-off, as a corner of a way
+
+        Returns:
+            bool: If the pictures show her there. Else the straight way is taken to be blocked
+        """
+        for _ in range(3):
+            self.wait(self.motion.delay)
+            if math.dist(self.motion.place, spot[:2]) < AT:
+                return True
+            if not self.follow((spot,)):
+                return False
+        logger.info(f'T05 pl={self.spec.id}: does not get from {self.motion.place} to the take-off at {spot[:2]}')
+        self._block(spot)
+        self._loose(bearing(self.motion.place, spot[:2]))
+        return False
+
     def do(self, step):
         """
         Returns:
@@ -624,6 +650,9 @@ class Pilot:
         if step.how in ('run', 'glide'):
             return self.follow(step.points)
         if step.how == 'lift':
+            if any(math.dist(self.motion.place, p) < AROUND_HER for p in self.bumped) \
+                    and not self._arrive(step.points[0]):
+                return False
             self.wait(.15)
             seconds = LIFT_TIME
         else:
@@ -640,6 +669,8 @@ class Pilot:
             logger.info(f'T05 pl={self.spec.id}: feet {self.height:.1f} after the {step.how}, not {step.height:.1f}')
             if step.how == 'fold':
                 self.planner.missed(self.motion.place, step.points[0][:2])
+            else:
+                self.bumped.append(self.motion.place)
             return False
         return True
 
@@ -732,8 +763,7 @@ class Pilot:
             for q in range(self.total):
                 self.blocked[q] += self.left >> q & 1
             # What was blocked may have been a mistake, and so may the floor she is thought to be on
-            if self.planner.ways.changed:
-                self.planner.ways.unblock()
+            self.planner.reopen()
             self.feet.search(self.motion.place)
             self._loose(0., up=True)
             return None

@@ -41,7 +41,7 @@ MOVES = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)]
 class Step:
     """
     `how`: run, lift, glide, fold. `points`: (x, z, feet, lowest, highest) of the corners, the last two of the floor
-    since the corner before, or where she folds her leaves. `height`: of her feet at its end
+    since the corner before, or where she takes off or folds her leaves. `height`: of her feet at its end
     """
     how: str
     points: tuple
@@ -596,6 +596,17 @@ class Planner:
             self.lost |= (np.hypot(*np.subtract(cells, np.reshape(point, (2, 1, 1)))) < radius).ravel()
         self.ways.forget_moves()
 
+    def reopen(self):
+        """
+        No way is left: what was blocked and where she missed a landing may be tried again. To the last seed of 20010
+        leads one landing, and once she had slipped off it she went up and down for the rest of the round.
+        """
+        if self.ways.changed:
+            self.ways.unblock()
+        if self.lost.any():
+            self.lost[:] = False
+            self.ways.forget_moves()
+
     @staticmethod
     def _over(node):
         return node[1], node[2] * LEVEL
@@ -941,6 +952,9 @@ class Planner:
                 points = tuple((*place(c), height, height, height) for c, _ in cells)
             elif how == 'fold':
                 points = (*place(at), height, height, height),
+            elif how == 'lift':
+                floor = self.height(at)
+                points = (*place(self.cell(at)), floor, floor, floor),
             if not points and how in ('run', 'glide'):
                 if out:
                     out[-1] = out[-1][0], out[-1][1] | took
