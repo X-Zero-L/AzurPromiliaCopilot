@@ -99,6 +99,16 @@ def test_only_an_attacker_read_there_just_before_lends_its_name(monkeypatch):
     assert look(1.8, (530, 300)) == [SPECIAL]
 
 
+def test_nothing_is_lent_to_a_plate_with_something_above_it(monkeypatch, word):
+    # It may be a 闪光 kibo of the attackers' own species that came to where one of them was
+    ui, reader, look = _reader(monkeypatch, ['柔风鹰'] * 3)
+    assert look(0., (500, 300)) == [ATTACKER]
+    word[0] = 'word'
+    assert look(.3, (510, 300)) == [UNKNOWN]
+    word[0] = ''
+    assert look(.6, (515, 300)) == [ATTACKER]
+
+
 def test_a_plain_name_below_the_word_special(monkeypatch, word):
     ui, reader, look = _reader(monkeypatch, ['柔风鹰', '柔风鹰', '小岩蹄', '小岩蹄', '小岩蹄', '小岩'])
     word[0] = 'word'
@@ -212,8 +222,10 @@ def _at(x, kind):
 
 @pytest.mark.parametrize('kinds, bars, turn', [
     ([], [], None),
-    ([_at(600, ORDINARY)], [], None),
-    # Nothing known to strike, or the unread plate stands where the strike would go
+    # The name of another species is no permission, a 闪光 one has it too
+    ([_at(600, ORDINARY)], [], 0.),
+    ([_at(200, ORDINARY)], [_bar(700)], None),
+    # Nothing known to strike, or the plate stands where the strike would go
     ([_at(600, UNKNOWN)], [], 0.),
     ([_at(600, UNKNOWN)], [_bar(640)], 0.),
     # The attacker is clear of it
@@ -222,5 +234,5 @@ def _at(x, kind):
     ([_at(600, UNKNOWN)], [_bar(640), _bar(1000, 40)], pytest.approx(28.)),
     ([_at(600, UNKNOWN), _at(280, ATTACKER)], [], None),
 ])
-def test_no_strike_towards_an_unread_plate(kinds, bars, turn):
+def test_no_strike_towards_the_plate_of_another_kibo(kinds, bars, turn):
     assert scarecrow._hold_strike(None, kinds, bars) == turn
