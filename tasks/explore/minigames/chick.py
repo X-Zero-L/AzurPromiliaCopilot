@@ -275,7 +275,7 @@ def _start(ui, total):
 
     started = False
     previous = None
-    reply_seen = False
+    reply_seen = said = False
     timeout = Timer(45.0)
     accepted = False
     for _ in ui.loop(skip_first=False, timeout=timeout):
@@ -318,6 +318,11 @@ def _start(ui, total):
                 reply_seen = True
             else:
                 reply_seen = False
+                if accept and decline and not said:
+                    # Where the third one stands tells what it is
+                    said = True
+                    found = [(r.ocr_text, tuple(map(int, r.box))) for r in rows]
+                    logger.info(f'T05: not only the two answers: {found}')
                 if not rows:
                     ui.click_interval(STORY_SCENE_LINE, interval=1.8)
             continue

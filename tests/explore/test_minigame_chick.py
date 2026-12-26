@@ -277,7 +277,11 @@ def test_the_decline_bubble_never_counts_as_an_extra_choice_or_a_tap(monkeypatch
             BoxedResult((906, 443, 926, 461) if bad == 'offset' else (841, 400, 862, 417),
                         '买' if bad == 'third' else '电', .70)]
     monkeypatch.setattr(chick.OCR_REPLIES, 'detect_and_ocr', lambda image: [rows[n] for n in order])
+    told = []
+    monkeypatch.setattr(chick.logger, 'info', told.append)
     assert not chick._start(ui, total)
+    # What is in the way is in the log once, with its place
+    assert [str(rows[2].box) in t for t in told] == ([True] if bad in ('third', 'offset') else [])
     if bad is None:
         assert ui.click_interval.call_count == 1
         assert ui.click_interval.call_args.args[0].area == rows[0].box
