@@ -587,11 +587,13 @@ class Planner:
             self.edges[y] = np.any([np.abs(np.roll(floors, move, (0, 1)) - floors) > 1. for move in MOVES], 0).ravel()
         return self.edges[y][cell]
 
-    def missed(self, *points):
-        """She folded her leaves there and came down on another floor: not there again in this round."""
+    def missed(self, *points, radius=.4):
+        """
+        She folded her leaves there and came down on another floor, or was shut in there: not there again in this round.
+        """
         cells = self.field.place(np.indices((self.field.rows, self.field.columns)))
         for point in points:
-            self.lost |= (np.hypot(*np.subtract(cells, np.reshape(point, (2, 1, 1)))) < .4).ravel()
+            self.lost |= (np.hypot(*np.subtract(cells, np.reshape(point, (2, 1, 1)))) < radius).ravel()
         self.ways.forget_moves()
 
     @staticmethod

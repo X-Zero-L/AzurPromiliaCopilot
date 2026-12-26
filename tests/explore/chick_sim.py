@@ -45,6 +45,9 @@ class Chick:
         self.now = 0.
         self.x, self.z = start
         self.node = self.ways.node(start, .5)
+        if self.node is None:
+            # Beside a wall that is a little thinner than in the data
+            self.node = planner.start(start, .5)[1]
         self.y = self.ways.height(self.node)
         self.level, self.up = None, 0.
         self.stick = self.wish = (0., 0.)
@@ -218,15 +221,22 @@ def beside(plan, point, seed):
     return point
 
 
-def play(plan, spec, plan_time=0., screen=Screen, wrong=(), **kwargs):
+def shut_in(x, z, foot=0.):
+    """Things all round a place: she goes nowhere on foot, over them she is free"""
+    around = [math.radians(a) for a in range(0, 360, 40)]
+    return [(x + .75 * math.sin(a), z + .75 * math.cos(a), .72, foot) for a in around]
+
+
+def play(plan, spec, plan_time=0., screen=Screen, wrong=(), start=None, **kwargs):
     """
     Args:
         wrong: See mix_up
+        start: Where she stands when the round begins, beside who was talked to if not given
 
     Returns:
         tuple[int, float, Chick]: Seeds, seconds, the round
     """
-    chick = Chick(plan, beside(plan, spec.pos[:2], kwargs.get('seed', 0)), **kwargs)
+    chick = Chick(plan, start or beside(plan, spec.pos[:2], kwargs.get('seed', 0)), **kwargs)
     ui = screen(chick)
     ui.plane = spec.plane
 

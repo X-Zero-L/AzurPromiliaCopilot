@@ -43,6 +43,10 @@ HELD = 1.
 AROUND = 4
 # Seconds aside and forward again where something is in the way: around most things without a new plan
 ASIDE, AGAIN = .25, .3
+# Metres she got at most from where something held her first, when it held her to the sides too: free she goes 1.4 m
+SHUT = .6
+# Metres around such a place that no way leads to any more
+AROUND_HER = 1.5
 # Seconds the counter may be late, and metres to a seed that will count
 LATE, NEAR = 1.2, .9
 # Times she was at a seed that did not count until another one may have been crossed out for it, metres beside her way
@@ -463,9 +467,12 @@ class Pilot:
         speed, corner = (GLIDE, TURN) if self.flying else (RUN, CORNER)
         since, furthest, best = self.clock(), 0, math.inf
         n = m = tried = 0
+        stood, roamed = None, 0.
         self.beside = None
         while True:
             now = self.clock()
+            if stood:
+                roamed = max(roamed, math.dist(stood, self.motion.place))
             here = self.motion.at(now + self.motion.delay)
             if m > n:
                 # The corners she was sent round already
@@ -493,6 +500,7 @@ class Pilot:
                 since, furthest, best = self.clock(), n, gap
             elif self.clock() - since > HELD + self.motion.delay:
                 tried += 1
+                stood = stood or self.motion.place
                 # Not the corner she would be at by now, but the one ahead of where she is
                 n = m = self._ahead(self.motion.place, points, max(n - AROUND, 0), n)
                 logger.info(f'T05 pl={self.spec.id}: held at {self.motion.place} on the way to {points[n]}, {tried}')
@@ -505,7 +513,12 @@ class Pilot:
                     continue
                 self.stop()
                 self._block(points[n])
-                self._loose(ahead)
+                shut = tried > 2 and roamed < SHUT and not self.flying
+                if shut:
+                    # Else she comes down again right there: the shortest way from the air
+                    self.planner.ways.block(self.motion.place, self.height, radius=AROUND_HER)
+                    self.planner.missed(self.motion.place, radius=AROUND_HER)
+                self._loose(ahead, shut=shut)
                 return False
             real = self.motion.speed()
             if real is not None and (real > FLYING + .4 and self.flying):
@@ -564,20 +577,22 @@ class Pilot:
                 return False
         return True
 
-    def _loose(self, angle, up=False):
+    def _loose(self, angle, up=False, shut=False):
         """
         Held again at the same place: away from there, another side each time, and up in between.
 
         Args:
             angle: Where she was pushed
             up: If no way leads out on foot: up at once
+            shut: If she went to no side at all: up before the next try on foot. 20010 12-26: for a minute she was held
+                in every direction right where the round began
         """
         now, place = self.clock(), self.motion.place
         self.held = [*(h for h in self.held if now - h[1] < 60 and math.dist(h[0], place) < 1.5), (place, now)]
         again = len(self.held) - 1
-        if not again:
+        if not again and not shut:
             return
-        if up or again % 2 == 0:
+        if up or shut or again % 2 == 0:
             self.tap()
             self.wait(LIFT_TIME)
             return

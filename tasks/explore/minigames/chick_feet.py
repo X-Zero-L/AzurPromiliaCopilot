@@ -92,8 +92,10 @@ class Feet:
             here, roof, _ = self._look(self.place, self.high)
             here = np.where(free, floors, here)
             if self.flying:
-                up = np.minimum(np.minimum(self.high + RISE * seconds / steps, self.top), roof - BODY)
-                self.high = np.maximum(up, np.minimum(here, self.high))
+                # Where the data has no floor it knows no roof either (20010 12-26: beside a wall at the start)
+                up = np.minimum(np.minimum(self.high + RISE * seconds / steps, self.top),
+                                np.where(here > -90, roof - BODY, np.inf))
+                self.high = np.where(here > -90, np.maximum(up, np.minimum(here, self.high)), up)
             else:
                 down = np.maximum(here, self.high - FALL * seconds / steps)
                 self.high = np.where(here > -90, np.where(here < self.high - .3, down, here), self.high)

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from tests.explore.chick_sim import Screen, play
+from tests.explore.chick_sim import Screen, play, shut_in
 from tasks.explore.minigames import chick, chick_field
 from tasks.explore.minigames.chick_feet import Feet
 from tasks.explore.minigames.chick_field import CELL, NONE, Field
@@ -108,6 +108,28 @@ def test_things_in_the_way_that_are_not_in_the_data(plan):
     for seed in range(3):
         got, _, chick = play(plan, SPEC, seed=seed, things=[(2., 0., .6), (6., 1.5, .5)])
         assert got == len(SEEDS), (seed, chick.left)
+
+
+def test_she_flies_off_where_the_round_begins_in_a_corner_she_can_not_leave_on_foot():
+    # 20010 12-26 09:58: beside a wall, where the data has no floor. A minute on foot, then 28 times the flight button
+    # with "no way", for her feet were taken to be 99 m under the ground from the first one on: 0 of 26
+    plan = Planner(course(wall=lambda x, z: (x < -.1) & (x > -1.) & (abs(z) < 3)), SEEDS)
+    plan.first((0., 0.))
+    start = -.2, 0.
+    assert plan.ways.node(start, .5) is None
+    for seed in range(3):
+        got, seconds, chick = play(plan, SPEC, seed=seed, start=start, things=shut_in(*start))
+        assert got == len(SEEDS), (seed, chick.left)
+        assert chick.taps[0] < 15 and seconds < 75
+
+
+@pytest.mark.parametrize('seed', range(4))
+def test_she_does_not_come_down_where_she_was_shut_in(plan, seed):
+    # The shortest way from the air goes back down right there: 20011 in the simulator, up and down to the end
+    start = 0., .5
+    got, seconds, chick = play(plan, SPEC, seed=seed, start=start, things=shut_in(*start))
+    assert got == len(SEEDS), chick.left
+    assert seconds < 60 and all(math.dist(t[1:3], start) > .8 for t in chick.track if t[0] > chick.taps[0] + 8)
 
 
 @pytest.mark.parametrize('wrong', ((3,), (2, 3)))
@@ -405,7 +427,7 @@ def test_what_holds_her_is_ahead_of_where_she_is(plan):
         pilot.motion.fix((0., 1.5), track.now - .1)
 
     pilot.look = look
-    pilot._block, pilot._loose = blocked.append, lambda *args: None
+    pilot._block, pilot._loose = blocked.append, lambda *args, **kwargs: None
     pilot.motion.fix((0., 0.), 0.)
     pilot.took = .3
     assert not pilot.follow(points)
@@ -593,6 +615,16 @@ def test_the_flight_button_lifts_her_and_a_roof_stops_her():
     feet.begin((0., 0.), 0.)
     feet.tap(True)
     assert _went(feet, [(0., 0.)] * 9)[0] == pytest.approx(3.8)
+
+
+def test_the_flight_button_lifts_her_where_the_data_has_no_floor():
+    plan = Planner(course(wall=lambda x, z: (x < -.1) & (x > -1.) & (abs(z) < 3)), SEEDS)
+    feet = Feet(plan.ways, 7.)
+    feet.begin((-.5, 0.), .3)
+    assert _went(feet, [(-.5, 0.)] * 3)[0] == pytest.approx(.3)
+    feet.tap(True)
+    assert _went(feet, [(-.5, 0.)] * 9)[0] == pytest.approx(7.3)
+    assert plan.start((-.5, 0.), feet.height()[0], flying=True)[0] == 'air'
 
 
 COURSES = {s.id: s for s in minigame_specs(types=[5]) if len(s.objects_by_tag('zz')) > 1}
