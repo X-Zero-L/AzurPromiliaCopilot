@@ -40,6 +40,7 @@ from tasks.explore.minigames.camp_catch import (
 from tasks.explore.minigames.camp_labels import CONFIRMED, EMPTY, CampLabels
 from tasks.explore.minigames.camp_roster import camp_roster
 from tasks.explore.minigames.data import minigame_spec
+from tasks.map.control.camera_drag import TURN_SECONDS
 from tasks.map.resource.const import CAMERA_FOCAL
 from tasks.map.resource.resource import angle_diff, bearing
 from tasks.map.route.objects import load_objects
@@ -51,8 +52,6 @@ BOUT_SECONDS = 90.
 # Camera steps of the look for guards out of view, degrees, and how many
 LOOK_STEP = 84.
 LOOK_STEPS = 6
-# Seconds the view takes to turn when the map can not tell that it is there
-TURN_SECONDS = 1.2
 # Before a provoke the nearest guard's tag must be this tall, px, reached by up to CLOSE_STEPS runs of CLOSE_PULSE s,
 # each followed by a reading of up to CLOSE_READ s. PL20288: 14-20 px out of reach, 30-35 px beside the character
 PROVOKE_TAG = 24

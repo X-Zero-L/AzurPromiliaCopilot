@@ -22,6 +22,8 @@ from tasks.kibo.plate import guard_levels, guard_plates
 from tasks.kibo.shiny import PROOF_ORDINARY, WORD_SECONDS, enemy_proof, plate_word, unproven_strict
 from tasks.map.control.camera_drag import TURN_SECONDS
 from tasks.map.control.lockon import FIGHT_LOCKON, is_lockon_active, lock_star
+from tasks.map.route.ground import floor_ahead
+from tasks.map.route.navmesh import load_navmesh
 from tasks.stroll.census import special_kibo_near
 
 # The skill cluster, the same on the world HUD and the dungeon HUD
@@ -72,6 +74,12 @@ KIBO_QUIET = 20.
 LOCK_SECONDS = 1.2
 # The same in a fight that only the COMBO counter or native auto battle shows, no HP bar: nothing is pressed
 KIBO_QUIET_FIGHT = 5.
+# A run over open ground to where an enemy may be: metres a second, metres kept to the end of the floor (she runs on for
+# a moment and her place is a metre off), the shortest one worth it, and seconds to find her place on the map before it
+SEARCH_RUN = 6.
+SEARCH_STOP = 1.5
+SEARCH_SHORTEST = .5
+SEARCH_FIX_SECONDS = 5.
 # A run away from a kibo, seconds; after this many runs the fight is left to it ('avoid')
 KIBO_AWAY_RUN = 2.5
 # The same for star-link mode that does not open: out of the reach of what hits her, not out of sight of the kibo
@@ -371,6 +379,17 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
             bool: If she turned or walked to an enemy she saw, for another look first
         """
         return False
+
+    def field_search_walk(self, dx, dy, duration):
+        """
+        Nothing fights on screen: a short run to where an enemy may be
+
+        Args:
+            dx (int): -1 to 1, right on the screen
+            dy (int): -1 to 1, down on the screen, negative is forward
+            duration (float): Seconds
+        """
+        self.joystick_hold(dx=dx * JOYSTICK_RADIUS, dy=dy * JOYSTICK_RADIUS, duration=duration)
 
     def field_look_on(self):
         """
@@ -1264,7 +1283,7 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
                 dx, dy, duration = WALK_SPIRAL[holds]
                 holds += 1
                 self.device.stuck_record_clear()
-                self.joystick_hold(dx=dx * JOYSTICK_RADIUS, dy=dy * JOYSTICK_RADIUS, duration=min(duration, 2.5))
+                self.field_search_walk(dx, dy, min(duration, 2.5))
                 locked = False
                 engage = Timer(3.5 + LOCK_SECONDS if provoke else 6, count=2 if provoke else 3).start()
                 continue
@@ -1327,6 +1346,41 @@ class FieldWorldGuard:
             bool: If the census of the big map can be asked here, field_special_kibo() knows of none without a place
         """
         return bool(self.minimap.plane) and self.minimap.position is not None
+
+    def field_search_walk(self, dx, dy, duration):
+        """
+        The open world has cliffs and water: no further than the map shows floor, and not at all while it does not know
+        her place, however slow the host is. JP 12-26 18:25 PL10307: the map had just lost her, the second of these
+        runs went down the cliff beside the camp.
+        """
+        mesh = load_navmesh(self.minimap.plane) if self.minimap.plane else None
+        if mesh is None or mesh.vertex_y is None or mesh.tags is None:
+            super().field_search_walk(dx, dy, duration)
+            return
+        fix = self.field_search_fix()
+        if fix is None:
+            logger.info('Her place on the map is not known, she does not run to look for an enemy')
+            return
+        heading = (fix.camera + math.degrees(math.atan2(dx, -dy))) % 360
+        height = self.nav_height_here(fix.position)
+        free = floor_ahead(mesh, fix.position, heading, SEARCH_RUN * duration + SEARCH_STOP, height=height)
+        seconds = (free - SEARCH_STOP) / SEARCH_RUN
+        if seconds < SEARCH_SHORTEST:
+            logger.info(f'Floor for only {free:.1f} m at {heading:.0f}° from {fix.position}, no run there')
+            return
+        self.joystick.camera = fix.camera
+        super().field_search_walk(dx, dy, min(duration, seconds))
+
+    def field_search_fix(self):
+        """
+        Returns:
+            Fix | None: Her place and view read now, None if the map does not find her
+        """
+        for _ in self.loop(skip_first=False, timeout=Timer(SEARCH_FIX_SECONDS, count=5)):
+            fix = self.minimap.update(self.device.image, rotation=False)
+            if fix.local and fix.position is not None and fix.camera is not None:
+                return fix
+        return None
 
     def field_look_behind(self):
         """

@@ -12,6 +12,7 @@ from module.config.config import Config
 from tasks.combat.boss_catch import BossBar
 from tasks.combat.field import (
     KIBO_AWAY_TRIES, KIBO_QUIET, KIBO_QUIET_FIGHT, KIBO_RING_CENTER, KIBO_RING_RADIUS, FieldCombat, ring_fill)
+from tasks.combat.state import JOYSTICK_RADIUS
 from tests.sim import SimDevice
 
 
@@ -690,6 +691,43 @@ class TestWorldGuard:
         assert guard.field_special_kibo()[0] == 'special_kibo'
         assert updated == [False]
 
+
+    @pytest.mark.parametrize('camera, looks, seconds', [
+        # Over the meadow, down the cliff beside the camp (JP 12-26 18:25), found on the third picture, not found
+        (223., 1, 2.5), (313., 1, None), (223., 3, 2.5), (223., 99, None)])
+    def test_no_run_where_the_floor_ends_or_the_map_lost_her(self, monkeypatch, camera, looks, seconds):
+        from types import SimpleNamespace
+
+        from tasks.combat.field import FieldCombat, FieldWorldGuard
+
+        class World(FieldWorldGuard, FieldCombat):
+            def __init__(self):
+                self.runs, self.seen = [], 0
+                self.device = SimpleNamespace(image=None)
+                self.joystick = SimpleNamespace(camera=0.)
+                self.minimap = SimpleNamespace(plane=100000, update=self.update)
+
+            def update(self, image, rotation=True):
+                self.seen += 1
+                lost = self.seen < looks
+                return SimpleNamespace(local=not lost, position=(158.5, -484.6), camera=None if lost else camera)
+
+            def loop(self, skip_first=True, timeout=None):
+                yield from range(8)
+
+            def nav_height_here(self, position):
+                return 189.6
+
+            def joystick_hold(self, dx, dy, duration=2.):
+                self.runs.append((self.joystick.camera, dx, dy, duration))
+
+        world = World()
+        world.field_search_walk(0, -1, 2.5)
+        assert world.runs == ([(camera, 0, -JOYSTICK_RADIUS, seconds)] if seconds else [])
+        # Where there is no map of the ground it is as before
+        world.minimap.plane, world.runs = None, []
+        world.field_search_walk(1, 0, 2.5)
+        assert [run[1:] for run in world.runs] == [(JOYSTICK_RADIUS, 0, 2.5)]
 
 
 def no_kibo():
