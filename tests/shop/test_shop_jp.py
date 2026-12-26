@@ -7,6 +7,8 @@ def test_limit_lines_in_jp():
     # 限时 of a badge or a tab
     assert parse_limit('期間限定') == ('', -1)
     assert parse_limit('購入制限（通算）：1/1') == ('permanent', 1)
+    # as it comes from the OCR: the brackets are half-width then (日渡尘影, JP 12-23)
+    assert parse_limit('購入制限(通算):1/1') == ('permanent', 1)
     assert parse_limit('今週の購入制限：1/2') == ('weekly', 1)
     assert parse_limit('毎月購入制限：2/2') == ('monthly', 2)
     assert parse_limit('本日の購入制限：4') == ('daily', 4)
