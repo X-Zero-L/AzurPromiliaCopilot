@@ -90,6 +90,20 @@ def test_the_longer_way_is_known_to_the_rest_of_a_group():
     assert not way.left and sum(s.how == 'lift' for s, _ in plan.steps(way)) == 2
 
 
+def test_out_of_a_deep_yard_it_takes_two_floors_more():
+    # From -12 one flight ends on the floor at -6, one from there on the ground, and the seed takes a third
+    field = course()
+    x, z = field.place(np.indices((field.rows, field.columns)))
+    field.floors[(abs(x + 8) < 7) & (abs(z) < 3), 0] = -6.
+    field.floors[(abs(x + 12) < 3) & (abs(z) < 3), 0] = -12.
+    plan = Planner(field, [(4., 0., 7.6), (-5., 0., 1.6)])
+    start = plan.start((-13., 0.), -12.)
+    assert not plan.search(start, 0b01, beam=60).steps
+    way = plan.beyond(start, 0b01)
+    assert not way.left and sum(s.how == 'lift' for s, _ in plan.steps(way)) == 3
+    assert plan.beyond(start, 0) is None
+
+
 def test_the_way_keeps_off_a_hole_she_does_not_come_out_of_on_foot():
     field = course()
     rows, columns = np.indices((field.rows, field.columns))
@@ -184,6 +198,7 @@ def _without_ways(seeds, never=0):
         return search(node, left, **kwargs) if ways[0] else None
 
     pilot.planner.search = searched
+    pilot.planner.beyond = lambda node, left: None
     pilot.wait = lambda seconds: None
     pilot._loose = lambda *args, **kwargs: None
     pilot.feet.search = lambda place: None

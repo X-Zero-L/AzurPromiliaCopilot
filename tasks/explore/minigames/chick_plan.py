@@ -5,6 +5,7 @@ The chick runs, falls off every edge unhurt, and the flight button spreads her l
 the place she stood on and stays there, slowly to be steered. The second tap folds them, she drops. So half of the seeds
 stand on roofs or in the air, three above each other where the game wants her to take off.
 """
+import heapq
 import math
 from dataclasses import dataclass
 from functools import lru_cache
@@ -410,6 +411,8 @@ LEAVE = 6.
 TIGHT, EDGE = 1.5, 4.
 # Every how many cells she may take off
 COARSE = 3
+# Floors looked at for a way over more than one of them
+BEYOND = 12
 # What the kept hops were made with, and the mark for no way
 MOVED = RUN, GLIDE, LIFT, LIFT_TIME, DROP, LAND, REACH, CLOSE, PIT, TIGHT
 NEVER = 65535
@@ -1003,6 +1006,39 @@ class Planner:
                     if (n, new.time) < (best.left.bit_count(), best.time):
                         best = new
         return best
+
+    def beyond(self, node, left):
+        """
+        When `search` finds no way: over as many floors as it takes to the first of the seeds. A search knows of one
+        flight more than a seed needs, and out of the yard below the last but one of 20010 it takes two.
+
+        Args:
+            node: See `search`
+            left (int): Bits of the seeds that are still there
+
+        Returns:
+            Way | None: That ends at one of them
+        """
+        ways, seen, count = [(0., 0, Way(0., node, left))], set(), 0
+        while ways and len(seen) < BEYOND:
+            _, _, way = heapq.heappop(ways)
+            if way.left != left:
+                return way
+            if way.node in seen:
+                continue
+            seen.add(way.node)
+            moves = [m for m in self._moves(way.node) if m.seeds & left]
+            if way.node[0] == 'ground':
+                moves += [m for m in (self._hop(way.node[1], g) for g in range(len(self.groups))) if m is not None]
+            elif (down := self._fold(*self._over(way.node))) is not None:
+                cell = way.node[1]
+                moves.append(Move(down[1], ('ground', down[0]), down[2],
+                                  (('fold', cell, cell, self.height(down[0])),)))
+            for move in moves:
+                count += 1
+                on = way.go(move)
+                heapq.heappush(ways, (on.time, count, on))
+        return None
 
 
 @lru_cache(maxsize=1)

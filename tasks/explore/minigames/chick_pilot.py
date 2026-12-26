@@ -752,6 +752,8 @@ class Pilot:
             # The two best of each step end where she does not come out any more (20010, the last but one)
             way = min(way, self.planner.search(node, left, beam=WIDE, aloft=begun - self.up),
                       key=lambda w: (w.left.bit_count(), w.time))
+        if node is not None and (way is None or not way.steps):
+            way = self.planner.beyond(node, left)
         if way is None or not way.steps:
             logger.warning(f'T05 pl={self.spec.id}: no way from {self.motion.place}, feet {self.height:.1f}')
             if not self.left & ~self.planner.never:
