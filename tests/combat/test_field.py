@@ -10,7 +10,7 @@ from alasio.testing.screenshot import image
 from module.config.config import Config
 
 from assets.combat.state.asset import COMBAT_EXIT
-from tasks.combat.boss_catch import BossBar
+from tasks.combat.boss_catch import BossBar, boss_bar
 from tasks.combat.field import (
     KIBO_AWAY_TRIES, KIBO_QUIET, KIBO_QUIET_FIGHT, KIBO_RING_CENTER, KIBO_RING_RADIUS, FieldCombat, ring_fill)
 from tasks.combat.state import JOYSTICK_RADIUS
@@ -270,6 +270,19 @@ class TestKiboFight:
         assert [kind for kind, *_ in main.inputs] == ['hold'] * KIBO_AWAY_TRIES
         # Away from a plate left of the middle: to the right and back
         assert all(dx > 0 and dy > 0 for _, dx, dy in main.inputs)
+
+    def test_boss_level_is_no_plate(self, clock):
+        # Before the first hit the whole screen is looked at, and the 「Lv.」 left of the HP bar of an elite read as the
+        # plate of a kibo (live 12-26: ten times in one fight, the strikes stopped each time)
+        for name in ('combat/field_elite', 'combat/windup_fire_burst', 'combat/windup_fire_fur2', 'combat/hp_blue'):
+            assert field(clock, frame(name)).field_plates_shown() == [], name
+        # A plate elsewhere counts as before, and without that bar the text may be one
+        screen = frame('combat/field_elite').copy()
+        screen[300:400, 440:600] = frame('kibo/plate_world_night')[300:400, 440:600]
+        assert len(field(clock, screen).field_plates_shown()) == 1
+        screen = frame('combat/field_elite').copy()
+        screen[40:62, 445:840] = 90
+        assert boss_bar(screen) is None and len(field(clock, screen).field_plates_shown()) == 1
 
     def test_special_kibo(self, clock):
         # A special kibo known near: no input of the fight at all, straight back, then left

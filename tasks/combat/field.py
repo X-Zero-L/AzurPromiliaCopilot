@@ -68,6 +68,9 @@ KIBO_PLATE_PERSIST_PX = 160
 # Before a fight is started (field_fight(provoke=True)) the 「Lv.」 of a plate is looked for all over the screen,
 # between the buttons too: lock-on takes a kibo from there as well
 KIBO_START_AREA = (0, 20, 1280, 680)
+# The 「Lv.64」 left of the HP bar of a boss is found by that too, as a plate with its icon here (3 px off at most on four
+# pictures of collection/combat, the same place ten times live), and how far off it still counts as that
+BOSS_LEVEL, BOSS_LEVEL_OFF = (429, 48), 8
 # Seconds after a kibo plate was seen in which no fight is started, longer than field_fight() looks for one: a kibo that
 # is out of the picture on one look is still there (live 12-23: 5 looks with 木兜兜, one without, 3 attack presses)
 KIBO_QUIET = 20.
@@ -155,6 +158,17 @@ def ring_fill(image, center, radius, threshold=190):
 
 # Results of field_fight() after which nothing may be cast here either: a kibo that must not be hit is still near
 FIELD_REFUSED = frozenset({'unproven', 'avoid', 'shiny', 'shiny_starlink'})
+
+
+def is_boss_level(plate):
+    """
+    Args:
+        plate (KiboPlate): Of guard_levels(), on a picture with the HP bar of a boss
+
+    Returns:
+        bool: If it is no plate but the level of that boss
+    """
+    return bool(plate.level) and math.dist(plate.icon, BOSS_LEVEL) <= BOSS_LEVEL_OFF
 
 
 class FieldCombat(CombatState, CombatTeam, CombatController):
@@ -298,7 +312,10 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
             and not (mx1 <= plate.icon[0] <= mx2 and my1 <= plate.icon[1] <= my2)
         ]
         if starting:
-            plates += guard_levels(self.device.image, area=KIBO_START_AREA, known=plates)
+            levels = guard_levels(self.device.image, area=KIBO_START_AREA, known=plates)
+            if any(is_boss_level(plate) for plate in levels) and boss_bar(self.device.image) is not None:
+                levels = [plate for plate in levels if not is_boss_level(plate)]
+            plates += levels
         return plates
 
     def field_start(self, plates, locked):
