@@ -57,6 +57,9 @@ DISTANCE_SLACK = 3
 DISTANCE_SPEED = 9
 DISTANCE_SECONDS = 2
 DISTANCE_AGREE = 4
+# Seconds a number that is the begin of a longer one read before does not count as the first distance: 12-26, 10402,
+# 90 and then four times 9 of a held marker, 91 as soon as the view turned
+DISTANCE_CUT = 8
 # On the way of a stage: seconds she runs on with the marker out of view, degrees off the
 # middle from which the view turns to it on the run, metres of the way and seconds: less in that time with the metres on
 # the marker unchanged is stuck, times that is tried before the walk goes straight at the marker
@@ -77,8 +80,14 @@ ROUTE_FALLS = 3
 FALLS_TIME = 2
 # Metres from the place before, on the way from the start again, where the way to the next one begins
 ROUTE_PASSED = 8
-# Seconds straight at the marker after a way was given up, then the way is tried again from there
+# Seconds straight at the marker after a way was given up, then the way is tried again from there. Twice as long each
+# time, so that the ways round a rock get their turn, and at most
 ROUTE_AGAIN = 15
+ROUTE_AGAIN_MOST = 60
+# Metres straight at the marker into a corner from which she runs back before that, and seconds at most: the ways begin
+# round the place before, and out of a pocket beside them none is found
+ROUTE_OUT = 8
+ROUTE_OUT_SECONDS = 8.
 # Metres nearer to a place than ever on the way there that count as getting on in the fight, and seconds of the fight
 # after which neither they nor a fall do: with FIGHT_STALL a fight without damage is left after 12 minutes at the latest
 ROUTE_ON = 15
@@ -226,6 +235,18 @@ class DistanceReader:
         self.time = 0.
         self.other = 0
         self.count = 0
+        # The longest number before the first value, and when it was read
+        self.long = 0
+        self.long_time = 0.
+
+    def _is_cut(self, value, now):
+        """
+        Returns:
+            bool: If a first value may be a longer one with its last digits missed
+        """
+        if value >= self.long:
+            self.long, self.long_time = value, now
+        return value < self.long and str(self.long).startswith(str(value)) and now - self.long_time < DISTANCE_CUT
 
     def read(self, value):
         """
@@ -237,6 +258,8 @@ class DistanceReader:
         """
         now = time.time()
         if not 0 < value <= DISTANCE_MOST:
+            return 0
+        if not self.value and self._is_cut(value, now):
             return 0
         reach = DISTANCE_SLACK + DISTANCE_SPEED * min(now - self.time, DISTANCE_SECONDS)
         if not self.value or abs(value - self.value) > reach:
@@ -290,8 +313,16 @@ class ApproachWalk:
     _approach_falls = 0
     # Those of the whole fight
     _approach_fallen = 0
-    # When the way was given up
+    # When the way was given up, how often on this walk, and the place the marker is on by the metres
     _approach_left = 0.
+    _approach_given = 0
+    _approach_place = 0
+    # Metres on the marker when she went straight at it, 0 after the way back, and the ways round tried until then
+    _approach_off = 0
+    _approach_tried = 0
+    # The place and the metres before this way began, and if she took a step on it
+    _approach_before = (None, 0)
+    _approach_moved = False
     _approach_jumped = 0.
     # The least metres of the way to this place left so far, when the fight began
     _approach_least = 0.
@@ -357,6 +388,7 @@ class ApproachWalk:
         self._approach_above = 0
         self._approach_falls = 0
         self._approach_left = 0.
+        self._approach_given = 0
         self._approach_looked = 0.
         self._approach_gaps = []
         self._approach_walk.reset()
@@ -445,16 +477,18 @@ class ApproachWalk:
         logger.attr('Approach', f'({marker.point[0]:.0f}, {marker.point[1]:.0f}), {distance or "?"}m'
                                 f'{" held" if held else ""}')
         if distance:
-            if self._approach_left and now - self._approach_left > ROUTE_AGAIN:
-                # The same place still, wherever she is by now
-                self._approach_distance = distance
-                self._approach_begin_way(distance)
+            if self._approach_left and now - self._approach_left > min(
+                    ROUTE_AGAIN * 2 ** max(self._approach_given - 1, 0), ROUTE_AGAIN_MOST):
+                if not held and self._approach_out(distance, view_bearing(target)):
+                    return True
+                self._approach_try_again(distance)
             elif self._approach_position is None:
                 self._approach_begin_way(distance)
             self._approach_distance = distance
         if self._approach_position and self._approach_route_step(target, held):
             return True
         self._approach_walk.step(target)
+        self._approach_moved = self._approach_moved or not held
         return True
 
     """
@@ -467,6 +501,8 @@ class ApproachWalk:
         """
         self._approach_position = False
         self._approach_left = 0.
+        self._approach_moved = False
+        self._approach_before = self._approach_way, self._approach_distance
         route = StageRoute.of(self.combat_dungeon) if self.combat_dungeon else None
         if route is None:
             return
@@ -480,22 +516,77 @@ class ApproachWalk:
         if self._approach_way >= len(route.places):
             logger.warning(f'More places than the {len(route.places)} of scene {route.scene}')
             return
-        position = StagePosition(route, self._approach_way, like=self._approach_like)
-        position.at = time.time() - frame_age(self, self._approach_last_look)
-        # The walk before may have ended on the run, and the spots ran on with it: 12-25, 10402, 29 m while she stood
-        # for 7 s, and a fall. She stands but for the first place, whose distance is read on the run: 4 m of 15
-        position.steer(0., 0., 0.)
-        self._approach_stick = (0., 0.)
-        # Round the last place, or anywhere: she may have been put back at the start of the stage
-        if not position.start(distance) and not position.start(distance, anywhere=True):
+        # Round the last place, or anywhere: she may have been put back at the start of the stage. Or it is the next
+        # place already and its distance was misread at first
+        position = self._approach_find(route, self._approach_way, distance, (False, True))
+        if position is None and self._approach_way + 1 < len(route.places):
+            position = self._approach_find(route, self._approach_way + 1, distance, (False,))
+            if position is not None:
+                self._approach_way += 1
+                self._approach_least = 0.
+        if position is None:
             logger.info(f'Place {self._approach_way + 1} of scene {route.scene}: no way known from {distance}m, '
                         f'straight at its marker')
+            self._approach_straight(distance)
             return
+        self._approach_stick = (0., 0.)
         logger.attr('StageRoute', f'scene {route.scene}, place {self._approach_way + 1} of {len(route.places)}, '
                                   f'{position}')
         self._approach_position = position
         self._approach_stuck = self._approach_falls = 0
         self._approach_still = None
+
+    def _approach_find(self, route, way, distance, anywhere):
+        """
+        Returns:
+            StagePosition | None: Where she may be on the way to the place, None if it is nowhere so far away
+        """
+        position = StagePosition(route, way, like=self._approach_like)
+        position.at = time.time() - frame_age(self, self._approach_last_look)
+        # The walk before may have ended on the run, and the spots ran on with it: 12-25, 10402, 29 m while she stood
+        # for 7 s, and a fall. She stands but for the first place, whose distance is read on the run: 4 m of 15
+        position.steer(0., 0., 0.)
+        return position if any(position.start(distance, anywhere=where) for where in anywhere) else None
+
+    def _approach_straight(self, distance):
+        self._approach_position = False
+        self._approach_left = time.time()
+        self._approach_given += 1
+        self._approach_off = distance
+        self._approach_tried = self._approach_walk.tries
+
+    def _approach_out(self, distance, bearing):
+        """
+        Returns:
+            bool: If she ran back out of the corner she went into straight at the marker
+        """
+        off, self._approach_off = self._approach_off, 0
+        if off < distance + ROUTE_OUT or self._approach_walk.tries == self._approach_tried:
+            return False
+        logger.info(f'Straight at the marker she got from {off}m to {distance}m, back out of there')
+        self.joystick.hold(bearing + 180, min((off - distance) / MotionModel.RUN_SPEED, ROUTE_OUT_SECONDS), run=True)
+        self._approach_walk.unsettle()
+        return True
+
+    def _approach_try_again(self, distance):
+        """
+        The way that was given up, from wherever she is by now. If that fails too the marker may be on the place after
+        it, or before: 12-26, 10402, its 91 m were read as 9, and she stood in a corner for 8.5 minutes on ways to the
+        place she came from
+        """
+        # begin_way() takes the same place, however far it is
+        self._approach_distance = distance
+        if self._approach_given < 2:
+            self._approach_place = self._approach_way
+        else:
+            place, count = self._approach_place, len(StageRoute.of(self.combat_dungeon).places)
+            others = [k for k in (place + 1, place, place - 1) if 0 <= k < count]
+            way = others[(self._approach_given - 2) % len(others)]
+            if way != self._approach_way:
+                logger.info(f'Place {self._approach_way + 1} was given up, the marker may be on place {way + 1}')
+                self._approach_way = way
+                self._approach_least = 0.
+        self._approach_begin_way(distance)
 
     def _approach_route_step(self, target, held):
         """
@@ -518,6 +609,15 @@ class ApproachWalk:
         bearing = None if held else position.above(target.point[0] - walk.centre[0], walk.centre[1] - target.point[1]
                                                    ) if above else view_bearing(target)
         metres, self._approach_metres = self._approach_metres, target.distance or self._approach_metres
+        self._approach_moved = self._approach_moved or running
+        if metres and target.distance > metres + ROUTE_FALL and not self._approach_moved:
+            logger.warning(f'She did not move, {metres}m was misread: {target.distance}m')
+            joystick.release()
+            self._approach_way, self._approach_distance = self._approach_before
+            self._approach_begin_way(target.distance)
+            self._approach_distance = target.distance
+            walk.unsettle()
+            return True
         if metres and target.distance > metres + ROUTE_FALL:
             # Off an edge: the game puts her back at an earlier point
             joystick.release()
@@ -731,6 +831,7 @@ class ApproachWalk:
             bearing, seconds = position.step(bearing, ROUTE_STEPS if straight else ROUTE_STEPS[-1:])
             begin = time.time()
         joystick.push(bearing, seconds, run=True)
+        self._approach_moved = True
         self._approach_stepped = time.time()
         position.steer(begin, bearing, MotionModel.RUN_SPEED)
         position.steer(self._approach_stepped, 0., 0.)
@@ -758,9 +859,12 @@ class ApproachWalk:
 
     def _approach_leave_way(self):
         logger.info('The way of the stage does not lead on, straight at the marker')
-        self._approach_position = False
-        self._approach_left = time.time()
-        self._approach_walk.reset()
+        # On with the ways round that were not tried yet
+        walk = self._approach_walk
+        tries = walk.tries
+        walk.reset()
+        walk.tries = tries
+        self._approach_straight(self._approach_metres)
         return False
 
 

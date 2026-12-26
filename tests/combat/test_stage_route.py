@@ -610,6 +610,56 @@ class TestEdges:
         assert begun and begun[0] > 114
 
 
+    def test_misread_before_the_first_step(self, monkeypatch):
+        # 12-26, 10402: 9 m at the 2nd place, then 91 m without a step between them. No fall, the next place
+        now, warned = [100.], []
+        monkeypatch.setattr('time.time', lambda: now[0])
+        monkeypatch.setattr('time.perf_counter', lambda: now[0])
+        monkeypatch.setattr(marker_walk.logger, 'warning', warned.append)
+        main = type('Main', (ApproachWalk,), {'combat_dungeon': 3003})()
+        main.joystick = type('Stick', (), {
+            'point': None, 'camera': 0., 'run': True, 'release': lambda self: None,
+            'steer': lambda self, bearing, run=False: None})()
+        main.approach_walk_begin()
+        main._approach_way, main._approach_first, main._approach_distance = 1, 17, 4
+        main._approach_begin_way(9)
+        assert main._approach_way == 1
+        main._approach_metres = 9
+        assert main._approach_route_step(ChestIndicator((640, 300), 60), False)
+        assert main._approach_way == 2 and main._approach_position.way == 2 and main._approach_distance == 60
+        assert not main._approach_falls and not main._approach_fallen and 'misread' in warned[0]
+
+    def test_other_places_after_a_way_given_up_twice(self, monkeypatch):
+        now = [100.]
+        monkeypatch.setattr('time.time', lambda: now[0])
+        monkeypatch.setattr(ApproachWalk, '_approach_begin_way', lambda self, distance: None)
+        main = type('Main', (ApproachWalk,), {'combat_dungeon': 3003})()
+        main.approach_walk_begin()
+        main._approach_way = 1
+        ways = []
+        for given in range(1, 6):
+            main._approach_given = given
+            main._approach_try_again(57)
+            ways.append(main._approach_way)
+        assert ways == [1, 2, 1, 0, 2]
+        main._approach_given, main._approach_way = 1, 2
+        main._approach_try_again(57)
+        main._approach_given = 2
+        main._approach_try_again(57)
+        assert main._approach_way == 2
+
+    def test_ways_round_go_on_after_a_way_was_given_up(self, monkeypatch):
+        # 12-26: 15 s straight at the marker each time, and only the first two ways round, for 8.5 minutes
+        monkeypatch.setattr('time.time', lambda: 100.)
+        main = type('Main', (ApproachWalk,), {'joystick': None})()
+        main.approach_walk_begin()
+        main._approach_walk.tries = 2
+        assert not main._approach_leave_way()
+        assert main._approach_walk.tries == 2 and main._approach_given == 1
+        main.approach_walk_reset()
+        assert not main._approach_walk.tries and not main._approach_given
+
+
 class TestStall:
     def test_the_way_is_no_progress(self, monkeypatch):
         # 12-23: she stood at the wall for ten minutes, misread distances and the goal unread for a moment counted as
@@ -662,6 +712,13 @@ class TestDistanceReader:
     def test_wrong_from_the_start(self, monkeypatch):
         # Two equal misreads at first: the right one counts once four looks agree
         assert self.read(monkeypatch, [4, 4, 43, 43, 43, 43])[-1] == 43
+
+    def test_last_digit_missed_at_first(self, monkeypatch):
+        # 12-26, 10402: a held marker at the edge, 9 counted, and the way to the place before was taken for 8.5 minutes
+        assert self.read(monkeypatch, [90, 9, 9, 9, 9, 91, 91], gap=0.6) == [0, 0, 0, 0, 0, 91, 91]
+        # A near place is not lost for it
+        assert self.read(monkeypatch, [90, 9, 9, 8, 8], gap=0.6)[-1] == 8
+        assert self.read(monkeypatch, [90] + [9] * 20, gap=0.6)[-1] == 9
 
 
 class SceneWorld(World):
@@ -821,8 +878,11 @@ class SceneStick(WorldStick):
         self.hold(bearing, seconds, run)
 
 
-def walk(monkeypatch, world, dungeon, seconds=100, get=False):
+def walk(monkeypatch, world, dungeon, seconds=100, get=False, setup=None):
     """
+    Args:
+        setup (callable): Gets the walker before its first look
+
     Returns:
         float | None: Seconds until the wave comes, 10 m from the place; with `get` the walker
     """
@@ -849,6 +909,8 @@ def walk(monkeypatch, world, dungeon, seconds=100, get=False):
     main.approach_walk_begin()
     main._approach_way = world.position.way - 1
     main._approach_first = round(math.dist(world.back, world.position.route.places[0][[0, 2]]))
+    if setup:
+        setup(main)
     start = world.now
     while world.now - start < seconds:
         world.next_look()
@@ -870,6 +932,27 @@ class TestWalk:
     def test_ways_with_jumps(self, monkeypatch, dungeon, way):
         # Not (3012, 1): over boulders, about half of the walks get there, none of those straight at the marker
         assert walk(monkeypatch, SceneWorld(0, StageRoute.of(dungeon), way, 'projection'), dungeon)
+
+    def test_wrong_place(self, monkeypatch):
+        # 10402: the place before is taken for the one the marker is on
+        def setup(main):
+            main._approach_distance = 300
+
+        for seed in range(2):
+            world = SceneWorld(seed, StageRoute.of(3003), 2, 'projection')
+            assert walk(monkeypatch, world, 3003, seconds=150, setup=setup), seed
+
+    @pytest.mark.parametrize('way', [1, 2])
+    def test_out_of_a_corner(self, monkeypatch, way):
+        # 12-26, 10402: straight at the marker from 91 m into a pocket of rock, 57 m from the 3rd place. 8.5 minutes
+        def setup(main):
+            main._approach_way, main._approach_distance, main._approach_seen = way, 57, world.now
+            main._approach_straight(91)
+
+        for seed in range(2):
+            world = SceneWorld(seed, StageRoute.of(3003), 2, 'projection')
+            world.x, world.y = 307., 81.
+            assert walk(monkeypatch, world, 3003, seconds=240, setup=setup), seed
 
     def test_slow_looks_are_logged(self, monkeypatch):
         logged = []
