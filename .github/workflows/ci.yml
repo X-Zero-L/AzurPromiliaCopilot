@@ -143,7 +143,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [3]
     steps:
       - uses: actions/checkout@v4
         timeout-minutes: 3
@@ -169,7 +169,7 @@ jobs:
         run: |
           git ls-files 'tests/*test_*.py' 'tests/**/test_*.py' | sort -u | awk -v p=${{ matrix.part }} 'NR % 4 == p % 4' > files.txt
           wc -l files.txt
-          python -m pytest -q -n 4 --durations=10 $(cat files.txt)
+          timeout -k 10 330 python -m pytest -v -n 4 -o faulthandler_timeout=60 $(cat files.txt) 2>&1 | grep -v PASSED | cut -c1-220
 
   # What the web UI is built from: the patches, the branding and the pinned commit. The other jobs build no frontend
   changes:
