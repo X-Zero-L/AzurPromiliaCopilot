@@ -775,6 +775,23 @@
         "ge": 0,
         "le": 10
       },
+      "Map": {
+        "task": "WorldFight",
+        "group": "WorldFight",
+        "arg": "Map",
+        "dt": "select",
+        "value": "auto",
+        "option": ["auto", "100000_first", "101000_first"]
+      },
+      "LevelAbove": {
+        "task": "WorldFight",
+        "group": "WorldFight",
+        "arg": "LevelAbove",
+        "dt": "input-int",
+        "value": 5,
+        "ge": 0,
+        "le": 100
+      },
       "CatchBoss": {
         "task": "WorldFight",
         "group": "WorldFight",
