@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from tasks.explore.minigames import monument_corner as corner
+from tasks.explore.minigames.cones import UNREAD
 from tasks.explore.minigames.runner import OCR_MG_INTERACT
 from tasks.map.minimap.minimap import MinimapTracker
 from tests.explore.test_monument_corner import _session
@@ -69,7 +70,7 @@ def test_only_a_forward_component_with_clearance_on_both_sides_is_recoverable(mo
 @pytest.mark.parametrize('bad', [
     None, 'bad_first', 'bad_second', 'different', 'stalled', 'one', 'frozen', 'lost', 'other', 'enemy',
     'progress', 'row', 'stale', 'gate', 'drift', 'unsafe', 'late', 'blocked', 'sideways', 'repeat', 'too_far',
-    'noise', 'sweep',
+    'noise', 'sweep', 'blink_first', 'blink_second', 'blink_review', 'blind_review',
 ])
 def test_check_two_empty_views_then_one_short_step_to_the_original_bend(monkeypatch, bad):
     board, target, _ = _session(monkeypatch, 20388)
@@ -79,6 +80,7 @@ def test_check_two_empty_views_then_one_short_step_to_the_original_bend(monkeypa
     ui.now = 0.
     ui.review = False
     ui.n = 0
+    ui.asked = []
     steady = corner.walk_pulse.side_effect
     monkeypatch.setattr(corner, 'time', SimpleNamespace(monotonic=lambda: ui.now))
     monkeypatch.setattr(corner.OCR_MONUMENT_PROGRESS, 'ocr_single_line',
@@ -86,7 +88,7 @@ def test_check_two_empty_views_then_one_short_step_to_the_original_bend(monkeypa
 
     def frames(skip_first, **kw):
         ui.review = skip_first
-        for i in range((1 if bad == 'one' else 2) if skip_first else 45):
+        for i in range({'one': 1, 'blink_review': 4, 'blind_review': 20}.get(bad, 2) if skip_first else 45):
             ui.review = skip_first
             ui.n = i
             ui.now += .45
@@ -123,10 +125,14 @@ def test_check_two_empty_views_then_one_short_step_to_the_original_bend(monkeypa
     def yaw(board, p, heading):
         if ui.review:
             assert heading == pytest.approx(122.17, abs=.05)
+            if bad == 'blind_review' or (bad == 'blink_review' and ui.n == 1):
+                return None
             return 359. if bad == 'different' else 353.
-        if p == LAST:
-            return None if bad == 'bad_second' else 355.4
-        return None if bad == 'bad_first' else 353.
+        place = 'second' if p == LAST else 'first'
+        ui.asked.append(place)
+        if bad == 'bad_' + place or (bad == 'blink_' + place and ui.asked.count(place) == 1):
+            return None
+        return 355.4 if place == 'second' else 353.
 
     def pulse(device, direction, ms):
         n = corner.walk_pulse.call_count
@@ -154,8 +160,11 @@ def test_check_two_empty_views_then_one_short_step_to_the_original_bend(monkeypa
     corner.walk_pulse.side_effect = pulse
     monkeypatch.setattr(corner, '_west_yaw', yaw)
     monkeypatch.setattr(OCR_MG_INTERACT, 'detect_and_ocr', read)
-    assert corner.approach_corner(board, target) is (bad is None)
-    if not bad:
+    fine = bad in (None, 'blink_first', 'blink_second', 'blink_review')
+    assert corner.approach_corner(board, target) is fine
+    if bad in ('bad_first', 'bad_second'):
+        assert ui.asked.count(bad[4:]) == UNREAD + 1
+    if fine:
         assert 4 < corner.walk_pulse.call_count <= 14 and math.dist(ui.minimap.position, target[:2]) <= 2.35
     else:
         count = 4 if bad in ('blocked', 'sideways', 'repeat', 'too_far') else 3

@@ -17,6 +17,7 @@ from module.base.lang import game_lang
 from tasks.combat.enemy import enemy_bars
 from tasks.explore.minigames.cage_route import _clear_pad, _floor, _level_passage_pad, _samples
 from tasks.explore.minigames.camps import _close_plate, _protected
+from tasks.explore.minigames.cones import UNREAD
 from tasks.explore.minigames.data import minigame_spec
 from tasks.explore.minigames.monument import OCR_MONUMENT_PROGRESS, push_aligned
 from tasks.map.control.joystick import walk_pulse
@@ -356,7 +357,7 @@ def start_from_east(board, step):
     last = pending = None
     settling = None
     west = seen = approach = None
-    steps = 0
+    steps = unread = 0
     quiet_deadline = time.monotonic() + 4.
     for _ in ui.loop(skip_first=False, timeout=54. if north else 12.):
         stamp = time.monotonic() if pad and steps else None
@@ -466,9 +467,15 @@ def start_from_east(board, step):
             if (pad and steps and route == _PAD_ROUTE[-3:] and math.dist(here, _PAD_BEND) <= .18
                     and 16. <= fix.camera <= 29.):
                 corrected = _bend_yaw(ui.minimap, image, fix)
-                if (corrected is None or hp < .98 or ui.joystick.is_down or ui.appear(GET_REWARD)
+                if (hp < .98 or ui.joystick.is_down or ui.appear(GET_REWARD)
                         or ui.is_world_dead() or ui.is_fly_up_visible() or image is not ui.device.image):
                     return False
+                unread = unread + 1 if corrected is None else 0
+                if unread > UNREAD:
+                    return False
+                if unread:
+                    previous = None
+                    continue
             current = here, fix.camera, image[120:540:8, 240:1060:8].copy(), corrected, stamp
             if not _steady(previous, current):
                 previous = current

@@ -14,6 +14,7 @@ from tasks.combat.field import ENEMY_TOP_BAR_Y, FAR_BAR_HEIGHT
 from tasks.explore.minigames.cage_route import _floor, _samples
 from tasks.explore.minigames.camp_chest import _saddle_colour
 from tasks.explore.minigames.camps import _close_plate, _protected
+from tasks.explore.minigames.cones import UNREAD
 from tasks.explore.minigames.data import minigame_spec
 from tasks.explore.minigames.stronghold_edge import _clear, _upper
 from tasks.map.control.waypoint import GotoController
@@ -107,6 +108,7 @@ class FirstView:
         self.finished = False
         self.stationary = False
         self.settle = None
+        self.unread = 0
 
     def observe(self, ui, state, deadline):
         """Only consume the opening 0/2, 0/1 pair. Any uncertain post-turn view suppresses input."""
@@ -216,6 +218,11 @@ class FirstView:
                 from tasks.explore.minigames.race_fris_cone import _inner_cone
 
                 inner = _inner_cone(ui.minimap, image, fix)
+                self.unread = self.unread + 1 if inner is None else 0
+                if 0 < self.unread <= UNREAD:
+                    self.previous = None
+                    self.finished = False
+                    return 'wait'
                 if centre:
                     # 02:36:25: the guard was 91 degrees left. The old
                     # short approach replanned east to (892.3,1120.6),

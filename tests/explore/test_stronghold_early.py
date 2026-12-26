@@ -33,7 +33,7 @@ def test_11020_the_rock_wall_is_not_the_verified_standing_position(monkeypatch):
 @pytest.mark.parametrize('bad', [
     None, 'point', 'shift', 'no_heading', 'cone', 'rotated', 'weak', 'height', 'unrelated_pin', 'no_pin',
     'cave', 'no_floor', 'gate', 'wall', 'plate', 'rare', 'close', 'enemy', 'hp', 'drift', 'frozen', 'lost',
-    'unsafe', 'single', 'step', 'after', 'air', 'counter', 'no_jump', 'blocked',
+    'unsafe', 'single', 'step', 'after', 'air', 'counter', 'no_jump', 'blocked', 'blink',
 ])
 def test_11020_fresh_shelf_pair_then_single_slant_and_verified_jump(monkeypatch, bad):
     ui, spec, fix, row, target, point, obstacles = _setup(monkeypatch)
@@ -82,7 +82,8 @@ def test_11020_fresh_shelf_pair_then_single_slant_and_verified_jump(monkeypatch,
         monkeypatch.setattr(ret, '_linked_walk', lambda *a, **k: False)
     if bad == 'no_floor':
         monkeypatch.setattr(load_walk(100000).mesh, '_bucket_candidates', lambda *a, **kw: [])
-    monkeypatch.setattr(ret, 'cones', lambda *a: (None if bad == 'cone' else 235.98, None))
+    monkeypatch.setattr(ret, 'cones', lambda *a: (
+        None if bad == 'cone' or (bad == 'blink' and ui.i == 0) else 235.98, None))
     ui.pulses = []
 
     def step(device, direction, ms):
@@ -101,8 +102,8 @@ def test_11020_fresh_shelf_pair_then_single_slant_and_verified_jump(monkeypatch,
         ui.pulses.append(ms)
 
     def frames(**kw):
-        for i in range(1 if bad == 'single' else 2):
-            ui.device.image[120:240, 240:420] = 60 if bad == 'frozen' else 180 * i
+        for ui.i in range({'single': 1, 'blink': 3}.get(bad, 2)):
+            ui.device.image[120:240, 240:420] = 60 if bad == 'frozen' else 80 * ui.i if bad == 'blink' else 180 * ui.i
             if bad == 'drift':
                 fix.position = (121.3, -366.)
             yield
@@ -124,7 +125,7 @@ def test_11020_fresh_shelf_pair_then_single_slant_and_verified_jump(monkeypatch,
     if bad == 'counter':
         monkeypatch.setattr(sh, '_objectives', lambda *a: (1, 1))
     result = ret.nest_jump_return(ui, spec, fix, target, point, obstacles, 1)
-    if not bad:
+    if bad in (None, 'blink'):
         assert result == 'arrive' and ui.pulses.count(1320) == 1
         ui.nav_link.assert_called_once()
     else:

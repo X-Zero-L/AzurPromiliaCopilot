@@ -86,10 +86,7 @@ def _view(board):
     if (len(rows) != 1 or (rows[0].ocr_text or '').strip() not in monument.PRESS
             or rows[0].score < .90 or math.dist(rows[0].center, (808, 364)) > 8.):
         return None
-    camera = _camera(ui.minimap, image, here)
-    if camera is None:
-        return None
-    return here, camera, sample
+    return here, _camera(ui.minimap, image, here), sample
 
 
 def finish_west_turn(board, point):
@@ -106,6 +103,9 @@ def finish_west_turn(board, point):
         if observed is None or not _layout(board, point) or time.monotonic() >= deadline:
             return False
         here, camera, _ = observed
+        if camera is None:
+            previous = None
+            continue
         gap = math.dist(here, end)
         if origin is None:
             if (math.dist(here, CORNER_STOP) > .25 or not .95 < math.dist(here, monument._WEST_CORNERS[2]) <= 1.4

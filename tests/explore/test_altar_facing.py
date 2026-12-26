@@ -18,6 +18,7 @@ from tests.explore.test_minigame_altar import _row
     None, 'first', 'other_floor', 'water', 'locked', 'hp', 'gate', 'wall', 'mounted', 'frozen', 'stale',
     'weak', 'camera', 'no_heading', 'wrong_heading', 'popup', 'wild', 'rare', 'second', 'enemy', 'one',
     'no_row', 'not_facing', 'drift', 'low_confidence', 'other_action', 'late_plate', 'late_popup',
+    'blink', 'blind',
 ])
 def test_10200_turn_only_on_the_lower_bank_and_never_repeat_the_nudge(monkeypatch, bad):
     spec = minigame_spec(10200)
@@ -49,7 +50,8 @@ def test_10200_turn_only_on_the_lower_bank_and_never_repeat_the_nudge(monkeypatc
     monkeypatch.setattr('tasks.explore.minigames.camps._close_plate', lambda _: False)
     monkeypatch.setattr(entry, 'time', SimpleNamespace(monotonic=lambda: ui.clock))
     monkeypatch.setattr(entry, '_saddle_colour', lambda _: 'white')
-    monkeypatch.setattr(entry, 'cones', lambda *a: (295. if bad == 'camera' else 151., None))
+    monkeypatch.setattr(entry, 'cones', lambda *a: (
+        None if bad == 'blind' or (bad == 'blink' and ui.i == 1) else 295. if bad == 'camera' else 151., None))
     monkeypatch.setattr(entry, '_arrow', lambda *a: None if bad == 'no_heading' else
                         270. if bad == 'wrong_heading' else fix.rotation)
     if bad == 'water':
@@ -85,12 +87,12 @@ def test_10200_turn_only_on_the_lower_bank_and_never_repeat_the_nudge(monkeypatc
     monkeypatch.setattr(entry, 'walk_pulse', Mock(side_effect=step))
     monkeypatch.setattr(OCR_MG_INTERACT, 'detect_and_ocr', rows)
     # 20:57:46 (mg-altar7): 开启 in its slot is the game's word that the pillar is in reach, facing or not.
-    opened = bad in (None, 'first', 'not_facing', 'frozen')
+    opened = bad in (None, 'first', 'not_facing', 'frozen', 'blink')
     assert altar._interact_at_pillar(ui, spec, pillar, altar.START_ALTAR) is opened
     assert ui.device.click.call_count == int(opened)
     assert entry.walk_pulse.call_count == int(bad in (
-        None, 'frozen', 'second', 'no_row', 'not_facing', 'drift', 'low_confidence', 'other_action', 'late_plate',
-        'late_popup'))
+        None, 'blink', 'frozen', 'second', 'no_row', 'not_facing', 'drift', 'low_confidence', 'other_action',
+        'late_plate', 'late_popup'))
     assert math.dist(fix.position, pillar[:2]) > 1.25
     ui._mg_move_to.assert_not_called()
     ui._mg_face_nearby.assert_not_called()

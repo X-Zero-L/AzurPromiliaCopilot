@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from tasks.explore.minigames import race_fris_cone, stronghold, stronghold_edge, stronghold_facing as facing
+from tasks.explore.minigames.cones import UNREAD
 from tasks.map.world.world import FAILED, SKIP
 from tests.explore.test_stronghold_facing import _frame, _session
 
@@ -31,7 +32,7 @@ def test_034538_two_encodings_of_one_view_cannot_confirm_the_opening(monkeypatch
 
 @pytest.mark.parametrize('case', [
     'settled', 'repeated', 'one', 'weak', 'frozen', 'drifting', 'timeout', 'global', 'height', 'cone', 'hp',
-    'locked', 'wild', 'special', 'enemy', 'popup', 'different_state',
+    'locked', 'wild', 'special', 'enemy', 'popup', 'different_state', 'blink', 'blind',
 ])
 def test_plateau_relocalisation_discards_the_outer_objective_pair(monkeypatch, case):
     ui, spec = _session(monkeypatch, 20093)
@@ -48,8 +49,9 @@ def test_plateau_relocalisation_discards_the_outer_objective_pair(monkeypatch, c
     monkeypatch.setattr(stronghold_edge, 'upper_approach', approach)
     monkeypatch.setattr(facing, '_ground', lambda *a: case != 'height' or ui.index != 2)
     monkeypatch.setattr(facing, 'select_targets', lambda *a, **kw: [SimpleNamespace(position=(905., 1118.))])
-    monkeypatch.setattr(race_fris_cone, '_inner_cone', lambda *a: (
-        None if case == 'cone' and ui.index == 2 else 82.3))
+    reader = Mock(side_effect=lambda *a: (
+        None if case == 'blind' or (case in ('cone', 'blink') and ui.index == 2) else 82.3))
+    monkeypatch.setattr(race_fris_cone, '_inner_cone', reader)
     first, second = (884.98, 1117.33), (884.97, 1117.89)
     positions = [first, second, second]
     if case == 'one':
@@ -58,6 +60,10 @@ def test_plateau_relocalisation_discards_the_outer_objective_pair(monkeypatch, c
         positions = [first, second, first, second, second]
     if case == 'drifting':
         positions = [first, second] * 6
+    if case == 'blink':
+        positions = [first] + [second] * 4
+    if case == 'blind':
+        positions = [second] * 20
 
     def frames(**kw):
         for ui.index, p in enumerate(positions):
@@ -88,8 +94,12 @@ def test_plateau_relocalisation_discards_the_outer_objective_pair(monkeypatch, c
 
     ui.loop.side_effect = frames
     assert stronghold.clear_stronghold(ui, spec) == (SKIP if case in ('wild', 'special') else FAILED)
-    assert ui.index == (9 if case == 'drifting' else len(positions) - 1)
-    assert ui.joystick.camera_turn.call_count == int(case in ('settled', 'repeated'))
+    if case == 'blind':
+        # The first view gives up, and the round ends without a turn
+        assert reader.call_count == UNREAD + 1
+    else:
+        assert ui.index == (9 if case == 'drifting' else len(positions) - 1)
+    assert ui.joystick.camera_turn.call_count == int(case in ('settled', 'repeated', 'blink'))
     approach.assert_not_called()
     ui._mg_move_to.assert_not_called()
     ui.field_fight.assert_not_called()

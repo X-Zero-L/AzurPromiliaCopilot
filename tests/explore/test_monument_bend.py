@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from tasks.explore.minigames import monument_gap as gap
+from tasks.explore.minigames.cones import UNREAD
 from tasks.map.control.waypoint import GotoController
 from tasks.map.minimap.minimap import MinimapTracker
 from tests.explore.test_monument_northeast import entry as entry
@@ -40,7 +41,7 @@ def test_025700_disjoint_rings_at_the_bend_cannot_change_the_shared_tracker(bad)
 
 @pytest.mark.parametrize('bad', [
     None, 'normal', 'one', 'odd', 'late', 'frozen', 'lost', 'unsteady', 'held', 'changed', 'enemy', 'hp',
-    'wild', 'alert', 'locked', 'gate', 'stale',
+    'wild', 'alert', 'locked', 'gate', 'stale', 'blink', 'blind',
 ])
 def test_025700_two_camera_checks_preserve_the_original_eastbound_segment(entry, monkeypatch, bad):
     ui, board, step = entry
@@ -58,7 +59,7 @@ def test_025700_two_camera_checks_preserve_the_original_eastbound_segment(entry,
     monkeypatch.setattr(gap, 'time', SimpleNamespace(monotonic=lambda: ui.clock))
 
     def frames(**kw):
-        for ui.tick in range(11 if bad == 'one' else 12):
+        for ui.tick in range({'one': 11, 'blink': 14, 'blind': 30}.get(bad, 12)):
             ui.clock += 2.3 if bad == 'late' and ui.tick == 11 else .6
             image = np.zeros((720, 1280, 3), np.uint8)
             image[120:240, 240:420] = 50 if bad == 'frozen' and ui.tick >= 10 else 60 * (ui.tick % 3)
@@ -78,6 +79,8 @@ def test_025700_two_camera_checks_preserve_the_original_eastbound_segment(entry,
                                local=True, similarity=.898, inlier=.85)
 
     def read(*args):
+        if bad == 'blind' or (bad == 'blink' and ui.tick == 11):
+            return None
         if ui.tick == 11:
             if bad == 'changed':
                 ui.device.image = ui.device.image.copy()
@@ -97,7 +100,11 @@ def test_025700_two_camera_checks_preserve_the_original_eastbound_segment(entry,
     monkeypatch.setattr(gap, '_bend_yaw', reader)
     monkeypatch.setattr(gap, 'walk_pulse', pulse)
     assert not gap.start_from_east(board, step)
-    assert len(ui.steps) == (6 if bad in (None, 'normal') else 5)
+    assert len(ui.steps) == (6 if bad in (None, 'normal', 'blink') else 5)
+    if bad == 'blink':
+        assert ui.steps[-1][0] == 13 and reader.call_count == 4
+    if bad == 'blind':
+        assert reader.call_count == UNREAD + 1 and ui.tick == 10 + UNREAD
     if bad in (None, 'normal'):
         yaw = 52.1 if bad == 'normal' else 54.7
         expected = gap.bearing(gap._PAD_BEND, gap._PAD_ROUTE[-2]) - yaw - GotoController.CONE_OFFSET

@@ -151,7 +151,10 @@ def _pair(ui, spec, mesh, anchor, radius, bank, deadline, *, rejoining=False, eg
                     or fix.rotation is None or not 195. <= fix.rotation <= 225.):
                 return FAILED
             inner, _ = cones(ui.minimap, image, fix)
-            if inner is None or not abs(angle_diff(inner, fix.camera)) <= 6.:
+            if inner is None:
+                previous = None
+                continue
+            if not abs(angle_diff(inner, fix.camera)) <= 6.:
                 return FAILED
             fix = copy(fix)
             fix.camera = inner

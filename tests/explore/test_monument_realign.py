@@ -56,7 +56,8 @@ def _board(monkeypatch, bad=None, speed=1.3):
     monkeypatch.setattr(recovery, 'time', SimpleNamespace(monotonic=lambda: ui.clock))
     monkeypatch.setattr(recovery, 'game_lang', lambda: 'jp' if bad == 'jp' else 'cn')
     monkeypatch.setattr(board_module, 'game_lang', lambda: 'cn')
-    monkeypatch.setattr(recovery, '_camera', lambda *a: None if bad == 'blind' else 32.)
+    monkeypatch.setattr(recovery, '_camera', lambda *a: (
+        None if bad == 'blind' or (bad == 'blink' and ui.frames in (2, 5)) else 32.))
     monkeypatch.setattr(board_module.OCR_MONUMENT_PROGRESS, 'ocr_single_line',
                         lambda _: '1/2' if bad == 'changed' else '0/2')
 
@@ -113,6 +114,13 @@ def test_short_pulse_uses_the_inner_heading_and_never_taps_the_visible_row(monke
     board.ui.device.click.assert_not_called()
     board.ui._mg_move_to.assert_not_called()
     board.ui._mg_claim_all_rewards.assert_not_called()
+
+
+def test_a_frame_without_a_view_is_followed_by_the_next_one(monkeypatch):
+    board, point = _board(monkeypatch, 'blink')
+    assert recovery.finish_west_turn(board, point)
+    recovery.walk_pulse.assert_called_once()
+    assert board.ui.frames == 7
 
 
 @pytest.mark.parametrize('bad', [

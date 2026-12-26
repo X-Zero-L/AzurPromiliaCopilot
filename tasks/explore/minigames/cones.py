@@ -6,6 +6,10 @@ import numpy as np
 
 from tasks.map.resource.resource import angle_diff
 
+# Frames in a row the inner rings may give no answer while she stands: on 842 frames 2 to 4 in 100 had none in a ring,
+# or one more than 10 degrees off (12-26), and a step ended on the first of them
+UNREAD = 8
+
 
 def cones(tracker, image, fix):
     # Refit the patch within the existing local fix. Never advance the

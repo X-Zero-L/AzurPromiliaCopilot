@@ -12,6 +12,7 @@ from assets.base.popup.asset import GET_REWARD, POPUP_CONFIRM
 from module.base.lang import game_lang
 from tasks.combat.enemy import enemy_bars
 from tasks.explore.minigames.camps import _close_plate, _protected
+from tasks.explore.minigames.cones import UNREAD
 from tasks.explore.minigames.data import minigame_spec
 from tasks.explore.minigames.monument import OCR_MONUMENT_PROGRESS, PUSH, _switch_leg, _WEST_CORNERS
 from tasks.map.control.joystick import walk_pulse
@@ -193,7 +194,10 @@ def _review_slide(board, box, corners, last, anchor):
             return None
         here, camera, sample = observed
         yaw = _west_yaw(board, here, bearing(last, corners[0]))
-        if (yaw is None or abs(angle_diff(yaw, camera)) > 5. or not _side_step(board, box, corners, last, here)
+        if yaw is None:
+            previous = None
+            continue
+        if (abs(angle_diff(yaw, camera)) > 5. or not _side_step(board, box, corners, last, here)
                 or parse_progress_pair(OCR_MONUMENT_PROGRESS.ocr_single_line(image)) != (0, 2)
                 or OCR_MG_INTERACT.detect_and_ocr(image) or ui.device.image is not image
                 or time.monotonic() - stamp > 1.5):
@@ -222,7 +226,7 @@ def approach_corner(board, target):
     pending = previous = None
     last_camera = None
     corrected = checking = False
-    steps = 0
+    steps = unread = 0
     for _ in ui.loop(skip_first=False, timeout=Timer(54., count=3)):
         observed = _observation(board, box)
         if observed is None or math.dist(last, observed[0]) > (.4 if not steps else 2.):
@@ -230,6 +234,10 @@ def approach_corner(board, target):
         if (board.spec.id == 20388 and last_camera is not None and len(corners) >= 3
                 and abs(angle_diff(observed[1], last_camera)) > 12.):
             yaw = _west_yaw(board, observed[0], bearing(last, corners[0]))
+            unread = unread + 1 if yaw is None else 0
+            if 0 < unread <= UNREAD:
+                previous = None
+                continue
             if (yaw is None or abs(angle_diff(yaw, last_camera)) > 8.
                     or not 12. <= abs(angle_diff(observed[1], yaw)) <= 40.):
                 return False
