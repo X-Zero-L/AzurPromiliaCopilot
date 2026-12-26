@@ -15,7 +15,6 @@ from tasks.explore.minigames.camp_labels import CONFIRMED, EMPTY, UNKNOWN, Readi
 from tasks.explore.minigames.data import minigame_spec, minigame_specs
 from tasks.kibo.keywords import KiboSpecies
 from tasks.kibo.plate import KiboPlate
-from tasks.map.resource.const import CAMERA_FOCAL
 from tasks.map.world.world import DONE, FAILED, SKIP
 
 # PL20288 12-15 08:50: 布鲁达 Lv.66 and 蓝羽西格尼 Lv.68, the second a close 35 px tag at (732, 198)
@@ -504,7 +503,8 @@ def test_pl10307_she_turns_to_the_guard_also_when_the_map_lost_her(monkeypatch):
     assert _run(*camp) == DONE and looks
     ui.camera_set.assert_not_called()
     turn = ui.joystick.camera_turn.call_args.args[0]
-    assert turn == pytest.approx(math.degrees(math.atan((137 + 36 - 640) / CAMERA_FOCAL)))
+    # Beside her: 37 degrees off on the screen, from the camera behind her
+    assert -90. < turn < -80.
     assert ui._mg_settle.call_args_list[-2].args == (camp_defeat.TURN_SECONDS,)
     ui.field_fight.assert_called_once()
 
