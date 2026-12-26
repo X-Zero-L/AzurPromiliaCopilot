@@ -249,6 +249,8 @@ class Pilot:
         self.blocked = [0] * len(planner.seeds)
         # Where and when something was in her way
         self.held = []
+        # Where she was shut in
+        self.traps = []
         # Of the speed she should have on the ground, look by look where she goes the way she was sent
         self.speeds = []
         # The counter as read last
@@ -505,7 +507,8 @@ class Pilot:
                 n = m = self._ahead(self.motion.place, points, max(n - AROUND, 0), n)
                 logger.info(f'T05 pl={self.spec.id}: held at {self.motion.place} on the way to {points[n]}, {tried}')
                 ahead = bearing(self.motion.place, points[n][:2])
-                sides = [a for a in ((ahead + 80) % 360, (ahead - 80) % 360) if self._safe(a)]
+                both = (ahead + 80) % 360, (ahead - 80) % 360
+                sides = [a for a in both if self._safe(a)]
                 if sides and tried <= 2:
                     self.go(sides[(tried - 1) % len(sides)])
                     self.wait(ASIDE * tried)
@@ -513,11 +516,14 @@ class Pilot:
                     continue
                 self.stop()
                 self._block(points[n])
-                shut = tried > 2 and roamed < SHUT and not self.flying
+                # Walls on both sides hold her as well as a try
+                walls = not sides and all(self._wall(a) for a in both)
+                shut = ((tried > 2 or walls) and roamed < SHUT and not self.flying
+                        and all(math.dist(self.motion.place, trap) > AROUND_HER for trap in self.traps))
                 if shut:
-                    # Else she comes down again right there: the shortest way from the air
-                    self.planner.ways.block(self.motion.place, self.height, radius=AROUND_HER)
-                    self.planner.missed(self.motion.place, radius=AROUND_HER)
+                    # Once a place. Else she comes down again right there: the shortest way from the air
+                    self.traps.append(self.motion.place)
+                    self.planner.shut(self.motion.place, self.height, AROUND_HER)
                 self._loose(ahead, shut=shut)
                 return False
             real = self.motion.speed()
@@ -576,6 +582,12 @@ class Pilot:
             if floor is None or floor < self.height - 1.:
                 return False
         return True
+
+    def _wall(self, angle, metres=.75):
+        """If the data has no floor beside her, not even far down"""
+        turn = math.radians(angle)
+        x, z = self.motion.place
+        return self.planner.field.floor((x + metres * math.sin(turn), z + metres * math.cos(turn)), self.height) is None
 
     def _loose(self, angle, up=False, shut=False):
         """
@@ -732,8 +744,7 @@ class Pilot:
             for q in range(self.total):
                 self.blocked[q] += self.left >> q & 1
             # What was blocked may have been a mistake, and so may the floor she is thought to be on
-            if self.planner.ways.changed:
-                self.planner.ways.unblock()
+            self.planner.unshut()
             self.feet.search(self.motion.place)
             self._loose(0., up=True)
             return None

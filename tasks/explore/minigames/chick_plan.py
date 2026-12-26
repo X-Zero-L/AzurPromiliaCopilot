@@ -442,7 +442,7 @@ class Planner:
         # Bits of the seeds without a way from the start, see first()
         self.never = 0
         # Cells beside an edge by height, and those she did not come down on in this round
-        self.edges, self.lost = {}, np.zeros(self.ways.size, bool)
+        self.edges, self.lost, self.trap = {}, np.zeros(self.ways.size, bool), np.zeros(self.ways.size, bool)
         f = field
         # Where she can take off, and at which level she flies then
         cells = np.zeros((f.rows, f.columns), bool)
@@ -573,7 +573,7 @@ class Planner:
             tuple[int, float, int]: The node she drops to, the seconds and the seeds she takes, None without a floor
         """
         node = self.ways.node(self._spot(cell), y)
-        if node is None or self.lost[cell]:
+        if node is None or self.lost[cell] or self.trap[cell]:
             return None
         end = self.height(node)
         return node, (y - end) / DROP + LAND + self._edge(cell, y) * EDGE, self.taken(*self._spot(cell), end, y)
@@ -587,14 +587,29 @@ class Planner:
             self.edges[y] = np.any([np.abs(np.roll(floors, move, (0, 1)) - floors) > 1. for move in MOVES], 0).ravel()
         return self.edges[y][cell]
 
-    def missed(self, *points, radius=.4):
-        """
-        She folded her leaves there and came down on another floor, or was shut in there: not there again in this round.
-        """
-        cells = self.field.place(np.indices((self.field.rows, self.field.columns)))
+    def missed(self, *points):
+        """She folded her leaves there and came down on another floor: not there again in this round."""
         for point in points:
-            self.lost |= (np.hypot(*np.subtract(cells, np.reshape(point, (2, 1, 1)))) < radius).ravel()
+            self.lost |= self._around(point, .4)
         self.ways.forget_moves()
+
+    def shut(self, point, height, radius):
+        """Something shuts her in there: no way and no landing near it, until none is left without it."""
+        self.ways.block(point, height, radius=radius)
+        self.trap |= self._around(point, radius)
+        self.ways.forget_moves()
+
+    def unshut(self):
+        """What was blocked may have been a mistake."""
+        if self.ways.changed:
+            self.ways.unblock()
+        if self.trap.any():
+            self.trap[:] = False
+            self.ways.forget_moves()
+
+    def _around(self, point, radius):
+        cells = self.field.place(np.indices((self.field.rows, self.field.columns)))
+        return (np.hypot(*np.subtract(cells, np.reshape(point, (2, 1, 1)))) < radius).ravel()
 
     @staticmethod
     def _over(node):
@@ -792,7 +807,7 @@ class Planner:
         """
         dist = self.ways.ground(at)[0]
         far, lands = self._far(g)
-        total = np.where(self.lost[lands], np.inf, dist[self.takeoffs] / RUN + far)
+        total = np.where(self.lost[lands] | self.trap[lands], np.inf, dist[self.takeoffs] / RUN + far)
         n = int(np.argmin(total)) if len(total) else -1
         if n < 0 or not np.isfinite(total[n]):
             return None
@@ -845,9 +860,9 @@ class Planner:
         """
         # Of an earlier round
         self.ways.unblock()
-        if self.reach != self.planned or self.lost.any():
+        if self.reach != self.planned or self.lost.any() or self.trap.any():
             self.reach = list(self.planned)
-            self.lost[:] = False
+            self.lost[:] = self.trap[:] = False
             self.ways.forget_moves()
         node = self.start(point, .5)
         if node is None:
