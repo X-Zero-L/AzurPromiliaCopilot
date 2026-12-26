@@ -187,12 +187,15 @@ class AbyssLossesToday(a.DashboardAmount):
     ServerUpdate: LITERAL_PotionUsedToday_ServerUpdate = '04:00'
 
 
+LITERAL_WorldFight_Map = t.Literal['auto', '100000_first', '101000_first']
 LITERAL_WorldFight_CatchCard = t.Literal['boss', 'purple', 'gold', 'cheapest']
 LITERAL_WorldFight_ShinyBossAction = t.Literal['abort', 'starlink_only']
 
 
 class WorldFight(a.GroupBase):
     Count: e.Annotated[int, m.Meta(ge=0, le=10)] = 0
+    Map: LITERAL_WorldFight_Map = 'auto'
+    LevelAbove: e.Annotated[int, m.Meta(ge=0, le=100)] = 5
     CatchBoss: bool = False
     CatchCard: LITERAL_WorldFight_CatchCard = 'boss'
     CardReserve: e.Annotated[int, m.Meta(ge=0, le=9999)] = 5

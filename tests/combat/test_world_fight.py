@@ -4,8 +4,10 @@ from alasio.testing.screenshot_device import ScreenshotDevice
 
 from module.config.config import Config
 from tasks.combat import boss_count
+from tasks.combat.elite_fights import KEPT, LOST_AGAIN_DAYS, LOST_DAYS, EliteFights
 from tasks.combat.field import FieldCombat
-from tasks.combat.world_fight import WorldFight, WorldFightOver, elite_boss, elite_options
+from tasks.combat.world_fight import (
+    FIGHT_SECONDS, WORLD_FIGHT_PLANES, WorldFight, WorldFightOver, elite_boss, elite_options)
 from tasks.daily.activity import QuestRow
 from tasks.daily.keywords import ActivityQuest
 from tasks.kibo.farm import BOSS_DAILY_LIMIT, BossDailyRecord
@@ -20,6 +22,9 @@ class TestWorldFight:
         assert names['WorldBoss_1001017'] == '钻山蜥'
         assert names['WorldBoss_1001010'] == '菜鸡'
         assert all(b.kind == 'elite' for b in elite_options())
+        # Both maps, and every one has a name on both clients: its bar is read
+        assert {b.plane_id for b in elite_options()} == set(WORLD_FIGHT_PLANES)
+        assert all(b.cn and b.jp for b in elite_options())
 
     def test_hooks(self):
         # The field fight answers the interruptions of the world navigation
@@ -45,6 +50,10 @@ class StubWorldFight(WorldFight):
         self.clears = BossDailyRecord(None, readonly=True)
         self.delays = []
         self.teleport_locked = set()
+        self.fight_record = EliteFights(None, readonly=True)
+        # Level of each map, None for one that is not open
+        self.maps = {100000: 1, 101000: 2}
+        self.world_fight_levels = dict(self.maps)
         # {WorldBoss id: fights left today by its panel}, the rest is not readable
         self.panels = {}
         self.looks = []
@@ -57,7 +66,13 @@ class StubWorldFight(WorldFight):
         pass
 
     def bigmap_plane_set(self, plane):
-        return True
+        return self.maps[getattr(plane, 'id', plane)] is not None
+
+    def map_level_get(self, plane):
+        return self.maps[plane]
+
+    def world_fight_fights(self):
+        return self.fight_record
 
     def activity_tab_set(self, tab):
         pass
@@ -93,6 +108,8 @@ def row(name, current, state):
 def stub(monkeypatch):
     main = StubWorldFight()
     monkeypatch.setattr(type(main.config.WorldFightToday), 'update', lambda self: None)
+    monkeypatch.setattr(type(main.config.GrowTeamLevel), 'update', lambda self: None)
+    main.config.GrowTeamLevel.Value = 90
     return main
 
 
@@ -132,22 +149,21 @@ class TestWorldFightNeed:
 class TestWorldFightRoute:
     def test_plans(self, stub, tmp_path):
         record = RouteRecord(ConfigFile('apc', 'route', folder=str(tmp_path)))
-        plans = stub.world_fight_plans(record)
-        assert [p.plane for p in plans] == [100000]
-        targets = [t for leg in plans[0].legs for t in leg.targets]
-        # The ten elites of 新芽山谷, at their spawners
-        assert len(targets) == 10
-        assert all(t.reborn == '6|60' for t in targets)
+        legs = stub.world_fight_legs(record)
+        targets = [(plane, t) for plane, leg in legs for t in leg.targets]
+        # The ten elites of 新芽山谷 and the eight of 弗利斯城邦, at their spawners
+        assert [sum(plane == one for plane, _ in targets) for one in WORLD_FIGHT_PLANES] == [10, 8]
+        assert all(t.reborn == '6|60' and elite_boss(t).plane_id == plane for plane, t in targets)
         # One without clears left today is not there
         stub.clears.add(1001017, BOSS_DAILY_LIMIT)
-        refs = {t.ref for leg in stub.world_fight_plans(record)[0].legs for t in leg.targets}
-        assert len(refs) == 9 and 9002 not in refs
+        refs = {t.ref for _, leg in stub.world_fight_legs(record) for t in leg.targets}
+        assert len(refs) == 17 and 9002 not in refs
 
     def test_elites_without_fights_left(self, stub, tmp_path, monkeypatch):
         # Asked at the teleport of each leg: an elite with 0 left is not walked to, its neighbour still is
         monkeypatch.setattr(boss_count, 'RESET_QUIET', 0)  # Not asked in the minutes after 04:00
         record = RouteRecord(ConfigFile('apc', 'route', folder=str(tmp_path)))
-        legs = [[elite_boss(t).id for t in leg.targets] for leg in stub.world_fight_plans(record)[0].legs]
+        legs = [[elite_boss(t).id for t in leg.targets] for _, leg in stub.world_fight_legs(record)]
         pair = next(leg for leg in legs if len(leg) == 2)
         alone = next(leg[0] for leg in legs if len(leg) == 1)
         stub.panels = {pair[0]: 0, alone: 0, pair[1]: 2}
@@ -163,15 +179,14 @@ class TestWorldFightRoute:
 
         monkeypatch.setattr(stub, 'route_run', route_run)
         stub.world_fight_hunt(99, record=record)
-        assert fought == [left for leg in legs if (left := [i for i in leg if stub.panels.get(i) != 0])]
+        assert sorted(fought) == sorted(left for leg in legs if (left := [i for i in leg if stub.panels.get(i) != 0]))
         # Each looked at once, the neighbour not again when its leg is planned anew
         assert sorted(stub.looks) == sorted(i for leg in legs for i in leg)
         assert stub.clears.remaining(alone) == 0 and stub.clears.remaining(pair[1]) == 2
 
     def test_stop(self, stub, tmp_path):
         record = RouteRecord(ConfigFile('apc', 'route', folder=str(tmp_path)))
-        plans = stub.world_fight_plans(record)
-        stops = [s for leg in plans[0].legs for s in leg.stops if s.target is not None]
+        stops = [s for _, leg in stub.world_fight_legs(record) for s in leg.stops if s.target is not None]
         stub.world_fight_record = record
         stub.world_fight_need = 2
         stub.world_fight_wins = 0
@@ -192,7 +207,7 @@ class TestWorldFightRoute:
     def test_win_over_something_else(self, stub, tmp_path):
         # A camp near the elite, which is not there: at its spot and on the way to it
         record = RouteRecord(ConfigFile('apc', 'route', folder=str(tmp_path)))
-        stops = [s for leg in stub.world_fight_plans(record)[0].legs for s in leg.stops if s.target is not None]
+        stops = [s for _, leg in stub.world_fight_legs(record) for s in leg.stops if s.target is not None]
         stub.world_fight_record = record
         stub.world_fight_need = 1
         stub.world_fight_wins = 0
@@ -207,16 +222,20 @@ class TestWorldFightRoute:
 
     def test_stop_retreat(self, stub, tmp_path):
         record = RouteRecord(ConfigFile('apc', 'route', folder=str(tmp_path)))
-        stops = [s for leg in stub.world_fight_plans(record)[0].legs for s in leg.stops if s.target is not None]
+        stops = [s for _, leg in stub.world_fight_legs(record) for s in leg.stops if s.target is not None]
         stub.world_fight_record = record
         stub.world_fight_need = 1
         stub.results = ['retreat']
         with pytest.raises(WorldFightOver):
             stub.world_fight_stop(stops[0])
+        # Not to that one again for some days, the next run goes to others
+        lost = elite_boss(stops[0].target)
+        assert stub.fight_record.left_until(lost.id)
+        assert lost.id not in {elite_boss(t).id for _, leg in stub.world_fight_legs(record) for t in leg.targets}
 
     def test_beaten_on_way(self, stub, tmp_path):
         record = RouteRecord(ConfigFile('apc', 'route', folder=str(tmp_path)))
-        stops = [s for leg in stub.world_fight_plans(record)[0].legs for s in leg.stops if s.target is not None]
+        stops = [s for _, leg in stub.world_fight_legs(record) for s in leg.stops if s.target is not None]
         stub.world_fight_record = record
         stub.world_fight_need = 2
         stub.world_fight_wins = 0
@@ -239,7 +258,7 @@ class TestWorldFightRoute:
     def test_elite_elements_set_and_cleared(self, stub, tmp_path):
         # Known elites pass their game-data element ids to CombatController, cleared afterwards
         record = RouteRecord(ConfigFile('apc', 'route', folder=str(tmp_path)))
-        stops = [s for leg in stub.world_fight_plans(record)[0].legs for s in leg.stops if s.target is not None]
+        stops = [s for _, leg in stub.world_fight_legs(record) for s in leg.stops if s.target is not None]
         by_group = {s.target.ref: s for s in stops}
         seen = []
 
@@ -289,3 +308,120 @@ class TestWorldFightConfirm:
         stub.config.task_call = lambda *args, **kwargs: None
         stub.run()
         assert delays == [{'server_update': True}]
+
+
+class TestTwoMaps:
+    def route(self, stub, record, need, monkeypatch):
+        """
+        Returns:
+            list[int]: Elites fought, in their order
+        """
+        fought = []
+
+        def leg_run(plane, leg, record):
+            run = RouteRun()
+            for target in leg.targets:
+                fought.append(elite_boss(target).id)
+                run.done += 1
+                if len(fought) >= need:
+                    raise WorldFightOver('enough')
+            return run
+
+        monkeypatch.setattr(stub, 'world_fight_leg', leg_run)
+        stub.minimap.plane = 100000
+        stub.world_fight_hunt(need, record=record)
+        return fought
+
+    @pytest.fixture
+    def record(self, tmp_path):
+        return RouteRecord(ConfigFile('apc', 'route', folder=str(tmp_path)))
+
+    def test_one_order(self, stub, record, monkeypatch):
+        """Not map after map: the nearest one of the other map comes before the far ones of this map"""
+        fought = self.route(stub, record, 99, monkeypatch)
+        planes = [100000 if elite < 1010000 else 101000 for elite in fought]
+        assert len(fought) == 18 and planes != sorted(planes)
+        # 蓝羽西格尼 stands 79 m from a teleport
+        assert fought.index(1011005) < 8
+
+    @pytest.mark.parametrize('choice, first', [('100000_first', 100000), ('101000_first', 101000)])
+    def test_one_map_first(self, stub, record, monkeypatch, choice, first):
+        stub.config.WorldFight.Map = choice
+        fought = self.route(stub, record, 99, monkeypatch)
+        planes = [100000 if elite < 1010000 else 101000 for elite in fought]
+        assert len(fought) == 18 and planes == sorted(planes, key=lambda plane: plane != first)
+
+    def test_a_map_not_open(self, stub, record, monkeypatch):
+        stub.maps[101000] = None
+        stub.config.WorldFight.Map = '101000_first'
+        fought = self.route(stub, record, 99, monkeypatch)
+        assert len(fought) == 10 and max(fought) < 1010000
+
+    def test_measured_seconds_count(self, stub, record, monkeypatch):
+        first, *_ = self.route(stub, record, 1, monkeypatch)
+        stub.fight_record.won(first, FIGHT_SECONDS * 6)
+        assert self.route(stub, record, 99, monkeypatch)[0] != first
+
+    def test_too_strong(self, stub, record):
+        """Team 60: at map level I the ten are up to 48, at II the eight 56 to 70"""
+        stub.config.GrowTeamLevel.Value = 60
+
+        def there():
+            return {elite_boss(t).cn for _, leg in stub.world_fight_legs(record) for t in leg.targets}
+
+        assert len(there()) == 17 and '利牙虎' not in there() and '猎燃狂鲨' not in there() or len(there()) == 16
+        stub.config.WorldFight.LevelAbove = 10
+        assert len(there()) == 18
+        stub.config.WorldFight.LevelAbove = 0
+        assert {'蓝晶刺', '森境鹿'} <= there() and not {'羊面悍狼', '环影猴', '利牙虎', '猎燃狂鲨'} & there()
+        # Beaten at that level before
+        stub.fight_record.won(1011012, 50., level=64)
+        assert '环影猴' in there()
+        # The map is one level up now
+        stub.world_fight_levels[101000] = 3
+        assert '环影猴' not in there()
+
+    @pytest.mark.parametrize('team, level', [(None, 2), (20, 0)])
+    def test_not_known(self, stub, record, team, level):
+        """Neither the team nor the level of the map: tried, a loss tells"""
+        stub.config.GrowTeamLevel.Value = team or 0
+        stub.world_fight_levels = {101000: level}
+        assert sum(len(leg.targets) for _, leg in stub.world_fight_legs(record)) == 8
+
+    def test_none_left(self, stub, record):
+        """Not again every hour"""
+        stub.world_fight_quests_left = lambda: 1
+        stub.config.GrowTeamLevel.Value = 1
+        delays = []
+        stub.config.task_delay = lambda **kwargs: delays.append(kwargs)
+        stub.run()
+        assert delays == [{'server_update': True}] and not stub.fights
+
+
+class TestEliteFights:
+    # 12-26 12:00 and the days after, server time
+    NOW = 1798257600.
+
+    def fights(self, tmp_path):
+        return EliteFights(ConfigFile('apc', 'elite_fights', folder=str(tmp_path)))
+
+    def test_lost(self, tmp_path):
+        self.fights(tmp_path).lost(1011012, now=self.NOW)
+        fights = self.fights(tmp_path)
+        assert fights.left_until(1011012, now=self.NOW) and not fights.left_until(1011005, now=self.NOW)
+        assert fights.left_until(1011012, now=self.NOW + (LOST_DAYS - 1) * 86400)
+        assert not fights.left_until(1011012, now=self.NOW + LOST_DAYS * 86400)
+        # Lost again: longer
+        fights.lost(1011012, now=self.NOW + LOST_DAYS * 86400)
+        assert fights.left_until(1011012, now=self.NOW + (LOST_DAYS + LOST_AGAIN_DAYS - 1) * 86400)
+        fights.won(1011012, 40., level=64)
+        assert not self.fights(tmp_path).left_until(1011012, now=self.NOW)
+
+    def test_seconds(self, tmp_path):
+        fights = self.fights(tmp_path)
+        assert fights.seconds(1011012, 60.) == 60. and fights.level(1011012) == 0
+        for seconds in (500., 60., 36., 48.):
+            fights.won(1011012, seconds, level=54)
+        fights = self.fights(tmp_path)
+        assert fights.seconds(1011012, 60.) == 48. and fights.level(1011012) == 54
+        assert len(fights.rows[1011012]['seconds']) == KEPT

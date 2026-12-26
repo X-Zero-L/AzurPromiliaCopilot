@@ -301,6 +301,14 @@ WorldFight:
     Count:
       value: 0
       range: 0~10
+    # auto: the elites of both maps in one order, by way and fight time. Else those of one map before the other's
+    Map:
+      value: auto
+      option: [ auto, 100000_first, 101000_first ]
+    # Levels an elite may be above the weakest character of the team, one beaten at its level before may be more
+    LevelAbove:
+      value: 5
+      range: 0~100
     # Opt-in: weaken catchable elites/bosses down to catch_hp and catch with boss-tier Star-link cards
     CatchBoss: false
     CatchCard:
