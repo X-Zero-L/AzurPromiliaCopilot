@@ -24,5 +24,6 @@ MINIMAP_RADIUS = 77
 POSITION_RADIUS = 64
 # Radius around the centre hidden by the player arrow
 ARROW_RADIUS = 11
-# Width of the view cone of the camera on the minimap, degrees
-CONE_WIDTH = 90
+# Width of the view cone of the camera on the minimap, degrees. Its tip is at MINIMAP_CENTER_OFFSET: both fitted on the
+# edges of 1105 cones, half a degree to spare
+CONE_WIDTH = 98

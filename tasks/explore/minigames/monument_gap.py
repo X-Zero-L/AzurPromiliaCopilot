@@ -196,7 +196,6 @@ def _bend_yaw(tracker, image, fix):
     # Disjoint rings still gave 53° and 56°. The resulting southward
     # deviation ended in a battle before the start row could be used.
     local = copy(tracker)
-    local.CONE_CONTRAST = 10.
     readings = []
     for band in ((14, 24), (25, 33)):
         local.CONE_RADIUS = band

@@ -29,6 +29,7 @@ from alasio.ext import env
 from alasio.logger import logger
 
 from module.base.imread import imread
+from tasks.map.minimap.cone import cone_angle, cone_gain, peak_angle
 from tasks.map.minimap.utils import (
     circle_mask,
     circular_window_mean,
@@ -48,7 +49,6 @@ from tasks.map.resource.const import (
     MINIMAP_CENTER_OFFSET,
     POSITION_RADIUS,
 )
-from tasks.map.resource.resource import angle_diff as _angle_diff
 from tasks.map.resource.resource import load_map, plane_id
 
 ARROW_ICON = 'assets/map/minimap/arrow.png'
@@ -150,28 +150,8 @@ class MinimapTracker:
     ARROW_SEARCH = 2
     # The best angle has to fit this much better than any angle 45 degrees away
     ARROW_CONTRAST = 0.85
-    # View cone: radius band used, minimum contrast in luma
+    # View cone: the ring round the arrow it is read in
     CONE_RADIUS = (14, 56)
-    CONE_CONTRAST = 4.
-    # A coloured HUD icon over the map is no part of the cone: the pulsing gold glow round a tracked target or a
-    # blue crystal (嘟噜回巢 20113, 20004, 20111, 20115) won the 90 degree window on 22% of 207 frames with a
-    # camera known from two far Dulu markers (232 -> 39 -> 233 at rest; 4 -> 67 while the markers gave 1.3). The
-    # cone lightens all channels alike, an icon does not: leave out pixels whose per-channel residuals against the
-    # map spread over CONE_OUTLIER, and CONE_OUTLIER_GROW around them (8 of 207 off by more than 15 degrees)
-    CONE_OUTLIER = 35.
-    CONE_OUTLIER_GROW = 13
-    # The cone read backwards for a few frames, the player standing still and the view unchanged (嘟噜回巢 12-19:
-    # 12054 20 -> 186-205 for 2.5 s with the icons left out; 20115 211 -> 25-28 for 6 s when the masked ring fell
-    # just under CONE_CONTRAST and the whole ring took the icon glow). The true cone still stood out by 1.8-4.7.
-    # A masked peak of CONE_ICON_FLOOR x CONE_CONTRAST beats a whole-ring read more than 90 degrees from it; a jump
-    # over CONE_HOLD_TURN within CONE_HOLD_SECONDS keeps the old direction while it stands out by CONE_HOLD_CONTRAST
-    # and CONE_HOLD_SHARE of the new peak, for CONE_HOLD_FRAMES frames at most (a real turn leaves nothing there)
-    CONE_ICON_FLOOR = .6
-    CONE_HOLD_TURN = 120.
-    CONE_HOLD_SECONDS = 1.5
-    CONE_HOLD_CONTRAST = 2.5
-    CONE_HOLD_SHARE = .45
-    CONE_HOLD_FRAMES = 12
     # The rim of the minimap: share of the 10 degree sectors where the circle is brighter than both sides.
     # The world HUD scores 0.69-0.83, other pages at most 0.22 (560 captures)
     RIM_RADII = (75.5, 76.5, 77.5)
@@ -206,9 +186,6 @@ class MinimapTracker:
         self._polar = polar_grid(self.RADIUS)
         self._arrow_templates = None
         self._rim = None
-        # (raw cone angle, time) of the last read and the number of frames held in a row (update_camera)
-        self._cone_last = None
-        self._cone_holds = 0
         if plane is not None:
             self.set_plane(plane)
 
@@ -230,8 +207,6 @@ class MinimapTracker:
         self.pending = None
         self.misses = 0
         self.velocity = (0., 0.)
-        self._cone_last = None
-        self._cone_holds = 0
         if position is None:
             self.position = None
             self.prior_radius = None
@@ -535,79 +510,17 @@ class MinimapTracker:
             return None
         return float(best % 360)
 
-    def update_camera(self, fix, now=None):
+    def update_camera(self, fix):
         """
-        The view cone is a lighter 90 degrees wedge from the arrow, found as the angle of the strongest
-        positive residual against the map
-
         Args:
             fix: The local fix of this frame
-            now: Time of the screenshot, for the continuity with the previous read
 
         Returns:
             float: Camera direction in degrees, None if not readable
         """
         if fix is None or fix.patch is None or fix.patch.shape[:2] != fix.crop.shape[:2]:
             return None
-        rr, theta = self._polar
-        luma = np.array([0.299, 0.587, 0.114], np.float32)
-        c = fix.crop.astype(np.float32) @ luma
-        p = fix.patch.astype(np.float32) @ luma
-        sel = (rr >= self.CONE_RADIUS[0]) & (rr <= self.CONE_RADIUS[1]) & (1 - glyph_mask(fix.crop)).astype(bool)
-        crop, patch = fix.crop.astype(np.float32), fix.patch.astype(np.float32)
-        channels = []
-        for i in range(3):
-            g, o = _fit_line(patch[..., i][sel], crop[..., i][sel])
-            channels.append(crop[..., i] - (g * patch[..., i] + o))
-        channels = np.stack(channels, axis=-1)
-        outlier = (sel & (channels.max(axis=-1) - channels.min(axis=-1) > self.CONE_OUTLIER)).astype(np.uint8)
-        whole = sel
-        if outlier.any():
-            grow = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (self.CONE_OUTLIER_GROW, self.CONE_OUTLIER_GROW))
-            kept = sel & ~cv2.dilate(outlier, grow).astype(bool)
-            # Keep the old read when icons would cover most of the ring
-            if kept.sum() * 2 >= sel.sum():
-                sel = kept
-        contrast = self._fitted_contrast(c, p, theta, sel)
-        camera = self._contrast_peak(contrast, self.CONE_CONTRAST)
-        if camera is None and sel is not whole:
-            # 10104 15:04:52-57: with the 「?」 and lantern icons left out by the arrow the
-            # rest of the cone fell under the contrast floor; the whole ring read 143-144
-            masked = self._contrast_peak(contrast, self.CONE_CONTRAST * self.CONE_ICON_FLOOR)
-            ring = self._fitted_contrast(c, p, theta, whole)
-            camera = self._contrast_peak(ring, self.CONE_CONTRAST)
-            if camera is not None and masked is not None and abs(_angle_diff(camera, masked)) > 90:
-                # 20115 09:29:52-58: the whole ring took the icon glow on the far side
-                camera = masked
-            elif camera is not None:
-                contrast = ring
-        return self._cone_continuity(camera, contrast, now)
-
-    def _cone_continuity(self, camera, contrast, now):
-        """Keep the previous direction through a backwards read (CONE_HOLD_*)."""
-        now = time.time() if now is None else now
-        last = self._cone_last
-        if (camera is not None and last is not None and 0 <= now - last[1] <= self.CONE_HOLD_SECONDS
-                and abs(_angle_diff(camera, last[0])) > self.CONE_HOLD_TURN
-                and self._cone_holds < self.CONE_HOLD_FRAMES):
-            centre = int(last[0] // 4) % 90
-            near = [(centre + k) % 90 for k in range(-5, 6)]
-            b = max(near, key=lambda i: contrast[i])
-            if contrast[b] >= max(self.CONE_HOLD_CONTRAST, self.CONE_HOLD_SHARE * float(contrast.max())):
-                self._cone_holds += 1
-                camera = self._contrast_angle(contrast, b)
-                self._cone_last = (camera, now)
-                return camera
-        self._cone_holds = 0
-        if camera is not None:
-            self._cone_last = (camera, now)
-        return camera
-
-    def _fitted_contrast(self, c, p, theta, sel):
-        gain, offset = _fit_line(p[sel], c[sel])
-        x, y = p[sel], c[sel]
-        residual = y - (gain * x + offset)
-        return self._cone_contrast(residual, theta[sel])
+        return cone_angle(cone_gain(fix.crop, fix.patch, self.CONE_RADIUS))
 
     def update_camera_fog(self, crop):
         """
@@ -627,46 +540,24 @@ class MinimapTracker:
         sel = ring & (1 - glyph_mask(crop)).astype(bool)
         return self._cone_peak(luma[sel], theta[sel], self.FOG_CONE_CONTRAST)
 
-    def _cone_peak(self, values, theta, minimum):
+    @staticmethod
+    def _cone_peak(values, theta, minimum):
         """
         Returns:
             float: The angle of the 90 degrees window brighter than the rest by `minimum` at least, None if none
         """
-        return self._contrast_peak(self._cone_contrast(values, theta), minimum)
-
-    @staticmethod
-    def _cone_contrast(values, theta):
-        """
-        Returns:
-            np.ndarray: For each 4 degree bin, how much brighter the 90 degrees window centred on it is than the rest
-        """
-        residual = values
         # 4 degree bins, bin b covers [4b, 4b + 4)
         bins = (theta // 4).astype(np.int32)
         profile = np.zeros(90, np.float32)
         for b in range(90):
-            values = residual[bins == b]
-            profile[b] = np.median(values) if len(values) >= 5 else 0.
+            inside = values[bins == b]
+            profile[b] = np.median(inside) if len(inside) >= 5 else 0.
         # An odd window, centred on its bin
         width = CONE_WIDTH // 4 | 1
         inside = circular_window_mean(profile, width)
         outside = (circular_window_mean(profile, width * 3) * 3 - inside) / 2
-        return inside - outside
-
-    @classmethod
-    def _contrast_peak(cls, contrast, minimum):
-        b = int(np.argmax(contrast))
-        if contrast[b] < minimum:
-            return None
-        return cls._contrast_angle(contrast, b)
-
-    @staticmethod
-    def _contrast_angle(contrast, b):
-        # Parabola through the peak and its neighbours
-        left, centre, right = contrast[b - 1], contrast[b], contrast[(b + 1) % 90]
-        denom = left - 2 * centre + right
-        shift = float(np.clip(0.5 * (left - right) / denom, -0.5, 0.5)) if denom < 0 else 0.
-        return float(((b + shift) * 4 + 2) % 360)
+        contrast = inside - outside
+        return peak_angle(contrast) if contrast.max() >= minimum else None
 
     """
     Public
@@ -767,7 +658,7 @@ class MinimapTracker:
             result.position = (round(fix.position[0], 2), round(fix.position[1], 2))
             result.similarity = round(fix.similarity, 3)
             result.inlier = round(fix.inlier, 3)
-            camera = self.update_camera(fix, now)
+            camera = self.update_camera(fix)
         else:
             # A map never explored: no position, but the cone is drawn on the black (bigmap 12-03 弗利斯城邦: the
             # beacon of a tracked node needs the camera for its bearing)
