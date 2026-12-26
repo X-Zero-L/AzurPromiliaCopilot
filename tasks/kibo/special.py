@@ -15,7 +15,7 @@ A special kibo is never attacked. The one exception is a 珍迹 kibo without any
 import math
 import time
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from alasio.base.timer import Timer
@@ -31,8 +31,10 @@ from tasks.kibo.marker import (
     marker_turn, minimap_special, special_markers)
 from tasks.kibo.shiny import RARE_SPECIES
 from tasks.kibo.special_plate import PlateSearch, SpecialPlate, special_fight_plates, special_plates
+from tasks.kibo.special_record import ELITE_NEAR, SpecialPlaces, elite_at
 from tasks.kibo.special_ride import SpecialRideLog
 from tasks.map.control.state import is_riding
+from tasks.map.control.waypoint import KeepOff, ensure_waypoints
 
 # Seconds between two looks on the frames of a walk or a fight (~50 ms each); a hit is looked at again on the next
 # frame, two in a row count
@@ -118,6 +120,16 @@ BACK_SECONDS = 600
 BACK_ERRORS = 2
 # Ends of a try after which no other one is caught either: no card left, a stop or the reset, a team that nothing heals
 ENDS_ALL = ('box_full', 'no_card', 'stopped', 'weak')
+
+# A way to an elite of the open world, which may be a special one itself (12-26 a 星彩 one, 12-24 most likely another):
+# it ends so many metres off for a look, a landing too. On foot the marker shows from 35 m, an elite notices her within
+# 10 m and walks 6 m about its place. The look counts for the ways of so many seconds, a new one may stand there then
+ELITE_OFF = 22.
+ELITE_LAND = 25.
+ELITE_LOOK = 2.
+ELITE_SECONDS = 3600
+# id of WorldBoss -> time.time() of that look, for all tasks of the process
+_ELITE_LOOKS = {}
 
 # Seconds without a sign of a fight or a special kibo before the follower kibo comes out
 FOLLOWER_QUIET = 1.
@@ -368,6 +380,8 @@ class SpecialWatch(SpecialRideLog):
     """
     # False for a task object that must not be interrupted by it
     SPECIAL_WATCH = True
+    # From special_way_begin() to special_follower_back(): this way leads to a special kibo
+    _special_way = False
     # The walks of route_walk() run the handler of what stopped them, a goto() of its own would only end
     _special_armed = False
     # Hits in a row, the last one, the time of the last look
@@ -460,6 +474,88 @@ class SpecialWatch(SpecialRideLog):
             if quiet.reached():
                 return True
         return False
+
+    """
+    The ways to an elite
+    """
+
+    def goto(self, *waypoints):
+        """
+        MapControl.goto(). A way of a task to an elite stops outside its alarm: what stands there is not known, and once
+        it attacks, the marker of a special one is hidden and the own kibo hits it. To one that is known as special no
+        way of a task goes, that is for special_go_back().
+
+        Returns:
+            list[str]: As MapControl.goto(), also 'special' if a special elite was left there
+        """
+        waypoints = ensure_waypoints(waypoints)
+        elite = self.special_elite_ahead(waypoints[-1]) if waypoints else None
+        if elite is None:
+            return super().goto(*waypoints)
+        if self.is_elite_special(elite):
+            logger.warning(f'{elite.cn} 是特殊奇波，不过去打 / The elite there is a special kibo, no way to it')
+            return ['special']
+        here = self.minimap.position
+        if math.dist(here, elite.position) <= ELITE_LAND or time.time() - _ELITE_LOOKS.get(elite.id, 0) < ELITE_SECONDS:
+            return super().goto(*waypoints)
+        keep = KeepOff(elite.position, ELITE_OFF, ELITE_LAND)
+        results = super().goto(*waypoints[:-1], replace(waypoints[-1], keep_off=keep))
+        if not results or results[-1] != 'arrive' or not self.is_in_main():
+            return results
+        # The corners inside that distance are still ahead
+        reached = len(waypoints) - 1
+        while reached and math.dist(waypoints[reached - 1].position[:2], elite.position) < ELITE_OFF:
+            reached -= 1
+        rest = super().goto(*waypoints[reached:]) if self.special_elite_look(elite) else ['is_special_marker']
+        return ['arrive'] * reached + rest
+
+    def special_elite_ahead(self, end):
+        """
+        Args:
+            end (Waypoint): The end of a way
+
+        Returns:
+            WorldBoss | None: The elite there, on the walk of a task that looks for special kibo. None for one that has
+                no special form
+        """
+        if self._special_way or not self._special_armed or not self.SPECIAL_WATCH or self.minimap.position is None:
+            return None
+        elite = elite_at(self.minimap.plane, tuple(end.position)[:2])
+        return elite if elite is not None and elite.pet else None
+
+    def is_elite_special(self, elite):
+        """
+        Returns:
+            bool: If a special kibo was seen at its place and is not caught
+        """
+        return is_special_left(elite.plane_id, elite.position, metres=ELITE_NEAR) \
+            or SpecialPlaces.for_config(self.config).is_elite_special(elite)
+
+    def special_elite_look(self, elite):
+        """
+        The own kibo is put away, that takes about as long as the marker needs. It stays away for the fight: a look that
+        shows nothing is no proof, the name on the bar is. It comes out after the next teleport.
+
+        Returns:
+            bool: If no special kibo showed
+
+        Pages:
+            in: page_main
+            out: page_main, on foot
+        """
+        logger.info(f'Elite {elite.cn}: a look from outside its alarm')
+        looked = Timer(ELITE_LOOK, count=3).start()
+        self.ensure_on_foot()
+        if self.follower_state() == 'out':
+            self.follower_set(False)
+            self.follower_later()
+        for _ in self.loop(timeout=ELITE_LOOK * 3):
+            if self.is_special_marker():
+                return False
+            if looked.reached() and not self._special_hits:
+                break
+        _ELITE_LOOKS[elite.id] = time.time()
+        return True
 
     def is_special_here(self, census=True):
         """

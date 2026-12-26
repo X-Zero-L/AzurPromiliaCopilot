@@ -211,6 +211,18 @@ class SpecialPlaces:
         return elite is not None and any(row['tries'] >= PLACE_TRIES and now < place_end(row)
                                          for row in self.near(plane, elite.position, metres=ELITE_NEAR))
 
+    def is_elite_special(self, elite, now=None):
+        """
+        Args:
+            elite (WorldBoss):
+
+        Returns:
+            bool: If it was seen as a special kibo since the last reset and is not caught
+        """
+        now = time.time() if now is None else now
+        return any(is_elite(row) and now < place_end(row)
+                   for row in self.near(elite.plane_id, elite.position, metres=ELITE_NEAR))
+
     @staticmethod
     def no_try(row):
         """What was counted was none: nothing could be caught, or another one was there"""
