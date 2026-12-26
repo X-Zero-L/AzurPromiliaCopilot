@@ -68,8 +68,8 @@ KIBO_PLATE_PERSIST_PX = 160
 # Before a fight is started (field_fight(provoke=True)) the 「Lv.」 of a plate is looked for all over the screen,
 # between the buttons too: lock-on takes a kibo from there as well
 KIBO_START_AREA = (0, 20, 1280, 680)
-# The 「Lv.64」 left of the HP bar of a boss is found by that too, as a plate with its icon here (3 px off at most on four
-# pictures of collection/combat, the same place ten times live), and how far off it still counts as that
+# The 「Lv.64」 left of the HP bar of a boss is found by that too, as a plate with its icon here (3 px off at most
+# on four pictures of collection/combat, the same place ten times live), and how far off it still counts as that
 BOSS_LEVEL, BOSS_LEVEL_OFF = (429, 48), 8
 # Seconds after a kibo plate was seen in which no fight is started, longer than field_fight() looks for one: a kibo that
 # is out of the picture on one look is still there (live 12-23: 5 looks with 木兜兜, one without, 3 attack presses)
