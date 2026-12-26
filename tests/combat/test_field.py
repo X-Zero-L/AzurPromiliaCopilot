@@ -2,6 +2,7 @@ import os
 import time
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from alasio.base.image.imfile import image_load
@@ -302,19 +303,20 @@ class TestKiboFight:
         assert [kind for kind, *_ in main.inputs] == ['hold'] and main.inputs[0][2] > 0
 
     @pytest.mark.parametrize('names, catch_hp, told', [
-        # Its ordinary name, and one that is never read: from then on it is fought
-        (['蓝羽西格尼'], 0., True), ([''], 0., True),
+        # Its ordinary name, and one that is never read: fought from then on in a quest only
+        (['蓝羽西格尼'], 0., True), (['', 'quest'], 0., True), ([''], 0., False),
         # One that may be special, and one that is weakened for star-link: the own kibo stays away
         (['星彩蓝羽西格尼'], 0., False), (['彩蓝羽西格尼', ''], 0., False), (['蓝羽西格尼'], 0.3, False)])
     def test_when_the_own_kibo_may_come(self, clock, tmp_path, monkeypatch, names, catch_hp, told):
         from tasks.combat import boss_catch, field as combat_field
         from tasks.combat.boss_name import BOSS_NAME_SECONDS
         from tasks.world.keywords import WorldBoss
-        reads, before = list(names), []
+        reads, before = [name for name in names if name != 'quest'], []
         monkeypatch.setattr(boss_catch, 'env', SimpleNamespace(PROJECT_ROOT=tmp_path))
         monkeypatch.setattr(combat_field, 'boss_name_ocr', lambda image: reads.pop(0) if len(reads) > 1 else reads[0])
         main = field(clock, frame('combat/field_elite'))
         main.field_boss_named = lambda: before.append((time.time(), len(main.inputs)))
+        main.field_name_needed = lambda: 'quest' not in names
         start = time.time()
         main.field_fight(timeout=10, provoke=True, boss=WorldBoss.find('WorldBoss_1011005'), catch_hp=catch_hp)
         assert bool(before) == told
@@ -323,6 +325,84 @@ class TestKiboFight:
             seconds, strikes = before[0]
             assert strikes == 0
             assert seconds - start < 1. if names[0] else seconds - start >= BOSS_NAME_SECONDS
+
+    @staticmethod
+    def elites(monkeypatch, tmp_path, names, shown=lambda look: True, seconds=.2, clock=None, quest=False):
+        """
+        An elite whose name reads as `names`, one after the other, the last one from then on. The 「Lv.」 left of its
+        bar, that looks like the plate of a kibo, is painted over: nothing else holds a hit back here.
+
+        Returns:
+            tuple[FieldCombat, list]: And (time, inputs so far) at each reading
+        """
+        from tasks.combat import boss_catch, field as combat_field
+        elite, calm = frame('combat/field_elite').copy(), frame('combat/field_fight_off_screen')
+        elite[36:62, 360:424] = 90
+        looks, reads, left = [], [], list(names)
+
+        def next_frame():
+            looks.append(1)
+            if clock is not None and seconds > .2:
+                # time.time() takes a fifth of it, see clock()
+                clock.tick((seconds - .2) * 5)
+            return elite if shown(len(looks) - 1) else calm
+
+        def read(image):
+            reads.append((time.time(), list(main.inputs)))
+            return left.pop(0) if len(left) > 1 else left[0]
+
+        monkeypatch.setattr(boss_catch, 'env', SimpleNamespace(PROJECT_ROOT=tmp_path))
+        monkeypatch.setattr(combat_field, 'boss_name_ocr', read)
+        main = field(clock, next_frame)
+        main.field_name_needed = lambda: not quest
+        main.device.image = elite
+        assert main.field_plates_shown() == []
+        return main, reads
+
+    @pytest.mark.parametrize('shown, seconds, provoke', [
+        (lambda look: True, .2, True), (lambda look: True, 1.5, False), (lambda look: look % 2 == 0, .2, False),
+        (lambda look: look % 2 == 0, 1.5, True), (lambda look: look % 20 == 0, .2, True)],
+        ids=['shown', 'slow host', 'every second look', 'the same on a slow host', 'gone for 4 s each time'])
+    def test_a_name_that_is_not_read(self, clock, tmp_path, monkeypatch, provoke, shown, seconds):
+        # No hit, no skill, no own kibo, no lock: away from it, on a slow host too
+        main, reads = self.elites(monkeypatch, tmp_path, ['', 'Lv.63ELITE'], shown, seconds, clock)
+        assert main.field_fight(timeout=200, provoke=provoke) == 'unproven'
+        assert [kind for kind, *_ in main.inputs] == ['hold'] and main.inputs[0][2] > 0
+        assert len(reads) <= 5
+
+    @pytest.mark.parametrize('names, end', [([''], 'none'), (['钻山蜥'], 'unproven')])
+    def test_a_bar_on_one_look_only(self, clock, tmp_path, monkeypatch, names, end):
+        # Without a name it was no bar (12-24 02:45), and it is forgotten after some seconds in which nothing is
+        # pressed. With one it was
+        main, reads = self.elites(monkeypatch, tmp_path, names, lambda look: look == 0)
+        assert main.field_fight(timeout=200) == end
+        assert len(reads) == 1 and all(kind == 'hold' for kind, *_ in main.inputs)
+
+    @pytest.mark.parametrize('shown', [lambda look: True, lambda look: look % 2 == 0], ids=['shown', 'every second'])
+    @pytest.mark.parametrize('names', [['蓝羽西格尼'], ['', '', '蓝羽西格尼'], ['蓝羽西格尼', '', '蓝羽西格尼']])
+    def test_nothing_before_the_second_plain_reading(self, clock, tmp_path, monkeypatch, shown, names):
+        main, reads = self.elites(monkeypatch, tmp_path, names, shown, clock=clock)
+        main.field_fight(timeout=12, provoke=True)
+        needed = len(names) + (names[-1:] == names) if len(names) == 1 else len(names) + (names[0] == '')
+        assert len(reads) >= needed and reads[needed - 1][1] == []
+        assert any(kind == 'attack' for kind, *_ in main.inputs)
+
+    @pytest.mark.parametrize('combo, lost', [(False, .2), (True, .8)])
+    def test_an_elite_read_at_once(self, clock, tmp_path, monkeypatch, combo, lost):
+        # The two readings fit into the time its bar has to be there anyway, one look more at most. Only where others
+        # are fought already, and it joins, they are waited for
+        seconds = {}
+        # The Timers and time.time() see the same seconds here, 0.2 of them a look
+        monkeypatch.setattr(time, 'time', lambda: 1_800_000_000. + clock.now)
+        for quest in (True, False):
+            main, reads = self.elites(monkeypatch, tmp_path, ['蓝羽西格尼'], clock=clock, quest=quest)
+            main.is_combo = lambda: combo
+            main.device.screenshot_cost = .2
+            start, tap = time.time(), main.control_tap
+            main.control_tap = lambda button, wait_ms=0: (
+                seconds.setdefault(quest, time.time() - start), tap(button, wait_ms))
+            main.field_fight(timeout=5)
+        assert -.01 <= seconds[False] - seconds[True] <= lost + .01, seconds
 
     def test_the_bar_is_hidden_for_a_look(self, clock, monkeypatch):
         # Nor is it locked on to between two looks at the bar
@@ -355,12 +435,40 @@ class TestKiboFight:
         assert main.field_fight(timeout=60, shiny_action='starlink_only') == 'shiny'
         assert told[0]['label'].startswith('可能是') and '看不清' in told[0]['action']
 
+    @staticmethod
+    def plate():
+        """
+        Returns:
+            np.ndarray: The plate over the head of an elite, 「Lv.35 ELITE」, where the boss bar stands
+        """
+        return np.roll(frame('combat/enemy_golem'), 5, 0)
+
+    @pytest.mark.parametrize('names, seconds', [(['Lv.35ELITE'], .2), (['Lv.35ELITE'], 1.5), ([''], .2)])
+    def test_the_plate_of_an_elite_is_no_bar(self, clock, tmp_path, monkeypatch, names, seconds):
+        # Live 12-24 20:22, a camp: read as `Lv.63ELITE` for a name. It is fought like every enemy
+        main, reads = self.elites(monkeypatch, tmp_path, names, seconds=seconds, clock=clock)
+        shot = self.plate()
+        main.device.frame = shot
+        main.is_combo = lambda: True
+        assert main.field_fight(timeout=20) == 'timeout'
+        assert any(kind == 'attack' for kind, *_ in main.inputs)
+        assert reads and not main._field_boss_shown
+
+    def test_only_the_level_on_a_real_bar(self, clock, tmp_path, monkeypatch):
+        # Whatever that is, it may be a special one: no strike
+        main, reads = self.elites(monkeypatch, tmp_path, ['Lv.63ELITE'])
+        main.is_combo = lambda: True
+        assert main.field_fight(timeout=60) == 'unproven' and len(reads) == 5
+        assert [kind for kind, *_ in main.inputs] == ['hold']
+
     @pytest.mark.parametrize('first, second', [
-        ('钻山蜥', '星彩菜鸡'), ('Lv.63ELITE', '星彩菜鸡'), ('钻山蜥', '是彩菜鸡'), ('钻山蜥', '出菜鸡')])
+        ('钻山蜥', '星彩菜鸡'), ('Lv.35ELITE', '星彩菜鸡'), ('钻山蜥', '是彩菜鸡'), ('钻山蜥', '出菜鸡')])
     def test_a_special_one_joins(self, clock, tmp_path, monkeypatch, first, second):
         # The bar of a second boss, long after the name of the first one was read: not a hit from its first look on
         from tasks.combat import boss_catch, field as combat_field
         elite, other, began, hits = frame('combat/field_elite'), frame('combat/hp_blue'), time.time(), []
+        if 'ELITE' in first:
+            elite = self.plate()
 
         def name(image):
             if (image[14:44] == other[14:44]).all():
@@ -390,13 +498,14 @@ class TestKiboFight:
         assert before == [0, 0, 0] and len(main.inputs) > 1
 
     def test_a_name_that_is_never_read(self, clock, monkeypatch):
-        # It is fought after a moment, not left standing
+        # In a quest it is fought after a moment, not left standing
         from tasks.combat.boss_name import BOSS_NAME_SECONDS
         from tasks.combat import field as combat_field
         # Every look of these takes 0.2 s
         first = []
         monkeypatch.setattr(combat_field, 'boss_name_ocr', lambda image: '')
         main = field(clock, frame('combat/field_elite'))
+        main.field_name_needed = lambda: False
         tap = main.control_tap
         main.control_tap = lambda button, wait_ms=0: first.append(time.time()) or tap(button, wait_ms)
         began = time.time()
@@ -480,7 +589,8 @@ class TestKiboFight:
         # Nothing in sight at the camp, a turn, and an enemy with an HP bar and no plate. It is fought only if the
         # plate of a kibo of the camp was read after the turn and attacked
         elite, calm = frame('combat/field_elite'), frame('combat/field_after')
-        looks, fight = [], [elite] * 6 + [calm] * 3
+        # Its name is read twice before the first strike
+        looks, fight = [], [elite] * 10 + [calm] * 3
         main = field(clock, lambda: fight.pop() if looks and fight else calm)
 
         def look_on():
@@ -505,7 +615,8 @@ class TestKiboFight:
         elite = frame('combat/field_elite')
         elite_kibo = elite.copy()
         elite_kibo[300:400, 440:600] = frame('kibo/plate_world_night')[300:400, 440:600]
-        seq = [elite] * 6 + [elite_kibo] * 10
+        # Its name is read twice before the first strike
+        seq = [elite] * 10 + [elite_kibo] * 10
         idx = [0]
 
         def next_frame():
@@ -529,7 +640,8 @@ class TestKiboFight:
         # Held attack is also lifted immediately when a special kibo nears or when the fight goes idle
         elite = frame('combat/field_elite')
         clean = frame('combat/team_s1_start')
-        frames = [elite] * 6 + [clean] * 10
+        # Its name is read twice before the first strike
+        frames = [elite] * 10 + [clean] * 10
         idx = [0]
 
         def next_frame():
@@ -545,7 +657,7 @@ class TestKiboFight:
 
         # Special kibo appears mid-hold: released before the first kibo_away run
         idx[0] = 0
-        near = [None] * 6 + [('special_kibo', 310., -140., 1)] * 10
+        near = [None] * 10 + [('special_kibo', 310., -140., 1)] * 10
         s_idx = [0]
 
         def next_special():
@@ -947,7 +1059,7 @@ class TestMultiBarBossCatch:
         import tasks.combat.field as field_module
         from tasks.world.keywords import WorldBoss
 
-        def run(bars, catch_hp=0.21, boss='WorldBoss_1011004', timeout=30, **attrs):
+        def run(bars, catch_hp=0.21, boss='WorldBoss_1011004', timeout=30, name=None, **attrs):
             boss = WorldBoss.find(boss)
             looks = iter(bars)
             state = {'bar': bars[0], 'look': -1}
@@ -959,7 +1071,7 @@ class TestMultiBarBossCatch:
                 return frame('combat/field_elite')
 
             monkeypatch.setattr(field_module, 'boss_bar', lambda _: state['bar'])
-            monkeypatch.setattr(field_module, 'boss_name_ocr', lambda _: boss.cn)
+            monkeypatch.setattr(field_module, 'boss_name_ocr', lambda _: boss.cn if name is None else name)
             main = field(clock, next_frame)
             main.is_hp_bar = lambda: True
             main.hp_ratio = lambda: 0.15
@@ -971,6 +1083,9 @@ class TestMultiBarBossCatch:
                 setattr(main, name, value)
             return main.field_fight(timeout=timeout, boss=boss, catch_hp=catch_hp), steps, main.inputs
         return run
+
+    # Looks after which the name was read twice, 0.6 s apart, and a strike is allowed
+    NAMED = 8
 
     def test_first_bar_of_two(self, fight):
         # 炎鬃霸主, 「4|7」: its first bar may go down to nothing, the catch HP is on the last one
@@ -985,10 +1100,11 @@ class TestMultiBarBossCatch:
 
     def test_boss_hp_never_rises_in_a_catch_fight(self, fight):
         # Live 12-21: after 15.5 % a frame read as an upper bar let ultimates go, the boss died
-        result, steps, _ = fight([BossBar(0.4), BossBar(0.4), BossBar(0.2), BossBar(0.9, 2), BossBar(0.12)],
+        result, steps, _ = fight([BossBar(0.4)] * self.NAMED + [BossBar(0.2), BossBar(0.9, 2), BossBar(0.12)],
                                  catch_hp=0.15, boss='WorldBoss_1001004')
         assert result == 'catch_ready'
         assert steps and all(throttle and no_burst for _, throttle, no_burst in steps)
+        assert BossBar(0.9, 2) in [bar for bar, *_ in steps]
 
     def test_one_low_look_is_not_enough(self, fight):
         # An effect over the dots of the first bar: one look says 12 % of the last one
@@ -1000,7 +1116,7 @@ class TestMultiBarBossCatch:
     @pytest.mark.parametrize('gone', [BossBar(None), BossBar(0.5, 0), None])
     def test_unread_is_not_hit(self, fight, gone):
         # A brush stroke over the bar for some looks: nothing is pressed until it is read again
-        result, steps, _ = fight([BossBar(0.9)] * 3 + [gone] * 4 + [BossBar(0.5)] * 2 + [BossBar(0.2)],
+        result, steps, _ = fight([BossBar(0.9)] * self.NAMED + [gone] * 4 + [BossBar(0.5)] * 2 + [BossBar(0.2)],
                                  is_combo=lambda: True)
         assert result == 'catch_ready'
         assert {bar for bar, *_ in steps} == {BossBar(0.9), BossBar(0.5)}
@@ -1008,10 +1124,17 @@ class TestMultiBarBossCatch:
     @pytest.mark.parametrize('gone', [BossBar(None), None])
     def test_unread_for_good(self, fight, gone):
         # Live 12-22: the last value read, 85.8 %, was taken for the HP while the bar fell to 2 %
-        result, steps, inputs = fight([BossBar(0.858)] * 3 + [gone], is_combo=lambda: True, timeout=300)
+        result, steps, inputs = fight([BossBar(0.858)] * self.NAMED + [gone], is_combo=lambda: True, timeout=300)
         assert result == 'timeout'
         assert {bar for bar, *_ in steps} == {BossBar(0.858)}
         assert not [i for i in inputs if i[0] == 'attack']
+
+    def test_no_name_no_catch(self, fight):
+        # A boss to catch that shows no name is left without a strike, whatever its HP are
+        ran = []
+        result, steps, inputs = fight([BossBar(0.9)] * 20 + [BossBar(0.2)], name='',
+                                      field_retreat=lambda: ran.append(1))
+        assert result == 'unproven' and ran and not steps and not inputs
 
     def test_unread_from_the_start(self, fight):
         result, steps, _ = fight([BossBar(None)])
@@ -1022,24 +1145,25 @@ class TestMultiBarBossCatch:
         _, steps, _ = fight([BossBar(None)], catch_hp=0., timeout=5)
         assert len(steps) > 3
 
-    @pytest.mark.parametrize('bars, names, met', [
-        ([BossBar(0.9)] * 8 + [None], '森彩灵蝶', True),
-        # The name is hidden, but no other boss stands there
-        ([BossBar(0.9)] * 8 + [None], '', True),
+    @pytest.mark.parametrize('bars, names, met, quest, end', [
+        ([BossBar(0.9)] * 8 + [None], '森彩灵蝶', True, False, 'win'),
+        # The name is hidden, but no other boss stands there: fought in a quest, left in the open world
+        ([BossBar(0.9)] * 20 + [None], '', True, True, 'win'),
+        ([BossBar(0.9)] * 20 + [None], '', True, False, 'unproven'),
         # Another elite came along
-        ([BossBar(0.9)] * 8 + [None], '钻山蜥', False),
+        ([BossBar(0.9)] * 8 + [None], '钻山蜥', False, False, 'win'),
         # Small enemies only
-        ([None], '森彩灵蝶', False),
-        # What looks like a bar on one look
-        ([BossBar(0.9), None], '', False),
+        ([None], '森彩灵蝶', False, False, 'win'),
+        # What looks like a bar on one look, the fight goes on after a while
+        ([BossBar(0.9), None], '', False, False, 'win'),
     ])
-    def test_which_boss_was_fought(self, clock, monkeypatch, bars, names, met):
+    def test_which_boss_was_fought(self, clock, monkeypatch, bars, names, met, quest, end):
         import tasks.combat.field as field_module
         from tasks.world.keywords import WorldBoss
         boss = WorldBoss.find('森彩灵蝶')
         looks = iter(bars)
         state = {'bar': bars[0]}
-        shown = iter([True] * 10)
+        shown = iter([True] * 30)
 
         def next_frame():
             state['bar'] = next(looks, state['bar'])
@@ -1054,8 +1178,9 @@ class TestMultiBarBossCatch:
         main.is_auto_fighting = lambda: False
         main.is_field_locked_on = lambda: False
         main.control_step = lambda *_, **__: 'attack'
+        main.field_name_needed = lambda: not quest
         assert not main.field_boss_met(boss)
-        assert main.field_fight(timeout=60, boss=boss) == 'win'
+        assert main.field_fight(timeout=60, boss=boss) == end
         assert main.field_boss_met(boss) is met
         # The next fight starts anew
         state['bar'] = None

@@ -14,12 +14,19 @@ from tasks.combat.boss_catch import (
     boss_name_is_unclear,
     boss_name_says_special,
     is_boss_name,
+    is_plate_text,
 )
 
 # Re-check the name every so many seconds while it is not known
 BOSS_NAME_OCR_INTERVAL = 1.5
 # Seconds from its first bar on in which nothing is pressed until its name was read: it may say 星彩
 BOSS_NAME_SECONDS = 3
+# Readings of a bar that is there with no name in them, and seconds without that bar, after which it is left alone. On a
+# slow host 3 s were two readings, and then it was fought (live 12-24 20:22, a plate over a head that time)
+BOSS_UNREAD_READINGS = 5
+BOSS_HIDDEN_SECONDS = 5
+# And at least as many looks without it: on a slow host 5 s are three, and an effect hides it on some of them
+BOSS_HIDDEN_LOOKS = 6
 # A stroke of a letter: so light in every colour, and so much lighter than the dark edge around it
 STROKE_LIGHT = 190
 STROKE_EDGE = 70
@@ -72,18 +79,24 @@ class BossNames:
     """
     The names read off the boss bar in one fight, one look() per look at the screen:
 
-        special = names.look(image, bar is not None, now)   # its name if a special one stands there
+        special = names.look(image, bar is not None, now, ends)   # its name if a special one stands there
+        if names.is_given_up(now): ...                      # it is left alone
         if names.wait(now): ...                             # nothing is pressed
+
+    Nothing is pressed before its name was read twice, and without a name it is left alone. Not `strict`, for the fights
+    of a quest: once is enough, and after BOSS_NAME_SECONDS it is fought without.
     """
 
-    def __init__(self, read, boss=None, confirm=0.6):
+    def __init__(self, read, boss=None, confirm=0.6, strict=True):
         """
         Args:
             read (callable): Name on a screenshot, boss_name_ocr()
             boss (WorldBoss | None): Whose name is expected
             confirm (float): Seconds after which a second look confirms the first one. A bar that was gone for as long
                 may be that of another boss
+            strict (bool): If it may not be hit without its name
         """
+        self.strict = strict
         self.read = read
         self.boss = boss
         self.confirm = confirm
@@ -94,32 +107,53 @@ class BossNames:
         self.since = self.last = 0.
         self.reads = 0
         self.read_at = 0.
-        # Since when a bar whose name is not known is shown
+        # Since when a bar whose name is not known is shown, the looks with it since then, and those without it since
+        # the last of them
         self.first = 0.
+        self.seen = self.gone = 0
         self.known = False
-        # Plain readings of the name that is shown. Two are enough, as long as its letters stay
+        # Readings since then that told nothing, and if a name was read twice since the bar is shown
+        self.unread = 0
+        self.confirmed = False
+        # Plain readings of the name that is shown, one after the other. Two are enough, as long as its letters stay
         self.plain = 0
+        self.name = ''
         self.letters = None
         self.same = False
         # Readings that say a special one, and the first one that does or may, with its time
         self.hits = 0
         self.doubt = None
+        # If what looks like a bar on this look is the plate over the head of an elite. What the last reading of one
+        # said, and when that was
+        self.is_plate = False
+        self.plate = False
+        self.plate_at = 0.
 
-    def look(self, image, shown, now):
+    def look(self, image, shown, now, ends=None):
         """
         Args:
             image (np.ndarray): Screenshot, RGB
             shown (bool): If there is a boss bar on it
             now (float): time.time()
+            ends (int | None): Ends of the bar that show, boss_bar_ends(). None or 2: nothing to ask
 
         Returns:
             str: Name of a special boss, it must not be hit. '' if none is known of
         """
+        self.is_plate = ends in (0, 1) and self._is_plate(image, now, ends)
+        if ends in (0, 1):
+            shown = not self.is_plate
+        elif ends:
+            self.plate_at = 0.
         if shown:
             self._shown(image, now)
             return self._read(image, now) if self._is_due(now) else ''
         self.looks = self.reads = 0
-        if self.names and now - self.last >= self.confirm:
+        self.gone += 1
+        if self.seen == 1 and not self.plain and not self.doubt and self._is_gone(now):
+            # On one look only, with no name: whatever it was, it starts anew if it comes back
+            self.first, self.seen, self.unread = 0., 0, 0
+        if (self.confirmed if self.strict else self.names) and now - self.last >= self.confirm:
             # It faded out with its boss: nothing to wait for before the next one
             self.known = True
         return ''
@@ -137,7 +171,16 @@ class BossNames:
             bool: If the name of the boss has to be read before anything is pressed, also while its bar is hidden for a
                 look
         """
-        return bool(self.doubt) or bool(self.first) and not self.known and now - self.first < BOSS_NAME_SECONDS
+        return bool(self.doubt) or bool(self.first) and not self.known and (
+            self._is_nameless or now - self.first < BOSS_NAME_SECONDS)
+
+    def is_given_up(self, now):
+        """
+        Returns:
+            bool: If its name could not be read, and it may not be hit without
+        """
+        return self._is_nameless and bool(self.first) and not self.known and not self.doubt and (
+            self.unread >= BOSS_UNREAD_READINGS or self._is_gone(now))
 
     def is_shown(self, now):
         """
@@ -146,19 +189,61 @@ class BossNames:
         """
         return self.looks >= 2 and now - self.since >= self.confirm
 
+    @property
+    def _is_nameless(self):
+        """
+        Returns:
+            bool: If this bar may not be hit however long its name is waited for. Not one that had its name twice, and
+                has an effect over it since then
+        """
+        return self.strict and not self.confirmed
+
+    @property
+    def needed(self):
+        """
+        Returns:
+            int: Plain readings of a name after which it is known
+        """
+        return 2 if self.strict else 1
+
+    def _is_gone(self, now):
+        return now - self.last >= BOSS_HIDDEN_SECONDS and self.gone >= BOSS_HIDDEN_LOOKS
+
+    def _is_plate(self, image, now, ends):
+        """
+        Only a part of the outline of a bar shows: the plate over the head of an elite that stands close, `Lv.63 ELITE`,
+        or a boss bar with an effect over its ends. The text tells. With one end of a bar there, nothing read is no
+        proof of a plate.
+
+        Returns:
+            bool: If it is such a plate
+        """
+        if self.letters is not None and self.letters.same(image):
+            return False
+        if now - self.plate_at >= self.confirm:
+            self.plate_at = now
+            text = self.read(image)
+            self.plate = is_plate_text(text) if ends else not is_boss_name(text)
+        return self.plate
+
     def _shown(self, image, now):
         same = self.letters is not None and self.letters.same(image)
         if not self.looks:
             self.since = now
-            if self.known and now - self.last >= self.confirm:
-                # Back after a moment, it may be the bar of another one
+            if self.known and not same and now - self.last >= self.confirm:
+                # Back after a moment with other letters, it may be the bar of another one
                 self.plain = min(self.plain, 1)
+                if self.strict:
+                    self.known, self.confirmed, self.first = False, False, now
+                    self.plain = self.unread = self.seen = 0
         if self.same and not same:
             self.reads = 0
         self.first = self.first or now
-        self.known = self.known or same
+        self.known = self.known or same and self.plain >= self.needed
         self.same = same
         self.looks += 1
+        self.seen += 1
+        self.gone = 0
         self.last = now
 
     def _is_due(self, now):
@@ -166,7 +251,10 @@ class BossNames:
             return False
         if self.doubt or self.looks == 1 and self.plain < 2:
             return True
-        quick = self.reads < 2 or not self.known and now - self.first < BOSS_NAME_SECONDS
+        if self.strict and self.known and self.letters and not self.same:
+            # Other letters than those of the name that is known: read before the next hit
+            return True
+        quick = self.reads < 2 or not self.known and (self._is_nameless or now - self.first < BOSS_NAME_SECONDS)
         return now - self.read_at >= (self.confirm if quick else BOSS_NAME_OCR_INTERVAL)
 
     def _read(self, image, now):
@@ -191,15 +279,27 @@ class BossNames:
             # 「Lv.63 ELITE」 or nothing: that does not say whose bar it is. Other letters than those of the last name
             # are waited for, as on the first bar
             if self.known and self.letters and not self.same:
-                self.known, self.first = False, now
+                self.known, self.first, self.unread = False, now, 0
+            self.unread += 1
             return ''
         if name not in self.names:
             self.names.append(name)
             if self.plain >= 2:
                 # Another one, to be confirmed as the first one was
                 self.plain, self.reads = 0, 1
-        self.known = True
+                self.confirmed, self.first = False, now
+        if self.strict and self.plain and name != self.name and not self.same:
+            # Two readings of two names say nothing about either
+            if self.plain >= 2:
+                self.confirmed, self.first, self.unread = False, now, 0
+            self.plain = 0
+            self.unread += 1
+        else:
+            self.unread = 0
+        self.name = name
         self.plain += 1
+        self.known = self.plain >= self.needed
+        self.confirmed = self.confirmed or self.plain >= 2
         if not self.same:
             self.letters = BossLetters(image)
             self.same = bool(self.letters)

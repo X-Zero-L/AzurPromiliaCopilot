@@ -14,6 +14,7 @@ from tasks.combat.boss_catch import (
     BOSS_HP_WIDTH,
     boss_active_layer_ratio,
     boss_bar,
+    boss_bar_ends,
     boss_catch_hp_ratio,
     boss_hp_ratio,
 )
@@ -90,6 +91,29 @@ def test_no_frame():
 
 
 ELITE = os.path.join(os.path.dirname(SHEET), 'field_elite.webp')
+
+
+@pytest.mark.parametrize('right', (-60, 0, 60, 120))
+@pytest.mark.parametrize('down', (4, 5, 6, 7))
+def test_the_plate_of_an_elite_is_no_bar(down, right):
+    # 「Lv.35 ELITE」 over its head, close up: moved to where the bar is
+    image = np.roll(image_load(os.path.join(os.path.dirname(SHEET), 'enemy_golem.webp')), (down, right), (0, 1))
+    ends, bar = boss_bar_ends(image), boss_bar(image)
+    if ends is None:
+        assert down in (6, 7) and right == 120 and bar is None
+    elif right <= 0:
+        assert ends == 0 and bar is None
+    else:
+        # Over one end of the place of the bar: no HP, and the name tells, see BossNames
+        assert ends == 1 and bar.ratio is None
+    assert boss_bar_ends(image_load(ELITE)) == 2
+
+
+@pytest.mark.parametrize('covered, ends', (((440, 540), 1), ((740, 840), 1), ((520, 760), 2)))
+def test_a_bar_with_an_effect_over_it(covered, ends):
+    image = image_load(ELITE).copy()
+    image[36:64, covered[0]:covered[1]] = 230
+    assert boss_bar_ends(image) == ends and boss_bar(image) is not None
 
 
 def card_mark(image):
