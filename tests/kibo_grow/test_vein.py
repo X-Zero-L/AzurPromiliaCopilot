@@ -122,6 +122,8 @@ class TestCount:
     @pytest.mark.parametrize('at, materials, taps, looks, node', [
         # As counted, and tips that do not read: it waits
         (FOURTH, ('', '星云伊欧的回响', '尤尼'), 0, 3, 4), (FOURTH, (), 0, 3, 4),
+        # The tip of the 回响 did not open, or a name nothing of the stage takes was read
+        (FOURTH, ('', '', '尤尼'), 0, 3, 4), (FOURTH, ('', '星云的响', '尤尼'), 0, 3, 4),
         # 注能 3 is not pressed yet: the page asks for another fruit. The tap tells, and the count begins anew
         (FIRST + 2, ('', '饱满的源脉果', '尤尼'), 2, 6, 0)])
     def test_count_of_an_earlier_day(self, visit, at, materials, taps, looks, node):

@@ -227,6 +227,13 @@ def vein_unpaid(species: KiboSpecies, stage: int, stock: Dict[tuple, int]) -> Di
     return {node: items - paid for node, items in short.items() if items - paid}
 
 
+def vein_others(species: KiboSpecies, stage: int, node: int) -> set:
+    """The items other 注能 of `stage` take and `node` does not: one of them on the page, and it is not `node`"""
+    own = set(catalog.starsoul_node_cost(species, vein_node(species, stage, node)))
+    return {item for n in catalog.starsoul_nodes(species) if n.group == stage and n.type == 1
+            for item in catalog.starsoul_node_cost(species, n)} - own - {UNI}
+
+
 def vein_wait_text(species: KiboSpecies, stage: int, node: int, short: Dict[tuple, int], lang: str = 'zh-CN') -> str:
     """星云伊欧 源脉 4 阶 3/4，还缺 2 个「星云伊欧的回响」"""
     zh = lang == 'zh-CN'

@@ -31,6 +31,7 @@ from tasks.kibo.farm import WALK_TRIES
 from tasks.kibo.hunt import usable_landings
 from tasks.kibo.keywords import KiboSpecies
 from tasks.kibo.keywords.rare_spot import RARE_SPOTS
+from tasks.kibo.lost_cards import LostCards
 from tasks.kibo.marker import RARE_ICON
 from tasks.kibo.special import RARE, special_reaction
 from tasks.kibo.special_catch import RARE_SPOT_METRES, SpecialKiboCatch, rare_height
@@ -309,6 +310,11 @@ class KiboRare(SpecialKiboCatch):
         row['empty'] = False
         search = self.config.KiboRare.Search == 'search' and self._rare_room
         if search and self.rare_week_done(plane):
+            search = False
+        if search and special_reaction(self.config, RARE) == 'weaken' \
+                and LostCards.for_config(self.config).is_over(special=True):
+            # rare_run() would turn back before the first card
+            logger.info('[KiboRare] 今天不再对特殊奇波扔卡，明天再去 / No more cards at special kibo today, tomorrow')
             search = False
         # Nothing of the kibo of the map before; one of an earlier run is counted already (KiboShinySeen)
         self.special_shot, self._special_seen_saved = '', bool(row['state'])

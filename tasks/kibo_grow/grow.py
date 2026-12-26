@@ -56,7 +56,7 @@ from .plan import (
     FACTOR_SLOTS, STAGES, GrowLog, GrowTarget, MutationStop, VeinBudget, dna_by_name, factor_fruit_wanted, fruit_dna,
     mutation_keep, evolve_items as evolve_items_of, evolve_next,
     grow_targets, kibo_replaced,
-    target_of, vein_cost, vein_node, vein_presses, vein_short, vein_target, vein_track,
+    target_of, vein_cost, vein_node, vein_others, vein_presses, vein_short, vein_target, vein_track,
     vein_unlock_level, vein_unpaid, vein_wait_text)
 from .train import kibo_named, queue_rows, training_open
 from .train_page import KiboTrain
@@ -586,8 +586,9 @@ class KiboGrow(KiboTrain, PlannerScan):
             press = vein_node(species, stage, node)
             short = vein_short(species, press, bag)
             if short and old and not done:
+                # Not by a name that is missing: one tip that does not open would do
                 names = self.vein_materials()
-                if names and not names & self.vein_names(short):
+                if names & self.vein_names(vein_others(species, stage, node)):
                     logger.warning(f'源脉 阶段{stage}: the page asks for {names}, not for what 注能 {node} takes. '
                                    f'The count is forgotten')
                     node, press, short = 0, None, {}

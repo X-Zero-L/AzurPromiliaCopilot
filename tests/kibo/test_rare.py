@@ -19,7 +19,7 @@ from module.base.server_day import SERVER_TZ
 from module.config.config import Config
 from module.exception import GameStuckError, RequestHumanTakeover
 from tasks.combat.enemy import EnemyBar, enemy_bars
-from tasks.kibo import rare_record, shiny, special_catch
+from tasks.kibo import rare, rare_record, shiny, special_catch
 from tasks.kibo.keywords import KiboSpecies
 from tasks.kibo.keywords.rare_spot import RARE_SPOTS
 from tasks.kibo.marker import RARE_ICON, marker_over_crosshair, rare_markers, special_markers
@@ -194,6 +194,21 @@ class TestSearch:
         assert ends == [result] * (CATCH_TRIES + 1)
         row = task.rare_record.row(VALLEY)
         assert row['tries'] == 0 and row['state'] == 'found' and not task.rare_record.is_over(VALLEY)
+
+    def test_no_way_for_nothing(self, monkeypatch):
+        """Too many cards lost today: nobody walks, and tomorrow the search goes on"""
+        x, _, z = RARE_SPOTS[VALLEY][3][6]
+        task = Search(kibo=(x, z))
+        task.config.override(SpecialKibo_Rare='weaken')
+        over = [True]
+        monkeypatch.setattr(rare, 'LostCards', SimpleNamespace(
+            for_config=lambda config: SimpleNamespace(is_over=lambda special: special and over[0])))
+        assert task.rare_visit(VALLEY, limit()) is False
+        assert task.reports == ['seen'] and not task.went and not task.ran
+        assert task.rare_record.row(VALLEY)['state'] == 'seen'
+        over[0] = False
+        task.rare_visit(VALLEY, limit())
+        assert task.ran and task.rare_record.row(VALLEY)['state'] == 'done'
 
     def test_wait_stops_once(self):
         """The player starts APC again: it is not stopped by the same kibo until the next refresh"""
