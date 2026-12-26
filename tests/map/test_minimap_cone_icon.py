@@ -65,3 +65,11 @@ def test_the_glow_of_an_icon_is_not_the_cone(main: UI):
     # 嘟噜回巢 20115 12-19 09:29:52: the crystal glows at 25, the view was at 211 the frame before
     result = track(main.device.image, (726.45, -84.22))
     assert result.camera is not None and abs(angle_diff(result.camera, 210.)) <= 8
+
+
+@image('map/minimap/cone_golden_field.webp')
+def test_cone_on_the_golden_field(main: UI):
+    # 20015, the view along the lane to the north-west with the house at its left edge: white shows least in luma on
+    # gold, a reader that takes the brightest side had 265 here for as long as she stood there
+    result = track(main.device.image, (479.3, 633.8))
+    assert result.camera is not None and abs(angle_diff(result.camera, 298.)) <= 4
