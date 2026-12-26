@@ -425,6 +425,12 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
         """
         return False
 
+    def field_boss_named(self):
+        """
+        The boss on screen has its ordinary name, or none that could be read in BOSS_NAME_SECONDS: from here on it is
+        fought. Called on every look of that fight, but not of one that weakens a boss for star-link.
+        """
+
     def field_clear(self):
         """
         Returns:
@@ -947,6 +953,8 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
                     if self.is_auto_fighting():
                         self.joystick_hold(dx=0, dy=JOYSTICK_RADIUS, duration=0.1)
                     continue
+                if whose.first and catch_hp <= 0:
+                    self.field_boss_named()
                 if bar is not None:
                     if catch_hp > 0 and boss_hp is not None and 0.0 < boss_hp <= catch_hp:
                         self.control_release()
@@ -1354,6 +1362,9 @@ class FieldWorldGuard:
 
     def field_special_marker(self):
         return self.handle_special_marker()
+
+    def field_boss_named(self):
+        self.follower_elite_out()
 
     def special_seen_first(self):
         # The second look may miss it, nothing is hit until it is over and no fight is started for a while. No plate

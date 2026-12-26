@@ -521,6 +521,8 @@ class SpecialKiboCatch(SpecialWay):
     _special_no_room = False
     # Nor is it gone, and no card catches it
     _special_no_more = False
+    # If this try read its catch rate, 0 % too
+    _special_rated = False
     # How the last try ended, a key of special_result(), '' if no card could be thrown
     _special_end = ''
     # The most markers at one time since it began: so many kibo stand here
@@ -1134,6 +1136,7 @@ class SpecialKiboCatch(SpecialWay):
                 self.special_follower_back(over=True)
                 return 'gone'
             if sight is None:
+                self.special_goal_update(SpecialPlaces.nothing_told)
                 self.special_follower_back(over=False)
                 return 'left'
             result = self.special_all(sight)
@@ -2386,6 +2389,7 @@ class SpecialKiboCatch(SpecialWay):
                             # The number fades and comes back. No card at 0 %, and none at a rate nobody knows
                             rate = self.aim_rate_read()
                             self.aim_rate, self.aim_zero_rate = rate or 0., rate == 0
+                            self._special_rated = self._special_rated or rate is not None
                             if self.aim_zero_rate and self.aim_zero_why and not self._special_zero_why:
                                 zero_shot = self.device.image
                             if self.aim_zero_rate:
@@ -3219,7 +3223,7 @@ class SpecialKiboCatch(SpecialWay):
             row.update(species=species or row['species'], kind=kind or row['kind'])
         else:
             logger.info(f'Special kibo: not the one that was left near here, {other}')
-            row.update(species=species, kind=kind, y=None, tries=1)
+            row.update(species=species, kind=kind, y=None, tries=1, empty=0)
             places.places.append(other)
             self._special_before = None
             if places.key(other) == self._special_goal:
@@ -3246,9 +3250,12 @@ class SpecialKiboCatch(SpecialWay):
             row['seen'] = int(time.time())
             if self._special_no_room:
                 places.no_try(row)
+            elif not self._special_rated and self._special_end != 'far':
+                # No lock from any side tells enough
+                places.nothing_told(row)
             # Seen from elsewhere before, and never two at one time: that was this one
             for same in self.special_place_same(places, row) if self._special_most < 2 else ():
-                row.update({name: max(same[name], row[name]) for name in ('tries', 'tried')})
+                row.update({name: max(same[name], row[name]) for name in ('tries', 'tried', 'empty')})
                 row['y'] = same['y'] if row['y'] is None else row['y']
                 places.remove(same)
             if self._special_floats:
@@ -3490,7 +3497,7 @@ class SpecialKiboCatch(SpecialWay):
         self._special_over, self._special_again = False, 'catch' in every
         plane = self.minimap.plane
         place = (sight.about if sight is not None else None) or self.minimap.position
-        self._special_no_room = self._special_no_more = False
+        self._special_no_room = self._special_no_more = self._special_rated = False
         if self._special_again and SpecialPlaces.for_config(self.config).is_elite_over(plane, place):
             logger.info('Special kibo: an elite that was tried enough, it is the same one until the next reset')
             self._special_again = False

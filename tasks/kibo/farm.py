@@ -1960,6 +1960,12 @@ class KiboFarmMixin(WalkLimitMixin):
                 if turn_stopped(self.config):
                     break
 
+            if spot.kind == 'boss' and self.special_elite_at(spot.plane, spot.position):
+                # No way leads there. Its fights of today are not lost, the special one may be caught in between
+                state.ready[spot.key] = now_fn() + LEFT_SECONDS
+                stats.visit(spot, 'special')
+                continue
+
             t0 = now_fn()
             try:
                 with self.boss_count_on_way(bosses, lambda: boss_daily, now_fn=now_fn):
@@ -1975,6 +1981,11 @@ class KiboFarmMixin(WalkLimitMixin):
                 continue
             finally:
                 stats.travel_s += now_fn() - t0
+            if not arrived and spot.kind == 'boss' and self.special_elite_at(spot.plane, spot.position):
+                # Seen on this way
+                state.ready[spot.key] = now_fn() + LEFT_SECONDS
+                stats.visit(spot, 'special')
+                continue
             if not arrived:
                 state.ready[spot.key] = now_fn() + 300.0
                 if self.walk_given_up:

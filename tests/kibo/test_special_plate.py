@@ -222,6 +222,7 @@ class TestAim:
         main.aim_rate_read = lambda: read
         assert main.starlink_aim(sweep=None, min_rate=main.rare_min_rate()) is thrown
         assert main.aim_zero_rate is zero and not main.aim_low_rate and main.aim_rate == (read or 0.)
+        assert main._special_rated is (read is not None)
         assert main.hold.log[-1] == ('throw' if thrown else 'cancel')
 
     @pytest.mark.parametrize('name, rate', [('starlink_hp_high', 0.), ('starlink_hp_high_far', 0.),

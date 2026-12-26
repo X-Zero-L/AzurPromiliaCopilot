@@ -707,6 +707,12 @@ class BossDaily(BossCatchMixin, KiboFarmMixin, BossCountMixin, FieldWorldGuard, 
                 self.boss_daily_team_low = True
                 break
 
+            if self.special_elite_at(spot.plane, spot.position):
+                # No way leads there. Its fights of today are not lost, the special one may be caught in between
+                state.ready[spot.key] = now_fn() + LEFT_SECONDS
+                state.save()
+                continue
+
             self.boss_daily_idle = False
             try:
                 # The clears of today by the game, those by hand among them, in the map opening of the teleport
@@ -719,6 +725,11 @@ class BossDaily(BossCatchMixin, KiboFarmMixin, BossCountMixin, FieldWorldGuard, 
                 blocked.add(spot.key)
                 if boss_daily.count(spot.boss.id, now=now_fn()) >= limit:
                     done_day.add(spot.key)
+                continue
+            if not arrived and self.special_elite_at(spot.plane, spot.position):
+                # Seen on this way
+                state.ready[spot.key] = now_fn() + LEFT_SECONDS
+                state.save()
                 continue
             if not arrived:
                 fail_ts = now_fn()

@@ -151,6 +151,39 @@ class TestRouteRun:
         assert gotos == [[(5., 5.), (10., 10.)], [(10., 10.)]]
 
     @image('base/world_day.webp')
+    def test_a_special_elite_is_left_out(self, main: World, tmp_path):
+        # 12-26: it stands where a stop is. No failure, and nothing in the record: once it is caught the stop counts
+        a, b, c = target(1, 10, 10), target(2, 20, 20), target(3, 30, 30)
+        plan = RoutePlan(plane=100000, legs=[
+            RouteLeg(teleport=FakeTeleport(1, 'one', (0., 0.)), stops=stops(a, b, via=[(5., 5.)])),
+            RouteLeg(teleport=FakeTeleport(2, 'two', (40., 40.)), stops=stops(c)),
+        ], unreachable=[])
+        special, handled = {(10., 10.), (30., 30.)}, []
+        main.special_elite_at = lambda plane, position: tuple(position)[:2] in special
+
+        def run(name):
+            script = Script(main, goto=walks)
+            record = RouteRecord(ConfigFile('apc', name, folder=str(tmp_path)))
+            handled.clear()
+            result = main.route_run(plan, lambda stop: handled.append(stop.object_id) or 'none', record=record)
+            return script, (result.done, result.failed, result.skipped, result.aborted)
+
+        # Known before: no teleport for the second leg
+        walks = [['stuck'] * 9]
+        script, counts = run('known')
+        assert [c[1] for c in script.calls if c[0] == 'teleport'] == [1]
+        assert all((10., 10.) not in c[1] for c in script.calls if c[0] == 'goto')
+        # Seen on the way there
+        special.clear()
+        walks = [['arrive', 'special'], ['arrive'], ['special']]
+        script, counts = run('seen')
+        assert handled == [2] and counts == (0, 0, 3, '')
+        # Nothing is known of the two a moment later
+        walks = []
+        run('seen')
+        assert handled == [1, 3]
+
+    @image('base/world_day.webp')
     def test_combat_interrupt_false_aborts_route_walk(self, main: World):
         # handle_world_combat() returning False (e.g. WorldBoss aggro handoff) aborts route_walk with 'combat'
         script = Script(main, goto=[['is_world_combat'], ['arrive']])

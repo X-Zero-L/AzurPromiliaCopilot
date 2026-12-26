@@ -31,8 +31,6 @@ ELITE_LANDING = 40.
 
 
 class SpecialWay(KiboCatch):
-    # From special_way_begin() to special_follower_back(): this way leads to a special kibo
-    _special_way = False
     # Where it was seen last, world (x, z), and a place it is looked for at
     _special_at = None
     _special_to = None

@@ -809,7 +809,8 @@ class World(SpecialWatch, MapControl, BigmapScan):
             height (float): y of the stop where known, its waypoints plan to the mesh layer nearest it
 
         Returns:
-            str: 'arrive', 'stuck', 'timeout', 'lost' (position not found again), 'combat' (unhandled combat)
+            str: 'arrive', 'stuck', 'timeout', 'lost' (position not found again), 'combat' (unhandled combat), 'special'
+                (a special elite stands there)
         """
         if height is None and stop.target is not None:
             height = stop.target.height or None
@@ -1167,6 +1168,10 @@ class World(SpecialWatch, MapControl, BigmapScan):
             logger.info(f'Leg {leg.teleport.cn}: every target is collected')
             run.skipped += len(targets)
             return
+        if targets and all(self.special_elite_at(leg.teleport.arrival_plane, t.position) for t in targets):
+            logger.info(f'Leg {leg.teleport.cn}: a special kibo stands at every target')
+            run.skipped += len(targets)
+            return
         logger.hr(f'Leg {leg.teleport.cn}, {len(targets)} targets', level=2)
         run.legs += 1
         teleport = leg.teleport
@@ -1196,6 +1201,11 @@ class World(SpecialWatch, MapControl, BigmapScan):
                 if record is not None and not record.available(stop.target):
                     via = []
                     run.skipped += 1
+                    continue
+                if stop.target is not None and self.special_elite_at(teleport.arrival_plane, stop.position):
+                    via = []
+                    run.skipped += 1
+                    logger.info(f'Stop {stop}: a special kibo stands there, left out')
                     continue
                 if self.on_route_stop_begin(stop, record=record, plane=teleport.arrival_plane) is False:
                     via, trapped = [], False
@@ -1235,6 +1245,10 @@ class World(SpecialWatch, MapControl, BigmapScan):
                 # 31% to 5% in 5 s (12-24 07:38)
                 trapped = result in ('stuck', 'timeout', 'combat')
                 self.route_walk_log(stop, result, start, started)
+                if result == 'special':
+                    # Seen on this way, see SpecialWatch.goto(): nothing is wrong with the way or the target
+                    run.skipped += 1
+                    continue
                 if result == 'arrive':
                     outcome = handler(stop)
                     # Nothing came of it: she may still stand where the walk ended

@@ -26,6 +26,7 @@ from tasks.kibo.farm import (
 from tasks.kibo.kibo import FARM_MAX_WAIT, KiboCatch
 from tasks.kibo.keywords import KiboSource, KiboSpecies
 from tasks.kibo.plate import KiboPlate
+from tasks.kibo.special import LEFT_SECONDS
 from tasks.kibo.stock import CardStockRecord
 from tasks.kibo.target import BOSS_EXCLUSION_METRES
 from tasks.map.keywords import Teleport
@@ -271,6 +272,32 @@ class StubFarmKibo(KiboCatch):
 
 
 class TestKiboFarmLoop:
+    def test_a_special_one_at_the_place_of_the_boss(self, tmp_path):
+        """12-26: 星彩蓝羽西格尼. No way leads there: the visit is over without a try, and is no failure"""
+        main = StubFarmKibo(tmp_path, outcomes=[BossCatchOutcome(status='caught', throws=1, cards_spent=1)])
+        walks, special = [], [False]
+        main.special_elite_at = lambda plane, position: special[0]
+
+        def walk(spot):
+            # The first way sees it
+            special[0] = not walks
+            walks.append(main.now[0])
+            return not special[0]
+
+        def run():
+            caught = main.kibo_farm('森彩灵蝶', count=1, method='boss_only', boss_reserve=5, now_fn=lambda: main.now[0],
+                                    sleep_fn=lambda sec: main.now.__setitem__(0, main.now[0] + sec))
+            return caught, len(walks), main.kibo_farm_next - main.now[0] if main.kibo_farm_next else None
+
+        main.farm_goto_spot = walk
+        for _ in range(main.BOSS_FAILURES_IN_ROW + 1):
+            # One way only, the next runs ask first
+            assert run() == (0, 1, LEFT_SECONDS)
+            main.now[0] += LEFT_SECONDS
+        # Caught in between
+        special[0] = False
+        assert run()[:2] == (1, 2)
+
     def test_single_boss_shadie_loop_waits_respawn_and_hits_count(self, tmp_path):
         main = StubFarmKibo(
             tmp_path,

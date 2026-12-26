@@ -299,6 +299,29 @@ class TestKiboFight:
         # Away from it
         assert [kind for kind, *_ in main.inputs] == ['hold'] and main.inputs[0][2] > 0
 
+    @pytest.mark.parametrize('names, catch_hp, told', [
+        # Its ordinary name, and one that is never read: from then on it is fought
+        (['蓝羽西格尼'], 0., True), ([''], 0., True),
+        # One that may be special, and one that is weakened for star-link: the own kibo stays away
+        (['星彩蓝羽西格尼'], 0., False), (['彩蓝羽西格尼', ''], 0., False), (['蓝羽西格尼'], 0.3, False)])
+    def test_when_the_own_kibo_may_come(self, clock, tmp_path, monkeypatch, names, catch_hp, told):
+        from tasks.combat import boss_catch, field as combat_field
+        from tasks.combat.boss_name import BOSS_NAME_SECONDS
+        from tasks.world.keywords import WorldBoss
+        reads, before = list(names), []
+        monkeypatch.setattr(boss_catch, 'env', SimpleNamespace(PROJECT_ROOT=tmp_path))
+        monkeypatch.setattr(combat_field, 'boss_name_ocr', lambda image: reads.pop(0) if len(reads) > 1 else reads[0])
+        main = field(clock, frame('combat/field_elite'))
+        main.field_boss_named = lambda: before.append((time.time(), len(main.inputs)))
+        start = time.time()
+        main.field_fight(timeout=10, provoke=True, boss=WorldBoss.find('WorldBoss_1011005'), catch_hp=catch_hp)
+        assert bool(before) == told
+        if told:
+            # Before the first strike, at once with a name, after BOSS_NAME_SECONDS without
+            seconds, strikes = before[0]
+            assert strikes == 0
+            assert seconds - start < 1. if names[0] else seconds - start >= BOSS_NAME_SECONDS
+
     def test_the_bar_is_hidden_for_a_look(self, clock, monkeypatch):
         # Nor is it locked on to between two looks at the bar
         from tasks.combat import field as combat_field

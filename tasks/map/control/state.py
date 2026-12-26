@@ -237,9 +237,6 @@ class NavState(UI):
         """
         want = 'out' if out else 'away'
         logger.info(f'Follower set: {want}')
-        button = ClickButton(
-            (FOLLOWER_BUTTON[0] - 8, FOLLOWER_BUTTON[1] - 8, FOLLOWER_BUTTON[0] + 8, FOLLOWER_BUTTON[1] + 8),
-            name='FOLLOWER_BUTTON')
         # The button takes a moment to show the new state (its summon animation hides it): a tap is repeated only
         # after FOLLOWER_INTERVAL, twice at most
         interval = Timer(self.FOLLOWER_INTERVAL)
@@ -249,11 +246,17 @@ class NavState(UI):
             if state == want:
                 return True
             if state and tapped < 2 and interval.reached():
-                self.device.click(button)
+                self.follower_tap()
                 interval.reset()
                 tapped += 1
         logger.warning(f'Follower set {want}: no change on the HUD')
         return False
+
+    def follower_tap(self):
+        """One tap on the button of the follower kibo, see follower_set()"""
+        self.device.click(ClickButton(
+            (FOLLOWER_BUTTON[0] - 8, FOLLOWER_BUTTON[1] - 8, FOLLOWER_BUTTON[0] + 8, FOLLOWER_BUTTON[1] + 8),
+            name='FOLLOWER_BUTTON'))
 
     # HP of the member on the field, 0 to 1: the HP bar is the same on the world HUD as in a dungeon
     hp_ratio = CombatState.hp_ratio

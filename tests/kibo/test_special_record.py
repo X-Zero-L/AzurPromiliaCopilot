@@ -21,7 +21,7 @@ from tasks.kibo.marker import SpecialMarker
 from tasks.kibo.special import BACK_SECONDS, FLASH, LEFT_SECONDS, OFF_COLOR, STAR_COLOR, SpecialSight, special_kind
 from tasks.kibo.special_catch import SpecialKiboCatch, SpecialSeen
 from tasks.kibo.special_record import (
-    PLACE_SECONDS, PLACE_TRIES, PLACE_WAIT, SpecialPlaces, is_other, place_end, species_told)
+    PLACE_EMPTY, PLACE_SECONDS, PLACE_TRIES, PLACE_WAIT, SpecialPlaces, is_other, place_end, species_told)
 from tasks.map.resource.resource import distance
 from tasks.map.world.world import World
 from tests.kibo.test_special import Catcher, Device, tracker
@@ -135,6 +135,33 @@ class TestPlaces:
             assert SpecialPlaces(file).due(now=now + PLACE_WAIT - 1) is None
             now, tries = now + PLACE_WAIT, tries + 1
         assert tries == PLACE_TRIES
+
+    @pytest.mark.parametrize('place, most', [
+        ((ELITE_PLANE, ELITE), PLACE_TRIES * PLACE_EMPTY), ((VALLEY, SPOT), PLACE_TRIES)])
+    def test_tries_that_told_nothing(self, file, place, most):
+        """Three count as one at an elite, and they end before the reset all the same"""
+        now = datetime(2026, 12, 26, 7, 0, tzinfo=SERVER_TZ).timestamp()
+        places = SpecialPlaces(file)
+        places.add(*place, now=now)
+        places.save(now=now)
+        tries = 0
+        while (row := (places := SpecialPlaces(file)).due(now=now)) is not None:
+            places.count(row, now=now)
+            places.nothing_told(row)
+            places.save(now=now)
+            now, tries = now + PLACE_WAIT, tries + 1
+        assert tries == most
+
+    def test_rows_of_before(self, file):
+        """A file of 0.4.48"""
+        write(file, position=ELITE)
+        for row in file.data['places']:
+            row.pop('empty')
+            row['plane'], row['tries'] = ELITE_PLANE, 1
+        places = SpecialPlaces(file)
+        row, = places.places
+        places.nothing_told(row)
+        assert (row['tries'], row['empty']) == (0, 1)
 
     def test_the_same_one_seen_again(self, file):
         # It walks: no new tries for it, its new place
@@ -418,6 +445,17 @@ class TestBack:
         assert main.special_back(write(file)) == ('left' if kept else 'gone')
         assert len(SpecialPlaces(file).places) == kept and not main.ran
 
+    @pytest.mark.parametrize('place, tries', [((ELITE_PLANE, ELITE), 0), ((VALLEY, SPOT), 1)])
+    def test_not_looked_at(self, file, main, place, tries):
+        """She did not come near enough: at an elite a third of a try, the way back was counted before"""
+        places = SpecialPlaces(file)
+        row = places.add(*place)
+        places.save()
+        main.special_check = lambda sight: None
+        assert main.special_back(row) == 'left' and not main.ran
+        row, = SpecialPlaces(file).places
+        assert (row['tries'], row['empty']) == (tries, 1 - tries) and row['tried']
+
     @pytest.mark.parametrize('off, ways', [(10., 1), (80., 2)])
     def test_no_way_to_its_layer(self, file, main, off, ways):
         """On its map or not: once more to that place, on whatever ground"""
@@ -482,6 +520,52 @@ class TestRun:
         assert main.special_run() == 'left'
         row, = SpecialPlaces(file).places
         assert (row['y'], row['tries']) == (304.9, tries)
+
+    def elite(self, config, file, result='left', rated=False, way=True, tries=0, empty=0):
+        """A sighting of the 星彩 elite, `result` of its star-links, or no way up to it"""
+        if tries or empty:
+            places = SpecialPlaces(file)
+            places.add(ELITE_PLANE, ELITE, species=ELITE_PET, kind=STAR_COLOR).update(tries=tries, empty=empty)
+            places.save()
+        main = Catcher(config, name='星彩蓝羽西格尼')
+        main.minimap.plane, main.tried = ELITE_PLANE, []
+        if not way:
+            main.special_approach = lambda position=None, around=False: main.tried.append('no way')
+            main.special_gone = lambda: None
+
+        def star_link(marker, kind):
+            main.tried.append(result)
+            main._special_rated, main._special_at = rated, ELITE
+            return result
+
+        main.special_catch = star_link
+        main.special_run(SpecialSight(None, ELITE_PLANE, (0., 300.), None, on_minimap=ELITE))
+        rows = SpecialPlaces(file).places
+        return main.tried, [(row['tries'], row['empty']) for row in rows]
+
+    def test_an_elite_without_a_way(self, file, config):
+        """Three sightings from below a cliff, at the fourth one she stands beside it"""
+        for n in range(1, 4):
+            tried, rows = self.elite(config, file, way=False)
+            assert tried and rows == [(n // PLACE_EMPTY, n)]
+        assert self.elite(config, file, result='caught', rated=True) == (['caught'], [])
+
+    def test_an_elite_never_reached(self, file, config):
+        for _ in range(PLACE_TRIES * PLACE_EMPTY):
+            tried, rows = self.elite(config, file, way=False)
+            assert tried
+        # No more until the reset
+        assert self.elite(config, file, way=False) == ([], rows) and rows == [(PLACE_TRIES, 9)]
+
+    @pytest.mark.parametrize('result, rated, rows', [
+        # Another fight threw her out before a rate was read, and after
+        ('knocked', False, [(1, 2)]), ('knocked', True, [(2, 1)]), ('left', True, [(2, 1)]),
+        # No side of it locks: that is told
+        ('far', False, [(2, 1)]), ('zero', True, [(PLACE_TRIES, 1)]),
+        # Given back once
+        ('box_full', False, [(1, 1)]), ('box_full', True, [(1, 1)]), ('no_card', True, [])])
+    def test_what_counts_at_an_elite(self, file, config, result, rated, rows):
+        assert self.elite(config, file, result, rated, tries=1, empty=1) == ([result], rows)
 
     def test_no_card_is_no_better_the_next_time(self, file, config):
         assert self.run(file, config, results=['no_card']).special_run() == 'left'

@@ -20,6 +20,8 @@ from tasks.world.keywords import WorldBoss
 PLACE_SECONDS = 86400
 # Tries at one kibo, the one that saw it included, and seconds between two of them
 PLACE_TRIES = 3
+# So many tries at an elite that never read its catch rate count as one, 9 of them until the reset
+PLACE_EMPTY = 3
 PLACE_WAIT = 600
 # Two places this close may be one kibo, metres: it walks, and the marker's distance counts the height too
 PLACE_METRES = 60.
@@ -111,13 +113,14 @@ class SpecialPlaces:
         have neither
     seen, tried: Unix time it was seen last, and of the last try
     tries: Counted before each one, a try that ends in an error is one too
+    empty: Tries of an elite that told nothing about its catch rate, see nothing_told(). Not in files of before 0.4.49
     """
 
     def __init__(self, file, readonly=False):
         self.file = file
         self.readonly = readonly
         data = file.load() if not readonly and file.exists() else {}
-        self.places = [{'species': 0, 'kind': '', **row} for row in data.get('places') or []]
+        self.places = [{'species': 0, 'kind': '', 'empty': 0, **row} for row in data.get('places') or []]
 
     @classmethod
     def for_config(cls, config):
@@ -170,7 +173,7 @@ class SpecialPlaces:
         row = next((row for row in self.near(int(plane), position, species=species, kind=kind)
                     if now < place_end(row) and self.key(row) not in apart), None)
         if row is None:
-            row = {'plane': int(plane), 'y': None, 'species': 0, 'kind': '', 'tries': 0, 'tried': 0}
+            row = {'plane': int(plane), 'y': None, 'species': 0, 'kind': '', 'tries': 0, 'tried': 0, 'empty': 0}
             self.places.append(row)
         self.move(row, position, y=y, species=species, kind=kind)
         row['seen'] = int(now)
@@ -189,6 +192,17 @@ class SpecialPlaces:
         """A try begins"""
         row['tries'] += 1
         row['tried'] = int(time.time() if now is None else now)
+
+    @staticmethod
+    def nothing_told(row):
+        """
+        The try that was counted ended without a catch rate: no way up to it, or another fight on the way. An elite
+        stands there until the reset and tasks pass by all day, PLACE_EMPTY of them are one try.
+        """
+        if is_elite(row):
+            row['empty'] += 1
+            if row['empty'] % PLACE_EMPTY:
+                row['tries'] = max(row['tries'] - 1, 0)
 
     @staticmethod
     def last_try(row):
@@ -210,6 +224,18 @@ class SpecialPlaces:
         elite = elite_at(plane, place)
         return elite is not None and any(row['tries'] >= PLACE_TRIES and now < place_end(row)
                                          for row in self.near(plane, elite.position, metres=ELITE_NEAR))
+
+    def is_elite_special(self, elite, now=None):
+        """
+        Args:
+            elite (WorldBoss):
+
+        Returns:
+            bool: If it was seen as a special kibo since the last reset and is not caught
+        """
+        now = time.time() if now is None else now
+        return any(is_elite(row) and now < place_end(row)
+                   for row in self.near(elite.plane_id, elite.position, metres=ELITE_NEAR))
 
     @staticmethod
     def no_try(row):

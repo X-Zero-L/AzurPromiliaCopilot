@@ -20,6 +20,7 @@ from tasks.kibo.catch_record import KiboCatchRecord
 from tasks.kibo.farm import BOSS_DAILY_LIMIT, BossDailyRecord, FarmState
 from tasks.kibo.kibo import KiboCatch
 from tasks.kibo.lost_cards import LostCards
+from tasks.kibo.special import LEFT_SECONDS
 from tasks.map.keywords import Teleport
 from tasks.world.keywords import WorldBoss
 from tests.conftest import lost_row
@@ -400,6 +401,30 @@ def test_star_links_that_catch_nothing_end_for_the_day_without_a_week_of_pause(t
     assert runner.boss_daily_all_done is True
     assert bstate.skip_reason(1001004, max_losses=2, now=clock[0]) == 'losses 2/2 today'
     assert not bstate.paused_until
+
+
+def test_a_special_one_at_the_place_of_a_boss_costs_nothing(tmp_path, monkeypatch):
+    """No way leads there (SpecialWatch.goto): two such ways closed the boss for the day, with its clears"""
+    clock = [_ts(2026, 12, 25)]
+    runner, state, daily, bstate, _, visits = _make_runner(tmp_path, monkeypatch, {}, clock)
+    special, walks = [False], []
+
+    def walk(spot):
+        # Seen on the first way
+        special[0] = True
+        return walks.append(spot.boss.id)
+
+    monkeypatch.setattr(runner, 'special_elite_at', lambda plane, position: special[0])
+    monkeypatch.setattr(runner, 'farm_goto_spot', walk)
+    for _ in range(4):
+        _sweep(runner, clock, ('WorldBoss_1001002',))
+        clock[0] += LEFT_SECONDS
+    assert walks == [1001002] and not bstate.unreachable and not bstate.skip_reason(1001002, now=clock[0])
+    # Caught by special_go_back() or the player
+    special[0] = False
+    monkeypatch.setattr(runner, 'farm_goto_spot', lambda spot: True)
+    _sweep(runner, clock, ('WorldBoss_1001002',))
+    assert [boss for boss, _ in visits] == [1001002] and daily.count(1001002, now=clock[0]) == 1
 
 
 def test_a_way_that_fails_is_counted_over_the_runs_of_the_day(tmp_path, monkeypatch):

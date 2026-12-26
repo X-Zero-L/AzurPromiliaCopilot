@@ -227,6 +227,18 @@ class TestRun:
         run._farm_full = {HEAVY}
         assert run.collect_species(stops[1], 1).id == SMALL
 
+    @pytest.mark.parametrize('special', [True, False])
+    def test_a_special_elite_at_the_stop(self, tmp_path, stops, special):
+        """No task walks up to it: that is no stop out of reach, and it is not looked for again at once"""
+        run, state = _Run(tmp_path, {'far': [HEAVY]}), FarmState()
+        run.unreachable, run.FAILURES_IN_ROW = ('near',), 1
+        run.kibo_collect_state = lambda: state
+        run.special_elite_at = lambda plane, position: special and position == (10., 0.)
+        assert run.kibo_collect({SMALL, HEAVY}, goal=1) == special
+        assert run.visited == (['near', 'far'] if special else ['near'])
+        if special:
+            assert state.ready['near'] - time.time() == pytest.approx(LEFT_SECONDS, abs=30)
+
     def test_held_in_a_fight(self, tmp_path, stops):
         run = _Run(tmp_path, {'near': [SMALL], 'far': [HEAVY, SMALL]})
         heres, pick = [], run.collect_pick

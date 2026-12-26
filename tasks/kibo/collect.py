@@ -624,6 +624,11 @@ class KiboCollectMixin:
                 stop, first - self._farm_full, set(), self.collect_chance(stop, state),
                 stop.way(self.minimap.plane, here, self.kibo_pace())[0]))
             if not self.farm_goto_spot(stop):
+                if self.special_elite_at(stop.plane, stop.position):
+                    # No way leads there, that tells nothing of the other stops
+                    state.wait_kibo(stop, time.time() + LEFT_SECONDS)
+                    state.save()
+                    continue
                 state.ready[stop.key] = time.time() + EMPTY_RETRY
                 if self.walk_given_up:
                     state.walk_given_up(stop)
