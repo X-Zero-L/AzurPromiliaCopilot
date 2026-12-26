@@ -1046,6 +1046,28 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         self._mg_dismount()
         return bool(fly_res == ['arrive'] or fly_res is True)
 
+    def _mg_place(self, seconds=2.):
+        """
+        Where she stands, by new pictures until one reads well. PL20355 12-26 20:15: on the golden field every other
+        reading was weak (.61 to .87), and the visit ended on the first of them with 调查 on the screen.
+
+        Returns:
+            tuple[float, float]: None if no reading was good, or the main page is gone
+        """
+        gone = False
+        for _ in self.loop(skip_first=False, timeout=Timer(seconds, count=3)):
+            if not self.is_in_main():
+                if gone:
+                    # Twice in a row: a challenge or a page came up, whoever asked has to look at that at once
+                    return None
+                gone = True
+                continue
+            gone = False
+            fix = self.minimap.update(self.device.image, rotation=False)
+            if fix.position is not None and fix.similarity >= 0.68 and fix.inlier >= 0.42:
+                return fix.position
+        return None
+
     def _mg_move_to(
         self,
         plane: int,
@@ -1074,13 +1096,11 @@ class WorldMinigames(ExtraMinigameSolversMixin, WorldCollectibles):
         if has_live_device and dist <= threshold and hasattr(self.minimap, 'update'):
             # A dismount or a delayed release can move several metres after the route's last
             # 'arrive'. Never skip an approach solely on the tracker's cached coordinates.
-            self.device.screenshot()
-            if not self.is_in_main():
+            here = self._mg_place()
+            if here is None:
+                logger.warning(f'WorldMinigames: no good reading of the map at {pos_3d[:2]}; aborting move')
                 return False
-            fix = self.minimap.update(self.device.image, rotation=False)
-            if fix.position is None or fix.similarity < 0.68 or fix.inlier < 0.42:
-                return False
-            dist = math.dist(fix.position, (tx, tz))
+            dist = math.dist(here, (tx, tz))
         above_ground = self._mg_target_above_ground(plane, tx, tz, ty)
         here_y = getattr(self, 'nav_height', None)
         if here_y is not None and ty:

@@ -1009,3 +1009,68 @@ def test_collect_minigame_catches_click_spam_and_fails_only_that_stop(monkeypatc
     # Must return FAILED (not raise) and have cleared the click record.
     assert wm.collect_minigame(stop) == FAILED
     assert cleared
+
+
+def _near_the_target(readings, main=(True,)):
+    """`readings`, `main`: per new picture, the last one stays. Returns the runner and the number of pictures taken"""
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    taken = []
+
+    def loop(**kwargs):
+        for n in range(9):
+            taken.append(n)
+            yield n
+
+    def update(image, rotation=False):
+        similarity, inlier, place = readings[min(len(taken), len(readings)) - 1]
+        return SimpleNamespace(position=place, similarity=similarity, inlier=inlier)
+
+    wm = WorldMinigames.__new__(WorldMinigames)
+    wm.device = SimpleNamespace(image=np.zeros((720, 1280, 3), np.uint8), screenshot=lambda: None)
+    wm.minimap = SimpleNamespace(position=(469.7, 792.35), update=update)
+    # On the picture before the first new one the main page was there
+    wm.is_in_main = lambda: not taken or main[min(len(taken), len(main)) - 1]
+    wm._mg_target_above_ground = lambda *_a: 0.
+    wm.loop, wm.nav_flying = loop, False
+    wm.goto_no_chest_detour = Mock(return_value=['arrive'])
+    return wm, taken
+
+
+HERE, FAR = (469.7, 792.35), (476., 792.35)
+SCARECROW = (471.17, 792.81, 239.4)
+
+
+@pytest.mark.parametrize('readings, there, pictures', [
+    # PL20355 12-26 20:14:57: weak on the first pictures, good a moment later
+    ([(.61, .75, HERE), (.62, .75, HERE), (.85, .8, HERE)], True, 3),
+    ([(.85, .8, HERE)], True, 1),
+    ([(.61, .75, HERE)], False, 9), ([(.85, .3, HERE)], False, 9), ([(0., 0., None)], False, 9)])
+def test_a_weak_reading_of_the_map_does_not_end_the_visit(readings, there, pictures):
+    wm, taken = _near_the_target(readings)
+    assert wm._mg_move_to(101000, SCARECROW, threshold=2., allow_fly=False) is there
+    assert len(taken) == pictures
+    wm.goto_no_chest_detour.assert_not_called()
+
+
+def test_not_there_is_known_from_one_picture():
+    # She was moved since the last reading: she walks on at once
+    wm, taken = _near_the_target([(.85, .8, FAR)])
+    assert wm._mg_move_to(101000, SCARECROW, threshold=2., allow_fly=False) is True
+    assert len(taken) == 1
+    wm.goto_no_chest_detour.assert_called_once()
+    # Far from it by the last reading: no picture is taken for it at all
+    wm, taken = _near_the_target([(.61, .75, FAR)])
+    wm.minimap.position = FAR
+    assert wm._mg_move_to(101000, SCARECROW, threshold=2., allow_fly=False) is True
+    assert not taken
+
+
+def test_a_challenge_that_begins_is_not_waited_for():
+    good = (.85, .8, HERE)
+    wm, taken = _near_the_target([good], main=(False, False, True))
+    assert wm._mg_move_to(101000, SCARECROW, threshold=2., allow_fly=False) is False and len(taken) == 2
+    # One picture without the main page is none
+    wm, taken = _near_the_target([good], main=(False, True))
+    assert wm._mg_move_to(101000, SCARECROW, threshold=2., allow_fly=False) is True and len(taken) == 2
