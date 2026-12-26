@@ -2125,8 +2125,9 @@ class KiboFarmMixin(WalkLimitMixin):
                     self.kibo_box_full = True
                     logger.warning('奇波小屋没有空位可用，停止星结（不会自动放生）')
                     break
-                elif status == 'shiny':
-                    # Left alone, never attacked; it stays until the 04:00 reset or the player catches it
+                elif status in ('shiny', 'unproven'):
+                    # Left alone, never attacked; it stays until the 04:00 reset or the player catches it. Or it may be
+                    # one: not again in this run
                     blocked.add(spot.key)
                 elif status == 'retreat':
                     logger.warning('Team HP low at the boss, boss spots left out')
