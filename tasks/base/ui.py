@@ -1,7 +1,7 @@
 from alasio.base.timer import Timer
 from alasio.logger import logger
 
-from assets.base.page.asset import MAIN_CHAT, MAIN_GOTO_MENU, MENU_BACK, MENU_CLOSE
+from assets.base.page.asset import MAIN_CHAT, MAIN_GOTO_ACTIVITY, MAIN_GOTO_MENU, MENU_BACK, MENU_CLOSE
 from assets.grow.soul.asset import SOUL_CLOSE, SOUL_TITLE
 from assets.home.sale.asset import SALE_REPORT_CLOSE
 from assets.home.scene.asset import DORM_CHECK
@@ -42,7 +42,16 @@ class UI(RescueHandler):
         if not self.appear(MAIN_GOTO_MENU, interval=interval):
             # Under bright purple canopies or active scan rings MAIN_GOTO_MENU luma drops to ~0.79-0.84 while
             # MAIN_CHAT at the bottom-left stays >0.91 (non-world screens score <=0.32 on MAIN_GOTO_MENU)
-            if not (self.appear(MAIN_GOTO_MENU, similarity=0.76, interval=interval) and self.appear(MAIN_CHAT)):
+            # A white rock behind half of the icon: 0.746, and she stands still, so nothing changes until the task ends
+            # as stuck (live 12-27). With the gift icon at the top right as well 0.6 is enough (of 61,000 frames no page
+            # with all three has more than 0.52), if both are bright: a guide dims the HUD and its bright ring round the
+            # minimap runs through the menu icon, 0.607.
+            if not (self.appear(MAIN_CHAT) and (
+                    self.appear(MAIN_GOTO_MENU, similarity=0.76, interval=interval)
+                    or (self.appear(MAIN_GOTO_ACTIVITY)
+                        and all(self.image_color_count(icon, color=(255, 255, 255), threshold=180, count=300)
+                                for icon in (MAIN_CHAT, MAIN_GOTO_ACTIVITY))
+                        and self.appear(MAIN_GOTO_MENU, similarity=0.6, interval=interval)))):
                 return False
         # A template matches whatever the brightness is, the HUD dimmed under a
         # popup is not the main page: the glyph has to be bright

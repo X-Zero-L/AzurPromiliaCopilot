@@ -4,7 +4,7 @@ import pytest
 from alasio.base.image.imfile import image_load
 from alasio.testing.screenshot import image
 
-from assets.base.page.asset import MENU_BACK, MENU_CLOSE
+from assets.base.page.asset import MAIN_CHAT, MAIN_GOTO_ACTIVITY, MAIN_GOTO_MENU, MENU_BACK, MENU_CLOSE
 from module.base.button import get_button
 from module.config.config import Config
 from tasks.base.page import page_main, page_menu, page_quest
@@ -23,6 +23,29 @@ class TestPage:
     def test_world_day(self, main: UI):
         assert main.is_in_main()
         assert main.ui_get_current_page() == page_main
+
+    @image('base/world_white_rock.webp')
+    def test_world_white_rock(self, main: UI):
+        # Half of the menu icon lies on a white rock, 0.746: she stood there until the task ended as stuck
+        assert not main.appear(MAIN_GOTO_MENU, similarity=0.76)
+        assert main.is_in_main()
+
+    @image('base/world_white_rock.webp')
+    def test_world_white_rock_under_a_popup(self, main: UI):
+        main.device.image = (main.device.image * 0.5).astype('uint8')
+        assert not main.is_in_main()
+
+    @image('base/guide_open_map.webp')
+    def test_guide_over_the_world(self, main: UI):
+        # The HUD is dimmed, the bright ring of the guide runs through the menu icon: taps go nowhere here
+        assert main.appear(MAIN_GOTO_MENU, similarity=0.6)
+        assert main.appear(MAIN_CHAT) and main.appear(MAIN_GOTO_ACTIVITY)
+        assert not main.is_in_main()
+
+    @image('home/dorm_hud.webp')
+    def test_dorm_has_the_other_two_icons(self, main: UI):
+        assert main.appear(MAIN_CHAT) and main.appear(MAIN_GOTO_ACTIVITY)
+        assert not main.is_in_main()
 
     @image('base/menu.webp')
     def test_menu(self, main: UI):
