@@ -88,6 +88,12 @@ class TestProtagonist:
     def test_double_letter(self):
         assert resolve_card_names(['芃', '寒悠', '莉']) == ['芃芃', '寒悠悠', '莉莉']
 
+    @pytest.mark.parametrize('nick', ['莉莉~', '★莉莉★', '莉莉。'])
+    def test_nickname_is_a_character_and_a_symbol(self, nick):
+        # Both read as 莉莉, in whatever order they lie
+        assert resolve_card_names(['末音', nick, '莉莉']) == ['末音', AVATAR, '莉莉']
+        assert resolve_card_names(['莉莉', nick, '末音']) == ['莉莉', AVATAR, '末音']
+
     def test_nickname_of_latin_letters(self):
         assert resolve_card_names(['末音', '木昔', 'Wanderer', '夏儿']) == ['末音', '', AVATAR, '夏儿']
 
@@ -165,6 +171,13 @@ class TestFill:
     def test_somebody_else_in_the_slot(self, jp, monkeypatch):
         main = Editor(monkeypatch, self.cards(), {1: 0, 2: 1, 3: 3})
         assert main.team_fill(self.WANT) and main.chosen[3] == 2 and main.taps == [2]
+
+    @pytest.mark.parametrize('dark', ['リリィ', ''])
+    def test_nickname_is_a_character_and_a_symbol(self, jp, monkeypatch, dark):
+        # Also while the character is chosen and its own card is not read
+        main = Editor(monkeypatch, self.cards(lily=('リリィ', dark), nick=('リリィ~',) * 2), {1: 0, 2: 1})
+        assert main.team_fill(self.WANT) and main.chosen[3] == 2 and main.taps == [2]
+        assert main.team_fill(['涂山小玉', '米砂', '莉莉']) and main.chosen[3] == 4 and main.taps == [2, 4]
 
     def test_not_on_the_cards(self, jp, monkeypatch):
         main = Editor(monkeypatch, self.cards(), {1: 0, 2: 1})

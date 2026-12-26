@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import time
+import unicodedata
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
@@ -41,6 +42,7 @@ from assets.team.asset import (
     SQUAD_SHOWN_MARK,
 )
 from module.base.button import ClickButton, get_button
+from module.base.lang import game_lang
 from module.base.private import learn_name
 from module.base.frames import debug_frames, save_frame
 from module.config.config_file import ConfigFile
@@ -439,6 +441,29 @@ def parse_names(text: str) -> List[str]:
     return [n.strip() for n in str(text or '').replace('，', ',').replace('、', ',').split(',') if n.strip()]
 
 
+def read_card_names(texts: Sequence[str]) -> List[Tuple[str, float]]:
+    """
+    Returns:
+        list[tuple[str, float]]: The character of each card text and how much the text as it stands is like the name,
+            ('', 0.) for no character. Of two that read as the same one it is the closer: a player may be called
+            莉莉~, and a symbol is no difference to the lookup
+    """
+    read, first = [('', 0.)] * len(texts), {}
+    for i, text in enumerate(texts):
+        kit = match_non_avatar_kit(text)
+        if kit is None:
+            continue
+        shown = unicodedata.normalize('NFKC', text.strip())
+        close = SequenceMatcher(None, shown, getattr(kit, game_lang()), autojunk=False).ratio()
+        other = first.get(kit.cn)
+        if other is not None and read[other][1] >= close:
+            continue
+        if other is not None:
+            read[other] = ('', 0.)
+        read[i], first[kit.cn] = (kit.cn, close), i
+    return read
+
+
 def is_slip(read: str, name: str) -> bool:
     """If a folded text is the name with one wrong letter, or without its double one (ノノ is read as ノ)"""
     if len(read) == len(name):
@@ -473,11 +498,10 @@ def resolve_card_names(texts: Sequence[str], known: Sequence[str] = ()) -> List[
     """
     names = [*known, *[''] * (len(texts) - len(known))]
     taken = {name for name in names if name}
-    for i, text in enumerate(texts):
-        kit = match_non_avatar_kit(text) if not names[i] else None
-        if kit is not None and kit.cn not in taken:
-            names[i] = kit.cn
-            taken.add(kit.cn)
+    for i, (name, _) in enumerate(read_card_names(texts)):
+        if name and not names[i] and name not in taken:
+            names[i] = name
+            taken.add(name)
     for i, text in enumerate(texts):
         read = fold_name(text or '')
         if names[i] or not read:
@@ -509,8 +533,9 @@ class TeamSet(World):
     # Taps on 编队 of the menu that may go unanswered before giving up: the game refuses it in a fight and inside a
     # running challenge
     TEAM_OPEN_TRIES = 3
-    # Cards of the open editor that were read as a character, (row, col) -> name. They keep their places
-    _team_named: Dict[Tuple[int, int], str] = {}
+    # Cards of the open editor that were read as a character, by (row, col), see read_card_names(). They keep their
+    # places
+    _team_named: Dict[Tuple[int, int], Tuple[str, float]] = {}
 
     def team_land(self) -> bool:
         """
@@ -667,17 +692,21 @@ class TeamSet(World):
         Returns:
             list[str]: The character of each card, '' for one that was not read as any
         """
-        read = {}
-        for cell, text in zip(cells, texts):
-            kit = match_non_avatar_kit(text)
-            if kit is not None and kit.cn not in read.values():
-                read[cell] = kit.cn
-        named = {cell: name for cell, name in self._team_named.items() if name not in read.values()}
-        if any(self._team_named.get(cell, name) != name for cell, name in read.items()):
+        read = {cell: found for cell, found in zip(cells, read_card_names(texts)) if found[0]}
+        named = self._team_named
+        if any(named[cell][0] != name for cell, (name, _) in read.items() if cell in named):
             # Other cards than before
             named = {}
-        self._team_named = {**named, **read}
-        return [self._team_named.get(cell, '') for cell in cells]
+        named = dict(named)
+        for cell, (name, close) in read.items():
+            other = next((c for c, found in named.items() if found[0] == name and c != cell), None)
+            if other is not None:
+                if named[other][1] >= close:
+                    continue
+                del named[other]
+            named[cell] = (name, close)
+        self._team_named = named
+        return [named[cell][0] if cell in named else '' for cell in cells]
 
     def team_badge_read(self, card: Card) -> int:
         """
