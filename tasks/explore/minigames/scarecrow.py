@@ -23,6 +23,7 @@ the post loses HP anyway (a bird went back to it), fight at the post until it st
 """
 import math
 import re
+import threading
 import time
 
 import cv2
@@ -36,13 +37,16 @@ from module.base.lang import game_lang
 from module.device.control import TouchBuilder
 from module.ocr.ocr import Ocr
 from tasks.combat.boss_catch import boss_active_layer_ratio, boss_hp_ratio
+from tasks.combat.controller import CONTACT_ATTACK, TAP_DOWN_MS
 from tasks.combat.enemy import EnemyBar, enemy_bars
-from tasks.combat.field import FIELD_RETREAT_HP
+from tasks.combat.field import FIELD_RETREAT_HP, FIGHT_ATTACK
+from tasks.combat.technique import CHAIN_GAP_MS
 from tasks.explore.minigames.camps import _position
 from tasks.explore.minigames.rewards import open_reward
 from tasks.map.control.joystick import CONTACT_JOYSTICK, JOYSTICK_CENTER, RADIUS_RUN, angle_to_point
 from tasks.map.control.waypoint import GotoController, MotionModel
 from tasks.map.resource.resource import angle_diff, bearing
+from tasks.map.route.objects import load_objects
 from tasks.map.world.world import DONE, FAILED, SKIP
 
 # world_enemy_group 23110, the hostile trio of every wave: enemyList 310032|310031|310031 (CN tables)
@@ -95,12 +99,28 @@ STEP_OFF = 1.8
 BURST_BARS = 2
 # Seconds between lock-on taps, so the hits move from bird to bird
 LOCK_CYCLE = 2.5
+# The attack chain takes a tap every CHAIN_GAP_MS, and a look at the defence takes longer: 12-21 20396 lasted 52 s with
+# 50 attacks in 85 looks, .95 a second. The fights that do 5,400 to 7,900 damage a second make 2.9
+CHAIN_TAPS = 2
+# Seconds before the end of the round without a tap ahead
+LAST_TAP = 1.
+# Seconds without a look for plates after one that found none: it takes a third of the whole look
+PLATE_EVERY = .5
 # Seconds a plate at the post is read before it is left, and seconds without it that count as gone
 PLATE_WAIT = 9.
 PLATE_GONE = 1.5
 # Px beside an unread plate that no strike goes to (a lunge and its area), and px per degree at the screen centre
 STRIKE_CONE = 220.
 PX_PER_DEGREE = 18.
+# Metres around the place of a wild kibo by the game data where nothing is struck: a 闪光 one has the name of any other,
+# so none may be hit. 20355 12-21 20:37:10: she was carried from the 14 m of HOLD_RADIUS to 24.8 m between two readings
+# of her place, and an attack reaches some 4 m further. How far they walk about is not known, their plates hold too.
+WILD_CLEAR = 15.
+# A post needs this much room on the side of a wild kibo, else it is left out
+WILD_ROOM = 3.
+WILD_KINDS = ('enemy_fixed', 'enemy_random', 'boss', 'kibo', 'creature_puzzle', 'spirit_puzzle')
+# Seconds without a reading of her place after which nothing is struck
+PLACE_FRESH = 1.
 OCR_GUARD_TIMER = Ocr((548, 12, 716, 50), name='OCR_T23_TIMER')
 OCR_GUARD_HP = Ocr((59, 270, 111, 292), name='OCR_T23_HP')
 
@@ -303,15 +323,15 @@ def _plates_known(ui, spec, reader):
 
 def _hold_strike(ui, kinds, bars):
     """
-    No strike in the direction of a plate nobody could read.
+    No strike in the direction of a plate nobody could read, nor of one that names another kibo than the attackers.
 
     Returns:
         float | None: Degrees to turn towards an attacker clear of it (0 without one) while the strike is held,
             None to strike
     """
-    from tasks.explore.minigames.plate_identity import ATTACKER, UNKNOWN
+    from tasks.explore.minigames.plate_identity import ATTACKER
 
-    unknown = [p.body[0] for p, kind in kinds if kind == UNKNOWN]
+    unknown = [p.body[0] for p, kind in kinds if kind != ATTACKER]
     if not unknown:
         return None
     known = [bar.center[0] for bar in sorted(bars, key=lambda b: -b.w)]
@@ -322,6 +342,17 @@ def _hold_strike(ui, kinds, bars):
     if not clear:
         return 0.
     return max(-56., min(56., 1.4 * (min(clear, key=lambda x: abs(x - 640)) - 640) / PX_PER_DEGREE))
+
+
+def _wild_places(spec, anchor):
+    """Places of the wild kibo and enemies around a post, by the game data."""
+    objects = load_objects(spec.plane)
+    return [tuple(row[:2]) for kind in WILD_KINDS for row in objects.rows(kind)
+            if math.dist(row[:2], anchor[:2]) < HOLD_LIMIT + 2 * WILD_CLEAR]
+
+
+def _wild_near(wild, place, clear=WILD_CLEAR):
+    return any(math.dist(w, place[:2]) < clear for w in wild)
 
 
 def _return_step(ui, fix, anchor, distance):
@@ -574,13 +605,35 @@ class GuardPlan:
         return f'{self.mode}, HP lost per wave {self.waves}'
 
 
+class AttackTaps:
+    """The next taps of the attack chain while the round is looked at: the device waits for them, not the look."""
+
+    def __init__(self, ui):
+        self.ui = ui
+        self.thread = None
+
+    def follow(self, taps=CHAIN_TAPS - 1):
+        """After an attack tap. Nothing while the last ones are still going out"""
+        if self.thread is not None and self.thread.is_alive():
+            return
+        builder = TouchBuilder(self.ui.device, contact=CONTACT_ATTACK)
+        for _ in range(taps):
+            builder.wait(CHAIN_GAP_MS).down(*FIGHT_ATTACK).commit().wait(TAP_DOWN_MS).up().commit()
+        self.thread = threading.Thread(target=builder.send, name='T23 attack', daemon=True)
+        self.thread.start()
+
+    def done(self):
+        if self.thread is not None:
+            self.thread.join(1.)
+
+
 def unplayed_log():
     logger.warning('守护稻草人：目前的打法还没有赢过一次，先不打 / '
                    'Scarecrow defence: never won with the current way to play it, left out for now')
 
 
 def defend_scarecrow(ui, spec):
-    from tasks.explore.minigames.plate_identity import SPECIAL, UNKNOWN, PlateReader, enemy_names
+    from tasks.explore.minigames.plate_identity import ATTACKER, SPECIAL, PlateReader, enemy_names
 
     if not PLAYED:
         unplayed_log()
@@ -607,6 +660,11 @@ def defend_scarecrow(ui, spec):
     if (min(math.dist(p[:2], anchor[:2]) for p in spawns) <= TAG_DISTANCE + TAG_RADIUS
             or math.dist(spec.object_world_pos(friendly[0])[:2], anchor[:2]) > 1):
         return SKIP
+    wild = _wild_places(spec, anchor)
+    if _wild_near(wild, anchor, WILD_CLEAR + WILD_ROOM):
+        logger.warning(f'T23 pl={spec.id}: wild kibo live {min(math.dist(w, anchor[:2]) for w in wild):.0f} m from the '
+                       f'post, left out so that none of them is hit')
+        return SKIP
     reader = PlateReader(ui, spec, enemy_names(ATTACKER_ENEMIES))
     state = _start(ui, spec, anchor, reader)
     if state in (FAILED, SKIP):
@@ -614,6 +672,9 @@ def defend_scarecrow(ui, spec):
     if state == 'chest':
         return DONE if open_reward(ui, spec, 'chest') else FAILED
     plan = GuardPlan(spec.id, GUARD_MODE.get(spec.id, 'tag'), anchor, spawns, interval)
+    if any(_wild_near(wild, point, WILD_CLEAR + TAG_RADIUS) for point in plan.points):
+        # No fight out on the lanes, a wild kibo lives beside one
+        plan.mode = 'hold'
     logger.info(f'T23 pl={spec.id}: defence mode {plan.mode}')
     target = anchor
 
@@ -626,6 +687,10 @@ def defend_scarecrow(ui, spec):
     last_hit = last_lock = start
     holding = False
     seen = 0
+    kinds, next_plates = [], start
+    # Her last place and when it was read, and if nothing is struck because of it
+    place, placed, off = None, -math.inf, False
+    taps = AttackTaps(ui)
     try:
         for _ in ui.loop(skip_first=False, timeout=guard + interval + 24):
             now = time.monotonic()
@@ -735,18 +800,34 @@ def defend_scarecrow(ui, spec):
                         _return_step(ui, fix, target, distance)
                     continue
                 previous = now, fix.position, fix.camera
+                place, placed = fix.position, now
+            lost = now - placed > PLACE_FRESH
+            if lost or _wild_near(wild, place):
+                if manual:
+                    ui.control_release()
+                if not off:
+                    logger.info(f'T23 pl={spec.id}: nothing is struck, '
+                                + ('her place is not known' if lost else 'a wild kibo lives near here'))
+                off = True
+                if located:
+                    _return_step(ui, fix, anchor, math.dist(fix.position, anchor[:2]))
+                    previous = None
+                continue
+            off = False
             bars = _wave_bars(frame)
-            kinds = reader.look(_plates(ui, spec), now)
+            if kinds or now >= next_plates:
+                kinds = reader.look(_plates(ui, spec), now)
+                next_plates = now + PLATE_EVERY
             if any(kind == SPECIAL for _, kind in kinds):
                 logger.warning(f'T23 pl={spec.id}: the plate of a special kibo in the round, leaving')
                 return SKIP
-            unread = any(kind == UNKNOWN for _, kind in kinds)
+            unread = any(kind != ATTACKER for _, kind in kinds)
             turn = _hold_strike(ui, kinds, bars)
             if turn is not None:
                 if manual:
                     ui.control_release()
                 if not holding:
-                    logger.info(f'T23 pl={spec.id}: a plate not identified in the direction of the strike, holding')
+                    logger.info(f'T23 pl={spec.id}: the plate of another kibo in the direction of the strike, holding')
                 holding = True
                 if abs(turn) >= 8. and now >= next_turn:
                     ui.joystick.camera_turn(turn)
@@ -760,7 +841,7 @@ def defend_scarecrow(ui, spec):
                 manual = True
                 ui.control_reset(keep_team=True, record_ocr=False)
             seen = len(bars)
-            # An unread plate in view: the lock stays where it is
+            # The plate of another kibo in view: the lock stays where it is
             if bars and not unread and getattr(ui, '_manual_locked', False) and now - last_lock >= LOCK_CYCLE:
                 # The next look taps lock-on again: the hits move to another bird of the trio
                 ui._manual_locked = False
@@ -768,6 +849,9 @@ def defend_scarecrow(ui, spec):
             # The ultimate and the kibo (a taunting kibo on the combat squad, runner.mg_team_combat) are kept for
             # two birds and more on screen: a trio arriving, not the last bird of one
             action = ui.control_step(bars, no_burst=len(bars) < BURST_BARS)
+            # No tap without a look while the plate of another kibo shows, and none after the end of the round
+            if action == 'attack' and not unread and deadline - time.monotonic() > LAST_TAP:
+                taps.follow()
             if action in ('switch', 'ultimate', 'skill', 'kibo'):
                 logger.info(f'T23 pl={spec.id}: {action}, {len(bars)} visible bars')
             if located and now - last_hit >= QUIET_TURN and now >= next_turn:
@@ -784,6 +868,7 @@ def defend_scarecrow(ui, spec):
         else:
             return FAILED
     finally:
+        taps.done()
         if manual:
             ui.control_end()
             ui.device.screenshot_interval_set()

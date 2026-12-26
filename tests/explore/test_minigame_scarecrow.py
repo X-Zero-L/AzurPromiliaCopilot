@@ -1,4 +1,5 @@
 import math
+import threading
 from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock
@@ -19,7 +20,9 @@ def _scene(monkeypatch, spec, frames):
     ui.is_in_main = lambda: True
     ui.actions = []
     ui.device = SimpleNamespace(click=ui.actions.append, image=None, screenshot_interval_set=Mock(),
-                                stuck_record_clear=Mock())
+                                stuck_record_clear=Mock(),
+                                touch_send=lambda builder: ui.touches.append(''.join(builder.commands)))
+    ui.touches = []
     ui.field_special_kibo = lambda: 'special' if ui.device.image == 'special' else None
     ui.field_kibo_plates = lambda: []
     ui.appear = lambda a, **kw: a == scarecrow.MG_SUBMAP_CHALLENGE_CHECK and ui.device.image in ('quiet', 'wave')
@@ -39,6 +42,8 @@ def _scene(monkeypatch, spec, frames):
     # The frame-level tests below were written for holding the post; 'tag' has its own tests
     monkeypatch.setattr(scarecrow, 'GUARD_MODE', {spec.id: 'hold'})
     monkeypatch.setattr(scarecrow, 'PLAYED', True)
+    # Most posts are left out because of the wild kibo around them, the fight itself is tested on all
+    monkeypatch.setattr(scarecrow, '_wild_places', lambda spec, anchor: [])
     ui.now = 0.
     monkeypatch.setattr(scarecrow, 'time', SimpleNamespace(monotonic=lambda: ui.now))
     monkeypatch.setattr(scarecrow.OCR_GUARD_TIMER, 'ocr_single_line', lambda _: f'01:{30 - int(ui.now):02}:00')
@@ -519,6 +524,81 @@ def test_scarecrow_keeps_the_ultimate_and_the_kibo_for_two_birds(monkeypatch):
     assert (0, True) in seen and (1, True) in seen and (2, False) in seen
 
 
+def _taps_at_once(monkeypatch):
+    """The taps ahead go out in the look they belong to, not whenever a thread gets its turn beside this clock"""
+    monkeypatch.setattr(scarecrow, 'threading', SimpleNamespace(Thread=lambda target, **kw: SimpleNamespace(
+        start=target, is_alive=lambda: False, join=lambda *a: None)))
+
+
+def test_scarecrow_the_attack_chain_goes_on_between_two_looks(monkeypatch):
+    _taps_at_once(monkeypatch)
+    # 12-21 20396: one tap a look made .95 attacks a second, a third of what the fights in the dungeons make
+    ui, spec, _ = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 6 + ['end'] * 3)
+    steps = iter(['attack', 'skill', 'attack', 'switch', 'attack'])
+    ui.control_step = lambda bars, no_burst=False: next(steps, 'wait')
+    assert ui.solve_t23_defense_wave(spec) == DONE
+    x, y = scarecrow.FIGHT_ATTACK
+    # The device waits for the swing before it, the look goes on
+    assert ui.touches == [f'w 300\nd 3 {x} {y} 100\nc\nw 40\nu 3\nc\n'] * 3
+
+
+def test_scarecrow_no_tap_ahead_with_an_unread_plate_in_view(monkeypatch):
+    _taps_at_once(monkeypatch)
+    # It may be far enough from the strike now, and in its way .3 s later
+    ui, spec, _ = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 7 + ['end'] * 3)
+    _name_plates(monkeypatch, lambda: 'unknown' if 6 <= ui.now <= 7 else None)
+    monkeypatch.setattr(scarecrow, '_hold_strike', lambda *a: None)
+    sent, attacks = [], []
+    ui.device.touch_send = lambda builder: sent.append(ui.now)
+    ui.control_step = lambda bars, no_burst=False: attacks.append(ui.now) or 'attack'
+    assert ui.solve_t23_defense_wave(spec) == DONE
+    assert set(attacks) - set(sent) == {6., 7.} and len(sent) >= 3
+
+
+def test_scarecrow_no_tap_goes_out_after_the_end_of_the_round(monkeypatch):
+    _taps_at_once(monkeypatch)
+    ui, spec, _ = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 92)
+    monkeypatch.setattr(scarecrow.OCR_GUARD_TIMER, 'ocr_single_line',
+                        lambda _: f'{int(90 - ui.now) // 60:02}:{int(90 - ui.now) % 60:02}:00')
+    sent, attacks = [], []
+    ui.device.touch_send = lambda builder: sent.append(ui.now)
+    ui.control_step = lambda bars, no_burst=False: attacks.append(ui.now) or 'attack'
+    ui.solve_t23_defense_wave(spec)
+    assert attacks[-1] == 89. and sent and max(sent) == 88.
+
+
+def test_scarecrow_no_taps_on_top_of_those_still_going_out():
+    sent, go = [], threading.Event()
+    ui = SimpleNamespace(device=SimpleNamespace(touch_send=lambda builder: sent.append(1) or go.wait(5.)))
+    taps = scarecrow.AttackTaps(ui)
+    taps.follow()
+    taps.follow()
+    go.set()
+    taps.done()
+    taps.follow()
+    taps.done()
+    assert len(sent) == 2
+
+
+def test_scarecrow_looks_for_plates_twice_a_second_and_always_with_one_there(monkeypatch):
+    ui, spec, _ = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 40)
+    looks = []
+    monkeypatch.setattr(scarecrow, '_plates', lambda ui, spec: looks.append(round(ui.now, 1)) or [])
+    _name_plates(monkeypatch, lambda: 'ordinary' if 6. <= ui.now <= 6.9 else None)
+    stream = ui.loop
+
+    def quick(**kw):
+        for frame in stream(**kw):
+            # Five looks a second once the defence runs
+            ui.now -= .8 if ui.now > 5 else 0.
+            yield frame
+
+    ui.loop = quick
+    ui.solve_t23_defense_wave(spec)
+    before, during = [t for t in looks if 5. < t < 6.], [t for t in looks if 6. <= t <= 6.9]
+    assert len(before) <= 2 and len(during) >= 4
+
+
 def test_scarecrow_steps_off_a_flat_post_it_stands_on(monkeypatch):
     # 20395 12-19 06:04: on top of the damaged post at 0.29 m, no row on any read
     spec = minigame_spec(20395)
@@ -533,8 +613,9 @@ def test_scarecrow_steps_off_a_flat_post_it_stands_on(monkeypatch):
     assert math.dist(point[:2], dummy[:2]) == pytest.approx(scarecrow.STEP_OFF)
 
 
-@pytest.mark.parametrize('kind, held', [('attacker', False), ('ordinary', False), ('unknown', True)])
-def test_scarecrow_only_an_unread_plate_holds_the_strike(monkeypatch, kind, held):
+@pytest.mark.parametrize('kind, held', [('attacker', False), ('ordinary', True), ('unknown', True)])
+def test_scarecrow_every_plate_but_an_attackers_holds_the_strike(monkeypatch, kind, held):
+    # A 闪光 kibo has the name of any other, so the name of another species is no permission
     ui, spec, _ = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 7 + ['end'] * 3)
     _name_plates(monkeypatch, lambda: kind if 6 <= ui.now <= 7 else None)
     assert ui.solve_t23_defense_wave(spec) == DONE
@@ -555,3 +636,65 @@ def _name_plates(monkeypatch, kind):
 
     monkeypatch.setattr(PlateReader, 'look', lambda self, plates, now: (
         [(KiboPlate((600, 200), .8), kind())] if kind() else []))
+
+
+WILD_PLACES = scarecrow._wild_places
+
+
+def _post(pid):
+    spec = minigame_spec(pid)
+    return spec, spec.object_world_pos(spec.objects_by_tag('dummy')[0])
+
+
+def test_scarecrow_posts_beside_a_wild_kibo_are_left_out(monkeypatch):
+    played = []
+    for spec in minigame_specs(types=[23]):
+        ui, spec, _ = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 3 + ['end'] * 3, spec.id)
+        monkeypatch.setattr(scarecrow, '_wild_places', WILD_PLACES)
+        if ui.solve_t23_defense_wave(spec) == DONE:
+            played.append(spec.id)
+        else:
+            assert ui.actions == []
+    assert played == [20355, 20356, 20394, 20396]
+
+
+def test_scarecrow_the_nearest_wild_kibo_of_the_posts():
+    for pid, metres in ((20355, 27.6), (20394, 22.8), (20396, 19.6), (20395, 12.5)):
+        spec, post = _post(pid)
+        assert min(math.dist(w, post[:2]) for w in WILD_PLACES(spec, post)) == pytest.approx(metres, abs=.1)
+
+
+def test_scarecrow_strikes_nothing_near_the_place_of_a_wild_kibo(monkeypatch):
+    # 20355: 13 m out towards the wild kibo 27.6 m away she is 14.6 m from it, within the 14 m she may fight in
+    ui, spec, anchor = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 7 + ['end'] * 3, 20355)
+    wild = min(WILD_PLACES(spec, anchor), key=lambda w: math.dist(w, anchor[:2]))
+    monkeypatch.setattr(scarecrow, '_wild_places', WILD_PLACES)
+    out = 13. / math.dist(wild, anchor[:2])
+    near = tuple(a + (w - a) * out for a, w in zip(anchor[:2], wild))
+    ui.minimap.update = lambda *a, **k: SimpleNamespace(
+        position=near if 6 <= ui.now <= 7 else anchor[:2], similarity=.95, inlier=.8, camera=0., local=True,
+        plane=spec.plane)
+    back = []
+    monkeypatch.setattr(scarecrow, '_return_step', lambda ui, fix, target, distance: back.append((ui.now, target)))
+    assert ui.solve_t23_defense_wave(spec) == DONE
+    assert ui.actions == ['repair'] + ['quiet'] * 4 + ['chest']
+    assert back == [(6., anchor), (7., anchor)]
+
+
+def test_scarecrow_strikes_nothing_while_her_place_is_not_known(monkeypatch):
+    ui, spec, anchor = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 8 + ['end'] * 3)
+    ui.minimap.update = lambda *a, **k: SimpleNamespace(
+        position=None if 6 <= ui.now <= 8 else anchor[:2], similarity=.95, inlier=.8, camera=0., local=True,
+        plane=spec.plane)
+    assert ui.solve_t23_defense_wave(spec) == DONE
+    # The place read at 5 s counts at 6, not at 7 and 8
+    assert ui.actions == ['repair'] + ['quiet'] * 5 + ['chest']
+
+
+def test_scarecrow_stays_at_the_post_if_a_lane_ends_beside_a_wild_kibo(monkeypatch):
+    ui, spec, anchor = _defence(monkeypatch, ['prompt'] * 2 + ['quiet'] * 5 + ['end'] * 3, 20355)
+    monkeypatch.setattr(scarecrow, 'GUARD_MODE', {})
+    monkeypatch.setattr(scarecrow, '_wild_places', WILD_PLACES)
+    ui._mg_move_to = Mock(return_value=True)
+    assert ui.solve_t23_defense_wave(spec) == DONE
+    assert all(math.dist(c.args[1][:2], anchor[:2]) < 3. for c in ui._mg_move_to.call_args_list)

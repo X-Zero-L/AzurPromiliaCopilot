@@ -9,7 +9,8 @@ species, not a permission to strike.
 - ordinary: the exact name of another species, read twice alike on two frames.
 - unknown: everything else, also a species read once, or with something above the plate that may be that word
   (shiny.plate_word). A special name that lost part of its prefix is no species.
-An unknown plate that sits where an attacker was read a moment ago keeps that identity, nothing else is inherited.
+An unknown plate that sits where an attacker was read a moment ago keeps that identity, unless something is above it
+that may be the word SPECIAL. Nothing else is inherited.
 """
 import math
 from dataclasses import dataclass
@@ -164,7 +165,7 @@ class PlateReader:
                 track.attacker_at = now
             elif kind == ORDINARY and (old is None or old.kind != ORDINARY or old.text != track.text):
                 kind = UNKNOWN
-            elif kind == UNKNOWN and now - track.attacker_at <= SAME_SECONDS:
+            elif kind == UNKNOWN and not word and now - track.attacker_at <= SAME_SECONDS:
                 kind = ATTACKER
             logger.info(f'Plate pl={self.spec.id}: {plate} {text!r} reads {seen}, taken as {kind}')
             self.tracks.append(track)
