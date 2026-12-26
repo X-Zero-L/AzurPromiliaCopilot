@@ -15,6 +15,7 @@ from tasks.map.route.target import RouteTarget
 from tasks.map.world.world import SKIP
 from tasks.particle import farm
 from tasks.particle.farm import ParticleFarm
+from tasks.particle.lock import LOCK_FIGHTS
 from tasks.particle.plan import ParticleGain
 
 # Camp 5012 of 火花雀 (500156) on 新芽山谷
@@ -45,6 +46,8 @@ def _ui(monkeypatch, labels=(), plates=(), special=None, corridor=True, species=
     monkeypatch.setattr(farm, 'in_corridor', lambda ui, target, guard, plate: corridor)
     # The looks of the way: tests/kibo/test_special_seen.py
     ui.clear, ui.ago = clear, 0.
+    # Lock-on waits for every plate here, tests/particle/test_lock.py is about the camps where it does not
+    ui._particle_lock_fights = [[]] * LOCK_FIGHTS
     ui.__dict__['minimap'] = SimpleNamespace(plane=100000, position=(10., 20.))
     monkeypatch.setattr(ParticleFarm, 'special_seen_since',
                         lambda self: farm.time.time() - self.ago if self.clear else 0.)

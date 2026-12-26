@@ -212,6 +212,8 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
     # special kibo: it is not hit, whatever SpecialKibo.Unproven says (the owner's rule, 12-24). Until the plate of an
     # enemy of this task was read and attacked
     _field_turned = False
+    # When the last picture without any sign of a fight was taken
+    _field_calm_at = 0.
     # The HP bar of a boss in the last field_fight(): if it was shown, and the names read off it
     _field_boss_shown = False
     _field_boss_names = ()
@@ -323,7 +325,9 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
         if locked and self._field_lock_new:
             self._field_lock_new = False
             self.field_locked_look()
-        if plates or time.time() - self._field_kibo_at < KIBO_QUIET:
+        blocked = plates or time.time() - self._field_kibo_at < KIBO_QUIET
+        early = blocked and not locked and self.is_field_lock_early()
+        if blocked and not early:
             if self.field_start_stay():
                 return locked
             self._field_idle = True
@@ -335,33 +339,74 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
         if not locked and self.field_special_now():
             self._field_kibo_at = self._field_special_at = time.time()
             return False
-        if not locked and self.field_lock_face():
+        if not locked and (not self.is_field_lock_clear() if early else self.field_lock_face()):
             return False
         if not locked:
-            self._field_lock_new = True
-            self._field_gold = False
-            self._field_lock_kept = lock_star(self.device.image) is not None
-            if self._field_lock_kept:
-                # Still on from before: a tap would let go (12-24 00:32: on, off and on again in one visit)
-                return True
-            for _ in range(2):
-                gold = self.is_field_locked_on()
-                self.field_tap(FIGHT_LOCKON)
-                # The view turns to what was locked: the plate next to the crosshair is not its own yet, and one may
-                # come into the picture. The next picture is from after that, however long reading it takes
-                for _ in self.loop(timeout=Timer(LOCK_SECONDS)):
-                    pass
-                on = self.is_field_locked_on()
-                if on or not gold:
-                    break
-                # It was on, with its star out of the picture: that tap let go
-            self._field_gold = gold and on
-            self._field_idle = not on
+            self.field_lock_on()
             return True
         if self._field_own and not self.field_start_held():
             self._field_turned = False
             self.field_attack()
         return True
+
+    def field_lock_on(self):
+        """
+        Lock on to what stands in front of her
+        """
+        self._field_lock_new = True
+        self._field_gold = False
+        self._field_lock_kept = lock_star(self.device.image) is not None
+        if self._field_lock_kept:
+            # Still on from before: a tap would let go (12-24 00:32: on, off and on again in one visit)
+            return
+        for _ in range(2):
+            gold = self.is_field_locked_on()
+            self.field_tap(FIGHT_LOCKON)
+            # The view turns to what was locked: the plate next to the crosshair is not its own yet, and one may
+            # come into the picture. The next picture is from after that, however long reading it takes
+            for _ in self.loop(timeout=Timer(LOCK_SECONDS)):
+                if self.is_field_lock_seen():
+                    break
+            on = self.is_field_locked_on()
+            if on or not gold:
+                break
+            # It was on, with its star out of the picture: that tap let go
+        self._field_gold = gold and on
+        self._field_idle = not on
+
+    def is_field_lock_seen(self):
+        """
+        Returns:
+            bool: If what was locked on is seen, and the view stands (instead of LOCK_SECONDS)
+        """
+        return False
+
+    def is_field_lock_early(self):
+        """
+        Returns:
+            bool: If lock-on may come while a plate is not read yet. It starts no fight, and nothing is hit before
+                every plate is read
+        """
+        return False
+
+    def is_field_lock_clear(self):
+        """
+        The last look before such a lock-on, on the screenshot of field_special_now().
+
+        Returns:
+            bool: If this screenshot surely shows nothing special
+        """
+        return False
+
+    def is_field_lock_fight(self):
+        """
+        On the first look that shows a fight.
+
+        Returns:
+            bool: If it began right after a lock-on, with nothing hit and not everything known that stood here: she
+                leaves without a hit
+        """
+        return False
 
     def field_start_stay(self):
         """
@@ -871,8 +916,9 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
                 'catch_ready' boss HP reached `<= catch_hp`, 'timeout',
                 'unproven' left without a hit, the enemies may be special kibo (field_must_leave), or the name of an
                 elite or a boss could not be read (field_name_needed), or her HP went low before it was,
-                'left' the fight goes on with an enemy that only a turn of the view showed (_field_turned), nothing
-                pressed since, the caller goes away from it
+                'left' the fight goes on with an enemy that only a turn of the view showed (_field_turned), or began
+                right after a lock-on with something not known here (is_field_lock_fight()), nothing pressed since, the
+                caller goes away from it
 
         Pages:
             in: page_main
@@ -910,6 +956,7 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
         # Turns of the view after the last sign of the fight
         turns = 0
         self._field_turned = False
+        self._field_calm_at = 0.
         # Bars and plates of the last frame: one alone counts from its second frame, a red effect may look like a
         # bar, the flash of a skill like the icon of a plate
         bars_shown = Timer(FIELD_CONFIRM, count=1)
@@ -1141,6 +1188,14 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
                     logger.attr('FieldLeft', f'an enemy that only a turn of the view showed, {len(bars)} HP bars and '
                                              f'nothing that says what it is, {"after" if fought else "before"} the '
                                              f'fight: not attacked')
+                    result = 'left'
+                    break
+                if not bars and not primary_active:
+                    self._field_calm_at = getattr(self.device, 'frame_time', None) or now
+                if primary_active and not fought and self.is_field_lock_fight():
+                    self.control_release()
+                    if auto:
+                        self.joystick_hold(dx=0, dy=JOYSTICK_RADIUS, duration=0.1)
                     result = 'left'
                     break
                 if primary_active or boss_locked:

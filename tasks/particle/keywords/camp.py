@@ -24,6 +24,7 @@ ParticleCamp_102 = ParticleCamp(
         (705, (15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 20.0, 20.0, 25.0, 30.0, 30.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 森彩灵蝶
 ParticleCamp_103 = ParticleCamp(
@@ -40,6 +41,7 @@ ParticleCamp_103 = ParticleCamp(
         (707, (7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 10.0, 10.0, 12.5, 15.0, 15.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 角斗蜥
 ParticleCamp_104 = ParticleCamp(
@@ -53,6 +55,7 @@ ParticleCamp_104 = ParticleCamp(
     members=1,
     particles=((700, (30.0, 30.0, 30.0, 30.0, 30.0, 30.0, 40.0, 40.0, 50.0, 60.0, 60.0)),),
     placements=1,
+    wary=False,
 )
 ParticleCamp_105 = ParticleCamp(
     id=105,
@@ -65,6 +68,7 @@ ParticleCamp_105 = ParticleCamp(
     members=1,
     particles=((704, (30.0, 30.0, 30.0, 30.0, 30.0, 30.0, 40.0, 40.0, 50.0, 60.0, 60.0)),),
     placements=1,
+    wary=False,
 )
 # 怯影之翼
 ParticleCamp_106 = ParticleCamp(
@@ -81,6 +85,7 @@ ParticleCamp_106 = ParticleCamp(
         (708, (7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 10.0, 10.0, 12.5, 15.0, 15.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 雷冠牦
 ParticleCamp_111 = ParticleCamp(
@@ -97,6 +102,7 @@ ParticleCamp_111 = ParticleCamp(
         (705, (15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 20.0, 20.0, 25.0, 30.0, 30.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 柯瑞夏
 ParticleCamp_113 = ParticleCamp(
@@ -113,6 +119,7 @@ ParticleCamp_113 = ParticleCamp(
         (707, (7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 10.0, 10.0, 12.5, 15.0, 15.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 阿玛尔蒂亚
 ParticleCamp_114 = ParticleCamp(
@@ -129,6 +136,7 @@ ParticleCamp_114 = ParticleCamp(
         (707, (7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 10.0, 10.0, 12.5, 15.0, 15.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 炎鬃霸主
 ParticleCamp_115 = ParticleCamp(
@@ -145,6 +153,7 @@ ParticleCamp_115 = ParticleCamp(
         (702, (15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 20.0, 20.0, 25.0, 30.0, 30.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 水灵仔/水灵偶/汐灵偶
 ParticleCamp_3000 = ParticleCamp(
@@ -158,6 +167,7 @@ ParticleCamp_3000 = ParticleCamp(
     members=3,
     particles=((701, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 15.0, 15.0, 18.0, 18.0, 18.0)),),
     placements=3,
+    wary=False,
 )
 # 冰灵仔/冰灵偶/霜灵偶
 ParticleCamp_3001 = ParticleCamp(
@@ -171,6 +181,7 @@ ParticleCamp_3001 = ParticleCamp(
     members=3,
     particles=((704, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 15.0, 15.0, 18.0, 18.0, 18.0)),),
     placements=4,
+    wary=False,
 )
 # 木灵苞/木灵朵/蔓音花
 ParticleCamp_3002 = ParticleCamp(
@@ -184,6 +195,7 @@ ParticleCamp_3002 = ParticleCamp(
     members=3,
     particles=((706, (12.0, 12.0, 12.0, 12.0, 12.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0)),),
     placements=4,
+    wary=False,
 )
 # 风灵偶/风灵仔/岚灵偶
 ParticleCamp_3004 = ParticleCamp(
@@ -197,6 +209,7 @@ ParticleCamp_3004 = ParticleCamp(
     members=3,
     particles=((703, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 15.0, 15.0, 18.0, 18.0, 18.0)),),
     placements=2,
+    wary=False,
 )
 # 木灵偶/木灵仔/蔓灵偶
 ParticleCamp_3005 = ParticleCamp(
@@ -210,6 +223,7 @@ ParticleCamp_3005 = ParticleCamp(
     members=3,
     particles=((706, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 15.0, 15.0, 18.0, 18.0, 18.0)),),
     placements=7,
+    wary=False,
 )
 # 焰羊羊/尾火羊/炎灼角羊
 ParticleCamp_3006 = ParticleCamp(
@@ -223,6 +237,7 @@ ParticleCamp_3006 = ParticleCamp(
     members=3,
     particles=((702, (15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0)),),
     placements=4,
+    wary=False,
 )
 # 滚地犰/覆甲犰/熔岩犰
 ParticleCamp_3007 = ParticleCamp(
@@ -239,6 +254,7 @@ ParticleCamp_3007 = ParticleCamp(
         (702, (7.5, 7.5, 7.5, 7.5, 7.5, 9.0, 9.0, 10.5, 10.5, 12.0, 12.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 萤萤/闪闪萤/晶晶萤
 ParticleCamp_3008 = ParticleCamp(
@@ -252,6 +268,7 @@ ParticleCamp_3008 = ParticleCamp(
     members=3,
     particles=((707, (7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 9.0, 9.0, 10.5, 10.5, 10.5)),),
     placements=5,
+    wary=False,
 )
 # 小音浮/乐乐蛙/音霸蛙
 ParticleCamp_3009 = ParticleCamp(
@@ -268,6 +285,7 @@ ParticleCamp_3009 = ParticleCamp(
         (705, (7.5, 7.5, 7.5, 7.5, 7.5, 9.0, 9.0, 10.5, 10.5, 12.0, 12.0)),
     ),
     placements=6,
+    wary=False,
 )
 # 棕木鹿/松野鹿/森境鹿
 ParticleCamp_3010 = ParticleCamp(
@@ -281,6 +299,7 @@ ParticleCamp_3010 = ParticleCamp(
     members=3,
     particles=((706, (18.0, 18.0, 18.0, 18.0, 18.0, 20.0, 21.0, 23.0, 24.0, 26.0, 26.0)),),
     placements=4,
+    wary=False,
 )
 # 飞鳐/星鳐
 ParticleCamp_3031 = ParticleCamp(
@@ -294,6 +313,7 @@ ParticleCamp_3031 = ParticleCamp(
     members=1,
     particles=((701, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=1,
+    wary=False,
 )
 # 尾火羊/炎灼角羊
 ParticleCamp_3033 = ParticleCamp(
@@ -307,6 +327,7 @@ ParticleCamp_3033 = ParticleCamp(
     members=1,
     particles=((702, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=4,
+    wary=False,
 )
 # 风灵偶/岚灵偶
 ParticleCamp_3035 = ParticleCamp(
@@ -320,6 +341,7 @@ ParticleCamp_3035 = ParticleCamp(
     members=1,
     particles=((703, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 6.0)),),
     placements=2,
+    wary=False,
 )
 # 风灵朵/岚音花
 ParticleCamp_3036 = ParticleCamp(
@@ -333,6 +355,7 @@ ParticleCamp_3036 = ParticleCamp(
     members=1,
     particles=((703, (4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0)),),
     placements=3,
+    wary=False,
 )
 # 覆甲犰/熔岩犰
 ParticleCamp_3037 = ParticleCamp(
@@ -349,6 +372,7 @@ ParticleCamp_3037 = ParticleCamp(
         (702, (2.5, 2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.5, 3.5, 4.0, 4.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 水灵偶/汐灵偶
 ParticleCamp_3038 = ParticleCamp(
@@ -362,6 +386,7 @@ ParticleCamp_3038 = ParticleCamp(
     members=1,
     particles=((701, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 6.0)),),
     placements=1,
+    wary=False,
 )
 # 星云伊欧
 ParticleCamp_3230 = ParticleCamp(
@@ -378,6 +403,7 @@ ParticleCamp_3230 = ParticleCamp(
         (708, (2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.25, 2.25, 2.5, 2.5, 2.5)),
     ),
     placements=1,
+    wary=False,
 )
 # 绒心布里尼
 ParticleCamp_3231 = ParticleCamp(
@@ -394,6 +420,7 @@ ParticleCamp_3231 = ParticleCamp(
         (707, (2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.25, 2.25, 2.5, 2.5, 2.5)),
     ),
     placements=1,
+    wary=False,
 )
 # 乐乐蛙/小音浮
 ParticleCamp_3630 = ParticleCamp(
@@ -410,6 +437,7 @@ ParticleCamp_3630 = ParticleCamp(
         (705, (7.5, 7.5, 7.5, 7.5, 7.5, 9.0, 9.0, 10.5, 10.5, 12.0, 12.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 跳跳稻草人/幽幽稻草人
 ParticleCamp_4000 = ParticleCamp(
@@ -423,6 +451,7 @@ ParticleCamp_4000 = ParticleCamp(
     members=1,
     particles=((700, (2.5, 2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.5, 3.5, 4.0, 4.0)),),
     placements=1,
+    wary=True,
 )
 # 秋日守望者/暗夜守望者
 ParticleCamp_4001 = ParticleCamp(
@@ -436,6 +465,7 @@ ParticleCamp_4001 = ParticleCamp(
     members=1,
     particles=((700, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.5, 4.5, 5.0, 5.0, 5.0)),),
     placements=8,
+    wary=True,
 )
 # 跳跳稻草人/幽幽稻草人
 ParticleCamp_4002 = ParticleCamp(
@@ -449,6 +479,7 @@ ParticleCamp_4002 = ParticleCamp(
     members=2,
     particles=((700, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=7,
+    wary=True,
 )
 # 跳跳稻草人/幽幽稻草人
 ParticleCamp_4003 = ParticleCamp(
@@ -462,6 +493,7 @@ ParticleCamp_4003 = ParticleCamp(
     members=3,
     particles=((700, (7.5, 7.5, 7.5, 7.5, 7.5, 9.0, 9.0, 10.5, 10.5, 12.0, 12.0)),),
     placements=1,
+    wary=True,
 )
 # 秋日守望者/跳跳稻草人/暗夜守望者/幽幽稻草人
 ParticleCamp_4005 = ParticleCamp(
@@ -475,6 +507,7 @@ ParticleCamp_4005 = ParticleCamp(
     members=3,
     particles=((700, (9.0, 9.0, 9.0, 9.0, 9.0, 10.0, 10.5, 11.5, 12.0, 13.0, 13.0)),),
     placements=2,
+    wary=True,
 )
 # 黄羽阿尔比
 ParticleCamp_4994 = ParticleCamp(
@@ -488,6 +521,7 @@ ParticleCamp_4994 = ParticleCamp(
     members=1,
     particles=((707, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.5, 4.5, 5.0, 5.0, 5.0)),),
     placements=1,
+    wary=False,
 )
 # 赤晶甲
 ParticleCamp_4997 = ParticleCamp(
@@ -504,6 +538,7 @@ ParticleCamp_4997 = ParticleCamp(
         (702, (2.5, 2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.5, 3.5, 4.0, 4.0)),
     ),
     placements=6,
+    wary=False,
 )
 # 炎晶甲
 ParticleCamp_4999 = ParticleCamp(
@@ -520,6 +555,7 @@ ParticleCamp_4999 = ParticleCamp(
         (702, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.5, 4.5, 5.0, 5.0, 5.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 苗鸡
 ParticleCamp_5001 = ParticleCamp(
@@ -533,6 +569,7 @@ ParticleCamp_5001 = ParticleCamp(
     members=1,
     particles=((706, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=1,
+    wary=False,
 )
 # 菜鸡
 ParticleCamp_5003 = ParticleCamp(
@@ -546,6 +583,7 @@ ParticleCamp_5003 = ParticleCamp(
     members=1,
     particles=((706, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=5,
+    wary=False,
 )
 # 菜鸡
 ParticleCamp_5004 = ParticleCamp(
@@ -559,6 +597,7 @@ ParticleCamp_5004 = ParticleCamp(
     members=1,
     particles=((706, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=7,
+    wary=False,
 )
 # 木灵苞
 ParticleCamp_5008 = ParticleCamp(
@@ -572,6 +611,7 @@ ParticleCamp_5008 = ParticleCamp(
     members=1,
     particles=((706, (4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0)),),
     placements=1,
+    wary=False,
 )
 # 木灵朵
 ParticleCamp_5009 = ParticleCamp(
@@ -585,6 +625,7 @@ ParticleCamp_5009 = ParticleCamp(
     members=1,
     particles=((706, (4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0)),),
     placements=4,
+    wary=False,
 )
 # 加杜
 ParticleCamp_5010 = ParticleCamp(
@@ -598,6 +639,7 @@ ParticleCamp_5010 = ParticleCamp(
     members=1,
     particles=((700, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=1,
+    wary=False,
 )
 # 加多利
 ParticleCamp_5011 = ParticleCamp(
@@ -611,6 +653,7 @@ ParticleCamp_5011 = ParticleCamp(
     members=1,
     particles=((700, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=2,
+    wary=False,
 )
 # 火花雀
 ParticleCamp_5012 = ParticleCamp(
@@ -624,6 +667,7 @@ ParticleCamp_5012 = ParticleCamp(
     members=1,
     particles=((702, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=6,
+    wary=False,
 )
 # 焰火雀
 ParticleCamp_5013 = ParticleCamp(
@@ -637,6 +681,7 @@ ParticleCamp_5013 = ParticleCamp(
     members=1,
     particles=((702, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=2,
+    wary=False,
 )
 # 哈加
 ParticleCamp_5014 = ParticleCamp(
@@ -650,6 +695,7 @@ ParticleCamp_5014 = ParticleCamp(
     members=1,
     particles=((703, (4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0)),),
     placements=3,
+    wary=False,
 )
 # 菇噜噜
 ParticleCamp_5015 = ParticleCamp(
@@ -663,6 +709,7 @@ ParticleCamp_5015 = ParticleCamp(
     members=1,
     particles=((708, (2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.5, 2.5, 3.0, 3.0, 3.0)),),
     placements=2,
+    wary=False,
 )
 # 飞鳐
 ParticleCamp_5017 = ParticleCamp(
@@ -676,6 +723,7 @@ ParticleCamp_5017 = ParticleCamp(
     members=1,
     particles=((701, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=1,
+    wary=False,
 )
 # 星鳐
 ParticleCamp_5018 = ParticleCamp(
@@ -689,6 +737,7 @@ ParticleCamp_5018 = ParticleCamp(
     members=1,
     particles=((701, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),),
     placements=1,
+    wary=False,
 )
 # 赤晶甲
 ParticleCamp_5023 = ParticleCamp(
@@ -705,6 +754,7 @@ ParticleCamp_5023 = ParticleCamp(
         (702, (2.5, 2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.5, 3.5, 4.0, 4.0)),
     ),
     placements=4,
+    wary=False,
 )
 # 目绒兔
 ParticleCamp_5024 = ParticleCamp(
@@ -718,6 +768,7 @@ ParticleCamp_5024 = ParticleCamp(
     members=1,
     particles=((707, (2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.5, 3.5, 3.5)),),
     placements=7,
+    wary=False,
 )
 # 水灵仔
 ParticleCamp_5025 = ParticleCamp(
@@ -731,6 +782,7 @@ ParticleCamp_5025 = ParticleCamp(
     members=1,
     particles=((701, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 6.0)),),
     placements=2,
+    wary=False,
 )
 # 水灵偶
 ParticleCamp_5026 = ParticleCamp(
@@ -744,6 +796,7 @@ ParticleCamp_5026 = ParticleCamp(
     members=1,
     particles=((701, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 6.0)),),
     placements=2,
+    wary=False,
 )
 # 叶冠驼
 ParticleCamp_5031 = ParticleCamp(
@@ -757,6 +810,7 @@ ParticleCamp_5031 = ParticleCamp(
     members=1,
     particles=((706, (4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0)),),
     placements=9,
+    wary=False,
 )
 # 叶冠驼
 ParticleCamp_5032 = ParticleCamp(
@@ -770,6 +824,7 @@ ParticleCamp_5032 = ParticleCamp(
     members=1,
     particles=((706, (4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0)),),
     placements=8,
+    wary=False,
 )
 # 嘟噜
 ParticleCamp_5033 = ParticleCamp(
@@ -783,6 +838,7 @@ ParticleCamp_5033 = ParticleCamp(
     members=1,
     particles=((700, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 6.0)),),
     placements=1,
+    wary=False,
 )
 # 焰翎龙
 ParticleCamp_5034 = ParticleCamp(
@@ -796,6 +852,7 @@ ParticleCamp_5034 = ParticleCamp(
     members=1,
     particles=((702, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),),
     placements=4,
+    wary=False,
 )
 # 焰羊羊
 ParticleCamp_5035 = ParticleCamp(
@@ -809,6 +866,7 @@ ParticleCamp_5035 = ParticleCamp(
     members=1,
     particles=((702, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=2,
+    wary=False,
 )
 # 尾火羊
 ParticleCamp_5037 = ParticleCamp(
@@ -822,6 +880,7 @@ ParticleCamp_5037 = ParticleCamp(
     members=1,
     particles=((702, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=1,
+    wary=False,
 )
 # 滚地犰
 ParticleCamp_5039 = ParticleCamp(
@@ -838,6 +897,7 @@ ParticleCamp_5039 = ParticleCamp(
         (702, (2.5, 2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.5, 3.5, 4.0, 4.0)),
     ),
     placements=2,
+    wary=False,
 )
 # 小音浮
 ParticleCamp_5041 = ParticleCamp(
@@ -854,6 +914,7 @@ ParticleCamp_5041 = ParticleCamp(
         (705, (2.5, 2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.5, 3.5, 4.0, 4.0)),
     ),
     placements=2,
+    wary=False,
 )
 # 乐乐蛙
 ParticleCamp_5042 = ParticleCamp(
@@ -870,6 +931,7 @@ ParticleCamp_5042 = ParticleCamp(
         (705, (2.5, 2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.5, 3.5, 4.0, 4.0)),
     ),
     placements=8,
+    wary=False,
 )
 # 音霸蛙
 ParticleCamp_5043 = ParticleCamp(
@@ -886,6 +948,7 @@ ParticleCamp_5043 = ParticleCamp(
         (705, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.5, 4.5, 5.0, 5.0, 5.0)),
     ),
     placements=2,
+    wary=False,
 )
 # 铁球蜥
 ParticleCamp_5044 = ParticleCamp(
@@ -899,6 +962,7 @@ ParticleCamp_5044 = ParticleCamp(
     members=1,
     particles=((700, (6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 8.0)),),
     placements=8,
+    wary=False,
 )
 # 三角蜥
 ParticleCamp_5045 = ParticleCamp(
@@ -912,6 +976,7 @@ ParticleCamp_5045 = ParticleCamp(
     members=1,
     particles=((700, (6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 8.0)),),
     placements=1,
+    wary=False,
 )
 # 萤萤
 ParticleCamp_5046 = ParticleCamp(
@@ -925,6 +990,7 @@ ParticleCamp_5046 = ParticleCamp(
     members=1,
     particles=((707, (2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.5, 3.5, 3.5)),),
     placements=9,
+    wary=False,
 )
 # 闪闪萤
 ParticleCamp_5047 = ParticleCamp(
@@ -938,6 +1004,7 @@ ParticleCamp_5047 = ParticleCamp(
     members=1,
     particles=((707, (2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.5, 3.5, 3.5)),),
     placements=5,
+    wary=False,
 )
 # 晶晶萤
 ParticleCamp_5048 = ParticleCamp(
@@ -951,6 +1018,7 @@ ParticleCamp_5048 = ParticleCamp(
     members=1,
     particles=((707, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.5, 4.5, 5.0, 5.0, 5.0)),),
     placements=5,
+    wary=False,
 )
 # 风灵仔
 ParticleCamp_5051 = ParticleCamp(
@@ -964,6 +1032,7 @@ ParticleCamp_5051 = ParticleCamp(
     members=1,
     particles=((703, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 6.0)),),
     placements=2,
+    wary=False,
 )
 # 风灵偶
 ParticleCamp_5052 = ParticleCamp(
@@ -977,6 +1046,7 @@ ParticleCamp_5052 = ParticleCamp(
     members=1,
     particles=((703, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 6.0)),),
     placements=2,
+    wary=False,
 )
 # 木灵仔
 ParticleCamp_5054 = ParticleCamp(
@@ -990,6 +1060,7 @@ ParticleCamp_5054 = ParticleCamp(
     members=1,
     particles=((706, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 6.0)),),
     placements=4,
+    wary=False,
 )
 # 木灵偶
 ParticleCamp_5055 = ParticleCamp(
@@ -1003,6 +1074,7 @@ ParticleCamp_5055 = ParticleCamp(
     members=1,
     particles=((706, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 6.0)),),
     placements=2,
+    wary=False,
 )
 # 雷灵苞
 ParticleCamp_5057 = ParticleCamp(
@@ -1016,6 +1088,7 @@ ParticleCamp_5057 = ParticleCamp(
     members=1,
     particles=((705, (4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0)),),
     placements=3,
+    wary=False,
 )
 # 雷灵朵
 ParticleCamp_5058 = ParticleCamp(
@@ -1029,6 +1102,7 @@ ParticleCamp_5058 = ParticleCamp(
     members=1,
     particles=((705, (4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0)),),
     placements=3,
+    wary=True,
 )
 # 电音花
 ParticleCamp_5059 = ParticleCamp(
@@ -1042,6 +1116,7 @@ ParticleCamp_5059 = ParticleCamp(
     members=1,
     particles=((705, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),),
     placements=2,
+    wary=True,
 )
 # 雷灵仔
 ParticleCamp_5060 = ParticleCamp(
@@ -1055,6 +1130,7 @@ ParticleCamp_5060 = ParticleCamp(
     members=1,
     particles=((705, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 6.0)),),
     placements=5,
+    wary=False,
 )
 # 雷灵偶
 ParticleCamp_5061 = ParticleCamp(
@@ -1068,6 +1144,7 @@ ParticleCamp_5061 = ParticleCamp(
     members=1,
     particles=((705, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 6.0)),),
     placements=3,
+    wary=False,
 )
 # 电灵偶
 ParticleCamp_5062 = ParticleCamp(
@@ -1081,6 +1158,7 @@ ParticleCamp_5062 = ParticleCamp(
     members=1,
     particles=((705, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 6.0)),),
     placements=2,
+    wary=False,
 )
 # 幻蝶
 ParticleCamp_5063 = ParticleCamp(
@@ -1097,6 +1175,7 @@ ParticleCamp_5063 = ParticleCamp(
         (707, (2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.25, 2.25, 2.5, 2.5, 2.5)),
     ),
     placements=2,
+    wary=False,
 )
 # 浮蝶
 ParticleCamp_5064 = ParticleCamp(
@@ -1113,6 +1192,7 @@ ParticleCamp_5064 = ParticleCamp(
         (707, (1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.75, 1.75, 2.0, 2.0, 2.0)),
     ),
     placements=8,
+    wary=False,
 )
 # 小浮蝶
 ParticleCamp_5065 = ParticleCamp(
@@ -1129,6 +1209,7 @@ ParticleCamp_5065 = ParticleCamp(
         (707, (1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.75, 1.75, 2.0, 2.0, 2.0)),
     ),
     placements=4,
+    wary=False,
 )
 # 小夜蝠
 ParticleCamp_5066 = ParticleCamp(
@@ -1145,6 +1226,7 @@ ParticleCamp_5066 = ParticleCamp(
         (708, (1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.75, 1.75, 2.0, 2.0, 2.0)),
     ),
     placements=6,
+    wary=False,
 )
 # 夜蝠
 ParticleCamp_5067 = ParticleCamp(
@@ -1161,6 +1243,7 @@ ParticleCamp_5067 = ParticleCamp(
         (708, (1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.75, 1.75, 2.0, 2.0, 2.0)),
     ),
     placements=3,
+    wary=False,
 )
 # 噼啪丁
 ParticleCamp_5069 = ParticleCamp(
@@ -1174,6 +1257,7 @@ ParticleCamp_5069 = ParticleCamp(
     members=1,
     particles=((705, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=7,
+    wary=False,
 )
 # 雷雷云
 ParticleCamp_5070 = ParticleCamp(
@@ -1187,6 +1271,7 @@ ParticleCamp_5070 = ParticleCamp(
     members=1,
     particles=((705, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),),
     placements=2,
+    wary=False,
 )
 # 松野鹿
 ParticleCamp_5071 = ParticleCamp(
@@ -1200,6 +1285,7 @@ ParticleCamp_5071 = ParticleCamp(
     members=1,
     particles=((706, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=6,
+    wary=False,
 )
 # 棕木鹿
 ParticleCamp_5072 = ParticleCamp(
@@ -1213,6 +1299,7 @@ ParticleCamp_5072 = ParticleCamp(
     members=1,
     particles=((706, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=8,
+    wary=False,
 )
 # 森境鹿
 ParticleCamp_5073 = ParticleCamp(
@@ -1226,6 +1313,7 @@ ParticleCamp_5073 = ParticleCamp(
     members=1,
     particles=((706, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),),
     placements=1,
+    wary=False,
 )
 # 雾粘蛙
 ParticleCamp_5074 = ParticleCamp(
@@ -1239,6 +1327,7 @@ ParticleCamp_5074 = ParticleCamp(
     members=1,
     particles=((708, (2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.5, 3.5, 3.5)),),
     placements=6,
+    wary=False,
 )
 # 雾球蛙
 ParticleCamp_5075 = ParticleCamp(
@@ -1252,6 +1341,7 @@ ParticleCamp_5075 = ParticleCamp(
     members=1,
     particles=((708, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.5, 4.5, 5.0, 5.0, 5.0)),),
     placements=2,
+    wary=False,
 )
 # 旋风鹰
 ParticleCamp_5081 = ParticleCamp(
@@ -1265,6 +1355,7 @@ ParticleCamp_5081 = ParticleCamp(
     members=1,
     particles=((703, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=1,
+    wary=False,
 )
 # 岩甲蜥
 ParticleCamp_5083 = ParticleCamp(
@@ -1278,6 +1369,7 @@ ParticleCamp_5083 = ParticleCamp(
     members=1,
     particles=((700, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=2,
+    wary=False,
 )
 # 穿甲蜥
 ParticleCamp_5084 = ParticleCamp(
@@ -1291,6 +1383,7 @@ ParticleCamp_5084 = ParticleCamp(
     members=1,
     particles=((700, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=3,
+    wary=True,
 )
 # 钻山蜥
 ParticleCamp_5085 = ParticleCamp(
@@ -1304,6 +1397,7 @@ ParticleCamp_5085 = ParticleCamp(
     members=1,
     particles=((700, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),),
     placements=2,
+    wary=True,
 )
 # 驮驮龙
 ParticleCamp_5086 = ParticleCamp(
@@ -1317,6 +1411,7 @@ ParticleCamp_5086 = ParticleCamp(
     members=1,
     particles=((707, (2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.5, 3.5, 3.5)),),
     placements=5,
+    wary=False,
 )
 # 风灵朵
 ParticleCamp_5089 = ParticleCamp(
@@ -1330,6 +1425,7 @@ ParticleCamp_5089 = ParticleCamp(
     members=1,
     particles=((703, (4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0)),),
     placements=2,
+    wary=False,
 )
 # 火岩卫
 ParticleCamp_5091 = ParticleCamp(
@@ -1343,6 +1439,7 @@ ParticleCamp_5091 = ParticleCamp(
     members=1,
     particles=((702, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),),
     placements=1,
+    wary=True,
 )
 # 库库尔
 ParticleCamp_5094 = ParticleCamp(
@@ -1359,6 +1456,7 @@ ParticleCamp_5094 = ParticleCamp(
         (703, (3.5, 3.5, 3.5, 3.5, 3.5, 3.5, 4.0, 4.0, 4.5, 4.5, 4.5)),
     ),
     placements=1,
+    wary=False,
 )
 # 库库尔克
 ParticleCamp_5095 = ParticleCamp(
@@ -1375,6 +1473,7 @@ ParticleCamp_5095 = ParticleCamp(
         (703, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.5, 4.5, 5.0, 5.0, 5.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 普隆
 ParticleCamp_5096 = ParticleCamp(
@@ -1388,6 +1487,7 @@ ParticleCamp_5096 = ParticleCamp(
     members=1,
     particles=((700, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=4,
+    wary=False,
 )
 # 磐甲兽
 ParticleCamp_5097 = ParticleCamp(
@@ -1401,6 +1501,7 @@ ParticleCamp_5097 = ParticleCamp(
     members=1,
     particles=((700, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),),
     placements=3,
+    wary=False,
 )
 # 菜鸡
 ParticleCamp_5102 = ParticleCamp(
@@ -1414,6 +1515,7 @@ ParticleCamp_5102 = ParticleCamp(
     members=2,
     particles=((706, (10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 14.0)),),
     placements=1,
+    wary=False,
 )
 # 菜鸡
 ParticleCamp_5103 = ParticleCamp(
@@ -1427,6 +1529,7 @@ ParticleCamp_5103 = ParticleCamp(
     members=2,
     particles=((706, (10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 14.0)),),
     placements=4,
+    wary=False,
 )
 # 菜鸡
 ParticleCamp_5104 = ParticleCamp(
@@ -1440,6 +1543,7 @@ ParticleCamp_5104 = ParticleCamp(
     members=2,
     particles=((706, (10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 14.0)),),
     placements=2,
+    wary=False,
 )
 # 菜鸡
 ParticleCamp_5107 = ParticleCamp(
@@ -1453,6 +1557,7 @@ ParticleCamp_5107 = ParticleCamp(
     members=3,
     particles=((706, (15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 21.0)),),
     placements=1,
+    wary=False,
 )
 # 木灵朵
 ParticleCamp_5116 = ParticleCamp(
@@ -1466,6 +1571,7 @@ ParticleCamp_5116 = ParticleCamp(
     members=2,
     particles=((706, (8.0, 8.0, 8.0, 8.0, 8.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0)),),
     placements=1,
+    wary=False,
 )
 # 菇噜噜/嘟噜
 ParticleCamp_5128 = ParticleCamp(
@@ -1482,6 +1588,7 @@ ParticleCamp_5128 = ParticleCamp(
         (708, (2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.5, 2.5, 3.0, 3.0, 3.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 兔耳鳐
 ParticleCamp_5130 = ParticleCamp(
@@ -1495,6 +1602,7 @@ ParticleCamp_5130 = ParticleCamp(
     members=2,
     particles=((701, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=1,
+    wary=False,
 )
 # 飞鳐
 ParticleCamp_5132 = ParticleCamp(
@@ -1508,6 +1616,7 @@ ParticleCamp_5132 = ParticleCamp(
     members=1,
     particles=((701, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=3,
+    wary=False,
 )
 # 飞鳐
 ParticleCamp_5133 = ParticleCamp(
@@ -1521,6 +1630,7 @@ ParticleCamp_5133 = ParticleCamp(
     members=2,
     particles=((701, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=1,
+    wary=False,
 )
 # 兔耳鳐/飞鳐
 ParticleCamp_5134 = ParticleCamp(
@@ -1534,6 +1644,7 @@ ParticleCamp_5134 = ParticleCamp(
     members=3,
     particles=((701, (15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0)),),
     placements=7,
+    wary=False,
 )
 # 火花雀
 ParticleCamp_5135 = ParticleCamp(
@@ -1547,6 +1658,7 @@ ParticleCamp_5135 = ParticleCamp(
     members=2,
     particles=((702, (10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 14.0)),),
     placements=4,
+    wary=False,
 )
 # 焰火雀
 ParticleCamp_5138 = ParticleCamp(
@@ -1560,6 +1672,7 @@ ParticleCamp_5138 = ParticleCamp(
     members=2,
     particles=((702, (10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 14.0)),),
     placements=1,
+    wary=False,
 )
 # 火花雀/焰火雀
 ParticleCamp_5139 = ParticleCamp(
@@ -1573,6 +1686,7 @@ ParticleCamp_5139 = ParticleCamp(
     members=3,
     particles=((702, (15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 21.0)),),
     placements=3,
+    wary=False,
 )
 # 焰火雀/火烈鹰
 ParticleCamp_5140 = ParticleCamp(
@@ -1586,6 +1700,7 @@ ParticleCamp_5140 = ParticleCamp(
     members=3,
     particles=((702, (18.0, 18.0, 18.0, 18.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0, 24.0)),),
     placements=2,
+    wary=False,
 )
 # 苗鸡
 ParticleCamp_5141 = ParticleCamp(
@@ -1599,6 +1714,7 @@ ParticleCamp_5141 = ParticleCamp(
     members=2,
     particles=((706, (10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 14.0)),),
     placements=3,
+    wary=False,
 )
 # 苗鸡
 ParticleCamp_5142 = ParticleCamp(
@@ -1612,6 +1728,7 @@ ParticleCamp_5142 = ParticleCamp(
     members=3,
     particles=((706, (15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 21.0)),),
     placements=1,
+    wary=False,
 )
 # 菜鸡
 ParticleCamp_5143 = ParticleCamp(
@@ -1625,6 +1742,7 @@ ParticleCamp_5143 = ParticleCamp(
     members=1,
     particles=((706, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=8,
+    wary=False,
 )
 # 菜鸡
 ParticleCamp_5145 = ParticleCamp(
@@ -1638,6 +1756,7 @@ ParticleCamp_5145 = ParticleCamp(
     members=3,
     particles=((706, (15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 21.0)),),
     placements=3,
+    wary=False,
 )
 # 木灵苞
 ParticleCamp_5146 = ParticleCamp(
@@ -1651,6 +1770,7 @@ ParticleCamp_5146 = ParticleCamp(
     members=2,
     particles=((706, (8.0, 8.0, 8.0, 8.0, 8.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0)),),
     placements=2,
+    wary=False,
 )
 # 木灵朵
 ParticleCamp_5148 = ParticleCamp(
@@ -1664,6 +1784,7 @@ ParticleCamp_5148 = ParticleCamp(
     members=1,
     particles=((706, (4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0)),),
     placements=3,
+    wary=False,
 )
 # 木灵朵
 ParticleCamp_5149 = ParticleCamp(
@@ -1677,6 +1798,7 @@ ParticleCamp_5149 = ParticleCamp(
     members=2,
     particles=((706, (8.0, 8.0, 8.0, 8.0, 8.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0)),),
     placements=1,
+    wary=False,
 )
 # 木灵苞/木灵朵
 ParticleCamp_5151 = ParticleCamp(
@@ -1690,6 +1812,7 @@ ParticleCamp_5151 = ParticleCamp(
     members=3,
     particles=((706, (12.0, 12.0, 12.0, 12.0, 12.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0)),),
     placements=4,
+    wary=False,
 )
 # 伶牙狼
 ParticleCamp_5153 = ParticleCamp(
@@ -1703,6 +1826,7 @@ ParticleCamp_5153 = ParticleCamp(
     members=2,
     particles=((703, (10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 14.0)),),
     placements=2,
+    wary=False,
 )
 # 迅狼
 ParticleCamp_5155 = ParticleCamp(
@@ -1716,6 +1840,7 @@ ParticleCamp_5155 = ParticleCamp(
     members=1,
     particles=((703, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=2,
+    wary=True,
 )
 # 迅狼
 ParticleCamp_5156 = ParticleCamp(
@@ -1729,6 +1854,7 @@ ParticleCamp_5156 = ParticleCamp(
     members=2,
     particles=((703, (10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 14.0)),),
     placements=4,
+    wary=True,
 )
 # 伶牙狼/迅狼
 ParticleCamp_5157 = ParticleCamp(
@@ -1742,6 +1868,7 @@ ParticleCamp_5157 = ParticleCamp(
     members=3,
     particles=((703, (15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 21.0)),),
     placements=4,
+    wary=True,
 )
 # 哈加
 ParticleCamp_5158 = ParticleCamp(
@@ -1755,6 +1882,7 @@ ParticleCamp_5158 = ParticleCamp(
     members=2,
     particles=((703, (8.0, 8.0, 8.0, 8.0, 8.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0)),),
     placements=4,
+    wary=False,
 )
 # 哈加
 ParticleCamp_5159 = ParticleCamp(
@@ -1768,6 +1896,7 @@ ParticleCamp_5159 = ParticleCamp(
     members=3,
     particles=((703, (12.0, 12.0, 12.0, 12.0, 12.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0)),),
     placements=3,
+    wary=False,
 )
 # 嘟噜
 ParticleCamp_5160 = ParticleCamp(
@@ -1781,6 +1910,7 @@ ParticleCamp_5160 = ParticleCamp(
     members=2,
     particles=((700, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 10.0, 10.0, 12.0, 12.0, 12.0)),),
     placements=7,
+    wary=False,
 )
 # 加多利
 ParticleCamp_5162 = ParticleCamp(
@@ -1794,6 +1924,7 @@ ParticleCamp_5162 = ParticleCamp(
     members=2,
     particles=((700, (10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 14.0)),),
     placements=2,
+    wary=False,
 )
 # 加杜
 ParticleCamp_5164 = ParticleCamp(
@@ -1807,6 +1938,7 @@ ParticleCamp_5164 = ParticleCamp(
     members=1,
     particles=((700, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=4,
+    wary=False,
 )
 # 加多利/加杜
 ParticleCamp_5166 = ParticleCamp(
@@ -1820,6 +1952,7 @@ ParticleCamp_5166 = ParticleCamp(
     members=3,
     particles=((700, (15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 21.0)),),
     placements=6,
+    wary=False,
 )
 # 猪古力
 ParticleCamp_5167 = ParticleCamp(
@@ -1836,6 +1969,7 @@ ParticleCamp_5167 = ParticleCamp(
         (705, (6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 8.0)),
     ),
     placements=2,
+    wary=False,
 )
 # 猪古力
 ParticleCamp_5168 = ParticleCamp(
@@ -1852,6 +1986,7 @@ ParticleCamp_5168 = ParticleCamp(
         (705, (9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 10.5, 10.5, 12.0, 12.0, 12.0)),
     ),
     placements=2,
+    wary=False,
 )
 # 拉加野猪
 ParticleCamp_5169 = ParticleCamp(
@@ -1868,6 +2003,7 @@ ParticleCamp_5169 = ParticleCamp(
         (705, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.5, 4.5, 5.0, 5.0, 5.0)),
     ),
     placements=2,
+    wary=False,
 )
 # 猪古力/拉加野猪
 ParticleCamp_5171 = ParticleCamp(
@@ -1884,6 +2020,7 @@ ParticleCamp_5171 = ParticleCamp(
         (705, (10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 11.5, 11.5, 13.0, 13.0, 13.0)),
     ),
     placements=3,
+    wary=False,
 )
 # 菇噜噜
 ParticleCamp_5172 = ParticleCamp(
@@ -1897,6 +2034,7 @@ ParticleCamp_5172 = ParticleCamp(
     members=2,
     particles=((708, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 5.0, 5.0, 6.0, 6.0, 6.0)),),
     placements=5,
+    wary=False,
 )
 # 菇噜噜
 ParticleCamp_5173 = ParticleCamp(
@@ -1910,6 +2048,7 @@ ParticleCamp_5173 = ParticleCamp(
     members=3,
     particles=((708, (6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.5, 7.5, 9.0, 9.0, 9.0)),),
     placements=1,
+    wary=False,
 )
 # 红宝虫
 ParticleCamp_5174 = ParticleCamp(
@@ -1926,6 +2065,7 @@ ParticleCamp_5174 = ParticleCamp(
         (702, (2.5, 2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.5, 3.5, 4.0, 4.0)),
     ),
     placements=5,
+    wary=False,
 )
 # 红宝虫
 ParticleCamp_5175 = ParticleCamp(
@@ -1942,6 +2082,7 @@ ParticleCamp_5175 = ParticleCamp(
         (702, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),
     ),
     placements=8,
+    wary=False,
 )
 # 水灵仔
 ParticleCamp_5176 = ParticleCamp(
@@ -1955,6 +2096,7 @@ ParticleCamp_5176 = ParticleCamp(
     members=2,
     particles=((701, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 10.0, 10.0, 12.0, 12.0, 12.0)),),
     placements=1,
+    wary=False,
 )
 # 水灵仔/水灵偶
 ParticleCamp_5178 = ParticleCamp(
@@ -1968,6 +2110,7 @@ ParticleCamp_5178 = ParticleCamp(
     members=3,
     particles=((701, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 15.0, 15.0, 18.0, 18.0, 18.0)),),
     placements=3,
+    wary=False,
 )
 # 冰灵仔
 ParticleCamp_5180 = ParticleCamp(
@@ -1981,6 +2124,7 @@ ParticleCamp_5180 = ParticleCamp(
     members=2,
     particles=((704, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 10.0, 10.0, 12.0, 12.0, 12.0)),),
     placements=1,
+    wary=False,
 )
 # 冰灵仔/冰灵偶
 ParticleCamp_5182 = ParticleCamp(
@@ -1994,6 +2138,7 @@ ParticleCamp_5182 = ParticleCamp(
     members=3,
     particles=((704, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 15.0, 15.0, 18.0, 18.0, 18.0)),),
     placements=1,
+    wary=False,
 )
 # 目绒兔
 ParticleCamp_5184 = ParticleCamp(
@@ -2007,6 +2152,7 @@ ParticleCamp_5184 = ParticleCamp(
     members=2,
     particles=((707, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=6,
+    wary=False,
 )
 # 目绒兔
 ParticleCamp_5185 = ParticleCamp(
@@ -2020,6 +2166,7 @@ ParticleCamp_5185 = ParticleCamp(
     members=3,
     particles=((707, (7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 9.0, 9.0, 10.5, 10.5, 10.5)),),
     placements=3,
+    wary=False,
 )
 # 耶罗达
 ParticleCamp_5186 = ParticleCamp(
@@ -2033,6 +2180,7 @@ ParticleCamp_5186 = ParticleCamp(
     members=2,
     particles=((707, (6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 8.0)),),
     placements=4,
+    wary=False,
 )
 # 嘟噜
 ParticleCamp_5197 = ParticleCamp(
@@ -2046,6 +2194,7 @@ ParticleCamp_5197 = ParticleCamp(
     members=2,
     particles=((700, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 10.0, 10.0, 12.0, 12.0, 12.0)),),
     placements=2,
+    wary=False,
 )
 # 小暮鸮
 ParticleCamp_5200 = ParticleCamp(
@@ -2059,6 +2208,7 @@ ParticleCamp_5200 = ParticleCamp(
     members=2,
     particles=((708, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=2,
+    wary=False,
 )
 # 夜猫鸮
 ParticleCamp_5202 = ParticleCamp(
@@ -2072,6 +2222,7 @@ ParticleCamp_5202 = ParticleCamp(
     members=1,
     particles=((708, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.5, 4.5, 5.0, 5.0, 5.0)),),
     placements=2,
+    wary=False,
 )
 # 火花雀
 ParticleCamp_5205 = ParticleCamp(
@@ -2085,6 +2236,7 @@ ParticleCamp_5205 = ParticleCamp(
     members=2,
     particles=((702, (10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 14.0)),),
     placements=1,
+    wary=False,
 )
 # 焰火雀
 ParticleCamp_5207 = ParticleCamp(
@@ -2098,6 +2250,7 @@ ParticleCamp_5207 = ParticleCamp(
     members=1,
     particles=((702, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=1,
+    wary=False,
 )
 # 焰羊羊
 ParticleCamp_5210 = ParticleCamp(
@@ -2111,6 +2264,7 @@ ParticleCamp_5210 = ParticleCamp(
     members=2,
     particles=((702, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=6,
+    wary=False,
 )
 # 尾火羊
 ParticleCamp_5212 = ParticleCamp(
@@ -2124,6 +2278,7 @@ ParticleCamp_5212 = ParticleCamp(
     members=1,
     particles=((702, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=2,
+    wary=False,
 )
 # 尾火羊
 ParticleCamp_5213 = ParticleCamp(
@@ -2137,6 +2292,7 @@ ParticleCamp_5213 = ParticleCamp(
     members=2,
     particles=((702, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=2,
+    wary=False,
 )
 # 三角蜥
 ParticleCamp_5219 = ParticleCamp(
@@ -2150,6 +2306,7 @@ ParticleCamp_5219 = ParticleCamp(
     members=1,
     particles=((700, (6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 8.0)),),
     placements=1,
+    wary=False,
 )
 # 覆甲犰
 ParticleCamp_5224 = ParticleCamp(
@@ -2166,6 +2323,7 @@ ParticleCamp_5224 = ParticleCamp(
         (702, (2.5, 2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.5, 3.5, 4.0, 4.0)),
     ),
     placements=4,
+    wary=False,
 )
 # 覆甲犰
 ParticleCamp_5225 = ParticleCamp(
@@ -2182,6 +2340,7 @@ ParticleCamp_5225 = ParticleCamp(
         (702, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 小音浮
 ParticleCamp_5229 = ParticleCamp(
@@ -2198,6 +2357,7 @@ ParticleCamp_5229 = ParticleCamp(
         (705, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),
     ),
     placements=11,
+    wary=False,
 )
 # 小音浮
 ParticleCamp_5230 = ParticleCamp(
@@ -2214,6 +2374,7 @@ ParticleCamp_5230 = ParticleCamp(
         (705, (7.5, 7.5, 7.5, 7.5, 7.5, 9.0, 9.0, 10.5, 10.5, 12.0, 12.0)),
     ),
     placements=2,
+    wary=False,
 )
 # 乐乐蛙
 ParticleCamp_5231 = ParticleCamp(
@@ -2230,6 +2391,7 @@ ParticleCamp_5231 = ParticleCamp(
         (705, (2.5, 2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.5, 3.5, 4.0, 4.0)),
     ),
     placements=11,
+    wary=False,
 )
 # 乐乐蛙
 ParticleCamp_5232 = ParticleCamp(
@@ -2246,6 +2408,7 @@ ParticleCamp_5232 = ParticleCamp(
         (705, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),
     ),
     placements=8,
+    wary=False,
 )
 # 音霸蛙
 ParticleCamp_5233 = ParticleCamp(
@@ -2262,6 +2425,7 @@ ParticleCamp_5233 = ParticleCamp(
         (705, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.5, 4.5, 5.0, 5.0, 5.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 小音浮/乐乐蛙
 ParticleCamp_5234 = ParticleCamp(
@@ -2278,6 +2442,7 @@ ParticleCamp_5234 = ParticleCamp(
         (705, (7.5, 7.5, 7.5, 7.5, 7.5, 9.0, 9.0, 10.5, 10.5, 12.0, 12.0)),
     ),
     placements=3,
+    wary=False,
 )
 # 乐乐蛙/音霸蛙
 ParticleCamp_5235 = ParticleCamp(
@@ -2294,6 +2459,7 @@ ParticleCamp_5235 = ParticleCamp(
         (705, (9.0, 9.0, 9.0, 9.0, 9.0, 10.0, 10.5, 11.5, 12.0, 13.0, 13.0)),
     ),
     placements=3,
+    wary=False,
 )
 # 萤萤
 ParticleCamp_5236 = ParticleCamp(
@@ -2307,6 +2473,7 @@ ParticleCamp_5236 = ParticleCamp(
     members=2,
     particles=((707, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=9,
+    wary=False,
 )
 # 闪闪萤
 ParticleCamp_5238 = ParticleCamp(
@@ -2320,6 +2487,7 @@ ParticleCamp_5238 = ParticleCamp(
     members=2,
     particles=((707, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=6,
+    wary=False,
 )
 # 晶晶萤
 ParticleCamp_5239 = ParticleCamp(
@@ -2333,6 +2501,7 @@ ParticleCamp_5239 = ParticleCamp(
     members=1,
     particles=((707, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.5, 4.5, 5.0, 5.0, 5.0)),),
     placements=5,
+    wary=False,
 )
 # 萤萤/闪闪萤
 ParticleCamp_5240 = ParticleCamp(
@@ -2346,6 +2515,7 @@ ParticleCamp_5240 = ParticleCamp(
     members=3,
     particles=((707, (7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 9.0, 9.0, 10.5, 10.5, 10.5)),),
     placements=4,
+    wary=False,
 )
 # 闪闪萤/晶晶萤
 ParticleCamp_5241 = ParticleCamp(
@@ -2359,6 +2529,7 @@ ParticleCamp_5241 = ParticleCamp(
     members=3,
     particles=((707, (9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 10.5, 10.5, 12.0, 12.0, 12.0)),),
     placements=2,
+    wary=False,
 )
 # 蒜绒
 ParticleCamp_5242 = ParticleCamp(
@@ -2372,6 +2543,7 @@ ParticleCamp_5242 = ParticleCamp(
     members=3,
     particles=((706, (15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 21.0)),),
     placements=5,
+    wary=False,
 )
 # 蒜绒
 ParticleCamp_5243 = ParticleCamp(
@@ -2385,6 +2557,7 @@ ParticleCamp_5243 = ParticleCamp(
     members=4,
     particles=((706, (20.0, 20.0, 20.0, 20.0, 20.0, 20.0, 24.0, 24.0, 28.0, 28.0, 28.0)),),
     placements=2,
+    wary=False,
 )
 # 蒜鸟
 ParticleCamp_5244 = ParticleCamp(
@@ -2398,6 +2571,7 @@ ParticleCamp_5244 = ParticleCamp(
     members=1,
     particles=((706, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),),
     placements=8,
+    wary=False,
 )
 # 蒜绒/蒜鸟
 ParticleCamp_5246 = ParticleCamp(
@@ -2411,6 +2585,7 @@ ParticleCamp_5246 = ParticleCamp(
     members=3,
     particles=((706, (18.0, 18.0, 18.0, 18.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0, 24.0)),),
     placements=3,
+    wary=False,
 )
 # 蒜绒/蒜鸟
 ParticleCamp_5247 = ParticleCamp(
@@ -2424,6 +2599,7 @@ ParticleCamp_5247 = ParticleCamp(
     members=5,
     particles=((706, (28.0, 28.0, 28.0, 28.0, 28.0, 28.0, 33.0, 33.0, 38.0, 38.0, 38.0)),),
     placements=1,
+    wary=False,
 )
 # 风灵仔
 ParticleCamp_5249 = ParticleCamp(
@@ -2437,6 +2613,7 @@ ParticleCamp_5249 = ParticleCamp(
     members=3,
     particles=((703, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 15.0, 15.0, 18.0, 18.0, 18.0)),),
     placements=1,
+    wary=False,
 )
 # 风灵偶
 ParticleCamp_5250 = ParticleCamp(
@@ -2450,6 +2627,7 @@ ParticleCamp_5250 = ParticleCamp(
     members=2,
     particles=((703, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 10.0, 10.0, 12.0, 12.0, 12.0)),),
     placements=1,
+    wary=False,
 )
 # 木灵仔
 ParticleCamp_5255 = ParticleCamp(
@@ -2463,6 +2641,7 @@ ParticleCamp_5255 = ParticleCamp(
     members=2,
     particles=((706, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 10.0, 10.0, 12.0, 12.0, 12.0)),),
     placements=1,
+    wary=False,
 )
 # 木灵偶/木灵仔
 ParticleCamp_5260 = ParticleCamp(
@@ -2476,6 +2655,7 @@ ParticleCamp_5260 = ParticleCamp(
     members=3,
     particles=((706, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 15.0, 15.0, 18.0, 18.0, 18.0)),),
     placements=3,
+    wary=False,
 )
 # 小浮蝶
 ParticleCamp_5303 = ParticleCamp(
@@ -2492,6 +2672,7 @@ ParticleCamp_5303 = ParticleCamp(
         (707, (3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.5, 3.5, 4.0, 4.0, 4.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 幻蝶/小浮蝶
 ParticleCamp_5308 = ParticleCamp(
@@ -2508,6 +2689,7 @@ ParticleCamp_5308 = ParticleCamp(
         (707, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.75, 5.75, 6.5, 6.5, 6.5)),
     ),
     placements=2,
+    wary=False,
 )
 # 幻蝶/浮蝶/小浮蝶
 ParticleCamp_5309 = ParticleCamp(
@@ -2524,6 +2706,7 @@ ParticleCamp_5309 = ParticleCamp(
         (707, (6.5, 6.5, 6.5, 6.5, 6.5, 6.5, 7.5, 7.5, 8.5, 8.5, 8.5)),
     ),
     placements=1,
+    wary=False,
 )
 # 影蝠
 ParticleCamp_5312 = ParticleCamp(
@@ -2540,6 +2723,7 @@ ParticleCamp_5312 = ParticleCamp(
         (708, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.5, 4.5, 5.0, 5.0, 5.0)),
     ),
     placements=1,
+    wary=True,
 )
 # 噼啪丁
 ParticleCamp_5314 = ParticleCamp(
@@ -2553,6 +2737,7 @@ ParticleCamp_5314 = ParticleCamp(
     members=2,
     particles=((705, (10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 14.0)),),
     placements=1,
+    wary=False,
 )
 # 雷雷云
 ParticleCamp_5316 = ParticleCamp(
@@ -2566,6 +2751,7 @@ ParticleCamp_5316 = ParticleCamp(
     members=2,
     particles=((705, (16.0, 16.0, 16.0, 16.0, 16.0, 16.0, 18.0, 18.0, 20.0, 20.0, 20.0)),),
     placements=1,
+    wary=False,
 )
 # 雷雷云/噼啪丁
 ParticleCamp_5317 = ParticleCamp(
@@ -2579,6 +2765,7 @@ ParticleCamp_5317 = ParticleCamp(
     members=3,
     particles=((705, (18.0, 18.0, 18.0, 18.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0, 24.0)),),
     placements=1,
+    wary=False,
 )
 # 松野鹿
 ParticleCamp_5318 = ParticleCamp(
@@ -2592,6 +2779,7 @@ ParticleCamp_5318 = ParticleCamp(
     members=2,
     particles=((706, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=5,
+    wary=False,
 )
 # 松野鹿
 ParticleCamp_5319 = ParticleCamp(
@@ -2605,6 +2793,7 @@ ParticleCamp_5319 = ParticleCamp(
     members=3,
     particles=((706, (15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0)),),
     placements=1,
+    wary=False,
 )
 # 棕木鹿
 ParticleCamp_5320 = ParticleCamp(
@@ -2618,6 +2807,7 @@ ParticleCamp_5320 = ParticleCamp(
     members=2,
     particles=((706, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=7,
+    wary=False,
 )
 # 棕木鹿
 ParticleCamp_5321 = ParticleCamp(
@@ -2631,6 +2821,7 @@ ParticleCamp_5321 = ParticleCamp(
     members=3,
     particles=((706, (15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0)),),
     placements=5,
+    wary=False,
 )
 # 森境鹿
 ParticleCamp_5322 = ParticleCamp(
@@ -2644,6 +2835,7 @@ ParticleCamp_5322 = ParticleCamp(
     members=2,
     particles=((706, (16.0, 16.0, 16.0, 16.0, 16.0, 16.0, 18.0, 18.0, 20.0, 20.0, 20.0)),),
     placements=1,
+    wary=False,
 )
 # 森境鹿/松野鹿
 ParticleCamp_5328 = ParticleCamp(
@@ -2657,6 +2849,7 @@ ParticleCamp_5328 = ParticleCamp(
     members=3,
     particles=((706, (18.0, 18.0, 18.0, 18.0, 18.0, 20.0, 21.0, 23.0, 24.0, 26.0, 26.0)),),
     placements=1,
+    wary=False,
 )
 # 雾粘蛙
 ParticleCamp_5329 = ParticleCamp(
@@ -2670,6 +2863,7 @@ ParticleCamp_5329 = ParticleCamp(
     members=2,
     particles=((708, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=1,
+    wary=False,
 )
 # 雾球蛙
 ParticleCamp_5331 = ParticleCamp(
@@ -2683,6 +2877,7 @@ ParticleCamp_5331 = ParticleCamp(
     members=2,
     particles=((708, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),),
     placements=2,
+    wary=False,
 )
 # 电音花
 ParticleCamp_5337 = ParticleCamp(
@@ -2696,6 +2891,7 @@ ParticleCamp_5337 = ParticleCamp(
     members=2,
     particles=((705, (16.0, 16.0, 16.0, 16.0, 16.0, 16.0, 18.0, 18.0, 20.0, 20.0, 20.0)),),
     placements=1,
+    wary=True,
 )
 # 雷灵苞
 ParticleCamp_5338 = ParticleCamp(
@@ -2709,6 +2905,7 @@ ParticleCamp_5338 = ParticleCamp(
     members=2,
     particles=((705, (8.0, 8.0, 8.0, 8.0, 8.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0)),),
     placements=2,
+    wary=False,
 )
 # 雷灵仔
 ParticleCamp_5349 = ParticleCamp(
@@ -2722,6 +2919,7 @@ ParticleCamp_5349 = ParticleCamp(
     members=2,
     particles=((705, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 10.0, 10.0, 12.0, 12.0, 12.0)),),
     placements=2,
+    wary=False,
 )
 # 电灵偶/雷灵偶
 ParticleCamp_5355 = ParticleCamp(
@@ -2735,6 +2933,7 @@ ParticleCamp_5355 = ParticleCamp(
     members=3,
     particles=((705, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 15.0, 15.0, 18.0, 18.0, 18.0)),),
     placements=1,
+    wary=False,
 )
 # 火灵偶
 ParticleCamp_5402 = ParticleCamp(
@@ -2748,6 +2947,7 @@ ParticleCamp_5402 = ParticleCamp(
     members=2,
     particles=((702, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 10.0, 10.0, 12.0, 12.0, 12.0)),),
     placements=1,
+    wary=False,
 )
 # 焰灵偶/火灵偶
 ParticleCamp_5405 = ParticleCamp(
@@ -2761,6 +2961,7 @@ ParticleCamp_5405 = ParticleCamp(
     members=3,
     particles=((702, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 15.0, 15.0, 18.0, 18.0, 18.0)),),
     placements=1,
+    wary=False,
 )
 # 火灵偶/火灵仔
 ParticleCamp_5407 = ParticleCamp(
@@ -2774,6 +2975,7 @@ ParticleCamp_5407 = ParticleCamp(
     members=3,
     particles=((702, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 15.0, 15.0, 18.0, 18.0, 18.0)),),
     placements=1,
+    wary=False,
 )
 # 风剪鹰
 ParticleCamp_5410 = ParticleCamp(
@@ -2787,6 +2989,7 @@ ParticleCamp_5410 = ParticleCamp(
     members=2,
     particles=((703, (16.0, 16.0, 16.0, 16.0, 16.0, 16.0, 18.0, 18.0, 20.0, 20.0, 20.0)),),
     placements=1,
+    wary=False,
 )
 # 柔风鹰
 ParticleCamp_5412 = ParticleCamp(
@@ -2800,6 +3003,7 @@ ParticleCamp_5412 = ParticleCamp(
     members=2,
     particles=((703, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=8,
+    wary=False,
 )
 # 柔风鹰
 ParticleCamp_5413 = ParticleCamp(
@@ -2813,6 +3017,7 @@ ParticleCamp_5413 = ParticleCamp(
     members=3,
     particles=((703, (15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0)),),
     placements=3,
+    wary=False,
 )
 # 旋风鹰
 ParticleCamp_5414 = ParticleCamp(
@@ -2826,6 +3031,7 @@ ParticleCamp_5414 = ParticleCamp(
     members=2,
     particles=((703, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=1,
+    wary=False,
 )
 # 柔风鹰/风剪鹰
 ParticleCamp_5415 = ParticleCamp(
@@ -2839,6 +3045,7 @@ ParticleCamp_5415 = ParticleCamp(
     members=3,
     particles=((703, (21.0, 21.0, 21.0, 21.0, 21.0, 22.0, 24.0, 25.0, 27.0, 28.0, 28.0)),),
     placements=4,
+    wary=False,
 )
 # 旋风鹰/柔风鹰
 ParticleCamp_5417 = ParticleCamp(
@@ -2852,6 +3059,7 @@ ParticleCamp_5417 = ParticleCamp(
     members=3,
     particles=((703, (15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0)),),
     placements=5,
+    wary=False,
 )
 # 火烈鹰
 ParticleCamp_5420 = ParticleCamp(
@@ -2865,6 +3073,7 @@ ParticleCamp_5420 = ParticleCamp(
     members=2,
     particles=((702, (16.0, 16.0, 16.0, 16.0, 16.0, 16.0, 18.0, 18.0, 20.0, 20.0, 20.0)),),
     placements=1,
+    wary=False,
 )
 # 岩甲蜥
 ParticleCamp_5426 = ParticleCamp(
@@ -2878,6 +3087,7 @@ ParticleCamp_5426 = ParticleCamp(
     members=2,
     particles=((700, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=7,
+    wary=False,
 )
 # 岩甲蜥
 ParticleCamp_5427 = ParticleCamp(
@@ -2891,6 +3101,7 @@ ParticleCamp_5427 = ParticleCamp(
     members=3,
     particles=((700, (15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0)),),
     placements=1,
+    wary=False,
 )
 # 穿甲蜥
 ParticleCamp_5428 = ParticleCamp(
@@ -2904,6 +3115,7 @@ ParticleCamp_5428 = ParticleCamp(
     members=2,
     particles=((700, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=3,
+    wary=True,
 )
 # 穿甲蜥
 ParticleCamp_5429 = ParticleCamp(
@@ -2917,6 +3129,7 @@ ParticleCamp_5429 = ParticleCamp(
     members=3,
     particles=((700, (15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0)),),
     placements=1,
+    wary=True,
 )
 # 穿甲蜥/岩甲蜥
 ParticleCamp_5430 = ParticleCamp(
@@ -2930,6 +3143,7 @@ ParticleCamp_5430 = ParticleCamp(
     members=3,
     particles=((700, (15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0)),),
     placements=9,
+    wary=True,
 )
 # 钻山蜥
 ParticleCamp_5431 = ParticleCamp(
@@ -2943,6 +3157,7 @@ ParticleCamp_5431 = ParticleCamp(
     members=2,
     particles=((700, (16.0, 16.0, 16.0, 16.0, 16.0, 16.0, 18.0, 18.0, 20.0, 20.0, 20.0)),),
     placements=1,
+    wary=True,
 )
 # 驮驮龙
 ParticleCamp_5437 = ParticleCamp(
@@ -2956,6 +3171,7 @@ ParticleCamp_5437 = ParticleCamp(
     members=2,
     particles=((707, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=1,
+    wary=False,
 )
 # 驮驮龙
 ParticleCamp_5438 = ParticleCamp(
@@ -2969,6 +3185,7 @@ ParticleCamp_5438 = ParticleCamp(
     members=3,
     particles=((707, (7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 9.0, 9.0, 10.5, 10.5, 10.5)),),
     placements=1,
+    wary=False,
 )
 # 风灵苞
 ParticleCamp_5500 = ParticleCamp(
@@ -2982,6 +3199,7 @@ ParticleCamp_5500 = ParticleCamp(
     members=2,
     particles=((703, (8.0, 8.0, 8.0, 8.0, 8.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0)),),
     placements=2,
+    wary=False,
 )
 # 风灵苞
 ParticleCamp_5501 = ParticleCamp(
@@ -2995,6 +3213,7 @@ ParticleCamp_5501 = ParticleCamp(
     members=3,
     particles=((703, (12.0, 12.0, 12.0, 12.0, 12.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0)),),
     placements=2,
+    wary=False,
 )
 # 风灵朵
 ParticleCamp_5502 = ParticleCamp(
@@ -3008,6 +3227,7 @@ ParticleCamp_5502 = ParticleCamp(
     members=2,
     particles=((703, (8.0, 8.0, 8.0, 8.0, 8.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0)),),
     placements=1,
+    wary=False,
 )
 # 火岩卫
 ParticleCamp_5512 = ParticleCamp(
@@ -3021,6 +3241,7 @@ ParticleCamp_5512 = ParticleCamp(
     members=2,
     particles=((702, (16.0, 16.0, 16.0, 16.0, 16.0, 16.0, 18.0, 18.0, 20.0, 20.0, 20.0)),),
     placements=2,
+    wary=True,
 )
 # 火岩灵
 ParticleCamp_5513 = ParticleCamp(
@@ -3034,6 +3255,7 @@ ParticleCamp_5513 = ParticleCamp(
     members=2,
     particles=((702, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0, 16.0)),),
     placements=3,
+    wary=False,
 )
 # 火岩卫/火岩灵
 ParticleCamp_5515 = ParticleCamp(
@@ -3047,6 +3269,7 @@ ParticleCamp_5515 = ParticleCamp(
     members=3,
     particles=((702, (20.0, 20.0, 20.0, 20.0, 20.0, 20.0, 23.0, 23.0, 26.0, 26.0, 26.0)),),
     placements=1,
+    wary=True,
 )
 # 库库
 ParticleCamp_5516 = ParticleCamp(
@@ -3063,6 +3286,7 @@ ParticleCamp_5516 = ParticleCamp(
         (703, (7.0, 7.0, 7.0, 7.0, 7.0, 7.0, 8.0, 8.0, 9.0, 9.0, 9.0)),
     ),
     placements=4,
+    wary=False,
 )
 # 库库尔克
 ParticleCamp_5520 = ParticleCamp(
@@ -3079,6 +3303,7 @@ ParticleCamp_5520 = ParticleCamp(
         (703, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 普隆
 ParticleCamp_5527 = ParticleCamp(
@@ -3092,6 +3317,7 @@ ParticleCamp_5527 = ParticleCamp(
     members=2,
     particles=((700, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=3,
+    wary=False,
 )
 # 磐甲兽/普隆
 ParticleCamp_5530 = ParticleCamp(
@@ -3105,6 +3331,7 @@ ParticleCamp_5530 = ParticleCamp(
     members=3,
     particles=((700, (18.0, 18.0, 18.0, 18.0, 18.0, 20.0, 21.0, 23.0, 24.0, 26.0, 26.0)),),
     placements=3,
+    wary=False,
 )
 # 赤晶甲
 ParticleCamp_5700 = ParticleCamp(
@@ -3121,6 +3348,7 @@ ParticleCamp_5700 = ParticleCamp(
         (702, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 黄羽阿尔比/耶罗达
 ParticleCamp_5710 = ParticleCamp(
@@ -3134,6 +3362,7 @@ ParticleCamp_5710 = ParticleCamp(
     members=3,
     particles=((707, (10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 11.5, 11.5, 13.0, 13.0, 13.0)),),
     placements=2,
+    wary=False,
 )
 # 苗鸡
 ParticleCamp_5711 = ParticleCamp(
@@ -3147,6 +3376,7 @@ ParticleCamp_5711 = ParticleCamp(
     members=3,
     particles=((706, (15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 21.0)),),
     placements=1,
+    wary=False,
 )
 # 啵啵丁
 ParticleCamp_6000 = ParticleCamp(
@@ -3163,6 +3393,7 @@ ParticleCamp_6000 = ParticleCamp(
         (706, (2.5, 2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.5, 3.5, 4.0, 4.0)),
     ),
     placements=7,
+    wary=False,
 )
 # 绒绒云
 ParticleCamp_6001 = ParticleCamp(
@@ -3179,6 +3410,7 @@ ParticleCamp_6001 = ParticleCamp(
         (706, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.5, 4.5, 5.0, 5.0, 5.0)),
     ),
     placements=8,
+    wary=False,
 )
 # 重岩蹄
 ParticleCamp_6002 = ParticleCamp(
@@ -3192,6 +3424,7 @@ ParticleCamp_6002 = ParticleCamp(
     members=1,
     particles=((700, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),),
     placements=4,
+    wary=False,
 )
 # 小岩蹄
 ParticleCamp_6003 = ParticleCamp(
@@ -3205,6 +3438,7 @@ ParticleCamp_6003 = ParticleCamp(
     members=1,
     particles=((700, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=16,
+    wary=False,
 )
 # 跳跳稻草人
 ParticleCamp_6004 = ParticleCamp(
@@ -3218,6 +3452,7 @@ ParticleCamp_6004 = ParticleCamp(
     members=1,
     particles=((700, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=1,
+    wary=False,
 )
 # 咩嗷仔
 ParticleCamp_6006 = ParticleCamp(
@@ -3231,6 +3466,7 @@ ParticleCamp_6006 = ParticleCamp(
     members=1,
     particles=((700, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=1,
+    wary=False,
 )
 # 长尾啾
 ParticleCamp_6009 = ParticleCamp(
@@ -3244,6 +3480,7 @@ ParticleCamp_6009 = ParticleCamp(
     members=1,
     particles=((703, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=9,
+    wary=False,
 )
 # 飞信雀
 ParticleCamp_6010 = ParticleCamp(
@@ -3257,6 +3494,7 @@ ParticleCamp_6010 = ParticleCamp(
     members=1,
     particles=((703, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),),
     placements=4,
+    wary=False,
 )
 # 浮云
 ParticleCamp_6011 = ParticleCamp(
@@ -3270,6 +3508,7 @@ ParticleCamp_6011 = ParticleCamp(
     members=1,
     particles=((701, (6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 8.0)),),
     placements=10,
+    wary=False,
 )
 # 粒扎德
 ParticleCamp_6013 = ParticleCamp(
@@ -3286,6 +3525,7 @@ ParticleCamp_6013 = ParticleCamp(
         (706, (3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.5, 3.5, 4.0, 4.0, 4.0)),
     ),
     placements=2,
+    wary=False,
 )
 # 椒鸡
 ParticleCamp_6017 = ParticleCamp(
@@ -3299,6 +3539,7 @@ ParticleCamp_6017 = ParticleCamp(
     members=1,
     particles=((702, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=2,
+    wary=False,
 )
 # 辣鸡
 ParticleCamp_6018 = ParticleCamp(
@@ -3312,6 +3553,7 @@ ParticleCamp_6018 = ParticleCamp(
     members=1,
     particles=((702, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),),
     placements=2,
+    wary=False,
 )
 # 蓝宝刺
 ParticleCamp_6026 = ParticleCamp(
@@ -3328,6 +3570,7 @@ ParticleCamp_6026 = ParticleCamp(
         (704, (2.5, 2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.5, 3.5, 4.0, 4.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 蓝角刺
 ParticleCamp_6028 = ParticleCamp(
@@ -3344,6 +3587,7 @@ ParticleCamp_6028 = ParticleCamp(
         (704, (2.5, 2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.5, 3.5, 4.0, 4.0)),
     ),
     placements=6,
+    wary=False,
 )
 # 蓝晶刺
 ParticleCamp_6029 = ParticleCamp(
@@ -3360,6 +3604,7 @@ ParticleCamp_6029 = ParticleCamp(
         (704, (4.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.5, 4.5, 5.0, 5.0, 5.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 雷咚咚
 ParticleCamp_6030 = ParticleCamp(
@@ -3376,6 +3621,7 @@ ParticleCamp_6030 = ParticleCamp(
         (705, (3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.5, 3.5, 4.0, 4.0, 4.0)),
     ),
     placements=2,
+    wary=False,
 )
 # 布鲁达
 ParticleCamp_6033 = ParticleCamp(
@@ -3389,6 +3635,7 @@ ParticleCamp_6033 = ParticleCamp(
     members=1,
     particles=((701, (6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 8.0)),),
     placements=3,
+    wary=False,
 )
 # 蓝羽西格尼
 ParticleCamp_6034 = ParticleCamp(
@@ -3402,6 +3649,7 @@ ParticleCamp_6034 = ParticleCamp(
     members=1,
     particles=((701, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),),
     placements=4,
+    wary=False,
 )
 # 摩空球
 ParticleCamp_6038 = ParticleCamp(
@@ -3415,6 +3663,7 @@ ParticleCamp_6038 = ParticleCamp(
     members=1,
     particles=((703, (5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 7.0)),),
     placements=14,
+    wary=False,
 )
 # 木兜兜
 ParticleCamp_6039 = ParticleCamp(
@@ -3428,6 +3677,7 @@ ParticleCamp_6039 = ParticleCamp(
     members=1,
     particles=((706, (6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 8.0)),),
     placements=18,
+    wary=False,
 )
 # 林蓬蓬
 ParticleCamp_6040 = ParticleCamp(
@@ -3441,6 +3691,7 @@ ParticleCamp_6040 = ParticleCamp(
     members=1,
     particles=((706, (6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 8.0)),),
     placements=5,
+    wary=False,
 )
 # 森浮浮
 ParticleCamp_6041 = ParticleCamp(
@@ -3454,6 +3705,7 @@ ParticleCamp_6041 = ParticleCamp(
     members=1,
     particles=((706, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),),
     placements=4,
+    wary=False,
 )
 # 燃喵
 ParticleCamp_6044 = ParticleCamp(
@@ -3467,6 +3719,7 @@ ParticleCamp_6044 = ParticleCamp(
     members=1,
     particles=((702, (6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 8.0)),),
     placements=1,
+    wary=False,
 )
 # 炎豹
 ParticleCamp_6045 = ParticleCamp(
@@ -3480,6 +3733,7 @@ ParticleCamp_6045 = ParticleCamp(
     members=1,
     particles=((702, (6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 8.0)),),
     placements=1,
+    wary=True,
 )
 # 烈豹
 ParticleCamp_6046 = ParticleCamp(
@@ -3493,6 +3747,7 @@ ParticleCamp_6046 = ParticleCamp(
     members=1,
     particles=((702, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),),
     placements=3,
+    wary=True,
 )
 # 呼姆猴
 ParticleCamp_6047 = ParticleCamp(
@@ -3506,6 +3761,7 @@ ParticleCamp_6047 = ParticleCamp(
     members=1,
     particles=((705, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=1,
+    wary=False,
 )
 # 环尾猴
 ParticleCamp_6048 = ParticleCamp(
@@ -3519,6 +3775,7 @@ ParticleCamp_6048 = ParticleCamp(
     members=1,
     particles=((705, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=1,
+    wary=False,
 )
 # 啵啵丁
 ParticleCamp_6100 = ParticleCamp(
@@ -3535,6 +3792,7 @@ ParticleCamp_6100 = ParticleCamp(
         (706, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),
     ),
     placements=32,
+    wary=False,
 )
 # 啵啵丁
 ParticleCamp_6101 = ParticleCamp(
@@ -3551,6 +3809,7 @@ ParticleCamp_6101 = ParticleCamp(
         (706, (7.5, 7.5, 7.5, 7.5, 7.5, 9.0, 9.0, 10.5, 10.5, 12.0, 12.0)),
     ),
     placements=3,
+    wary=False,
 )
 # 绒绒云
 ParticleCamp_6102 = ParticleCamp(
@@ -3567,6 +3826,7 @@ ParticleCamp_6102 = ParticleCamp(
         (706, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),
     ),
     placements=5,
+    wary=False,
 )
 # 绒绒云/啵啵丁
 ParticleCamp_6103 = ParticleCamp(
@@ -3583,6 +3843,7 @@ ParticleCamp_6103 = ParticleCamp(
         (706, (9.0, 9.0, 9.0, 9.0, 9.0, 10.0, 10.5, 11.5, 12.0, 13.0, 13.0)),
     ),
     placements=17,
+    wary=False,
 )
 # 重岩蹄
 ParticleCamp_6104 = ParticleCamp(
@@ -3596,6 +3857,7 @@ ParticleCamp_6104 = ParticleCamp(
     members=2,
     particles=((700, (16.0, 16.0, 16.0, 16.0, 16.0, 16.0, 18.0, 18.0, 20.0, 20.0, 20.0)),),
     placements=6,
+    wary=False,
 )
 # 小岩蹄
 ParticleCamp_6105 = ParticleCamp(
@@ -3609,6 +3871,7 @@ ParticleCamp_6105 = ParticleCamp(
     members=2,
     particles=((700, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=5,
+    wary=False,
 )
 # 重岩蹄/小岩蹄
 ParticleCamp_6107 = ParticleCamp(
@@ -3622,6 +3885,7 @@ ParticleCamp_6107 = ParticleCamp(
     members=3,
     particles=((700, (18.0, 18.0, 18.0, 18.0, 18.0, 20.0, 21.0, 23.0, 24.0, 26.0, 26.0)),),
     placements=7,
+    wary=False,
 )
 # 跳跳稻草人
 ParticleCamp_6108 = ParticleCamp(
@@ -3635,6 +3899,7 @@ ParticleCamp_6108 = ParticleCamp(
     members=2,
     particles=((700, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=2,
+    wary=False,
 )
 # 秋日守望者/跳跳稻草人
 ParticleCamp_6111 = ParticleCamp(
@@ -3648,6 +3913,7 @@ ParticleCamp_6111 = ParticleCamp(
     members=3,
     particles=((700, (18.0, 18.0, 18.0, 18.0, 18.0, 20.0, 21.0, 23.0, 24.0, 26.0, 26.0)),),
     placements=2,
+    wary=False,
 )
 # 咩嗷仔
 ParticleCamp_6112 = ParticleCamp(
@@ -3661,6 +3927,7 @@ ParticleCamp_6112 = ParticleCamp(
     members=2,
     particles=((700, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=4,
+    wary=False,
 )
 # 羊面悍狼/咩呜狼
 ParticleCamp_6119 = ParticleCamp(
@@ -3674,6 +3941,7 @@ ParticleCamp_6119 = ParticleCamp(
     members=3,
     particles=((700, (18.0, 18.0, 18.0, 18.0, 18.0, 20.0, 21.0, 23.0, 24.0, 26.0, 26.0)),),
     placements=1,
+    wary=True,
 )
 # 长尾啾
 ParticleCamp_6122 = ParticleCamp(
@@ -3687,6 +3955,7 @@ ParticleCamp_6122 = ParticleCamp(
     members=2,
     particles=((703, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=4,
+    wary=False,
 )
 # 长尾啾
 ParticleCamp_6123 = ParticleCamp(
@@ -3700,6 +3969,7 @@ ParticleCamp_6123 = ParticleCamp(
     members=3,
     particles=((703, (15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0)),),
     placements=2,
+    wary=False,
 )
 # 飞信雀
 ParticleCamp_6124 = ParticleCamp(
@@ -3713,6 +3983,7 @@ ParticleCamp_6124 = ParticleCamp(
     members=2,
     particles=((703, (16.0, 16.0, 16.0, 16.0, 16.0, 16.0, 18.0, 18.0, 20.0, 20.0, 20.0)),),
     placements=4,
+    wary=False,
 )
 # 飞信雀/长尾啾
 ParticleCamp_6125 = ParticleCamp(
@@ -3726,6 +3997,7 @@ ParticleCamp_6125 = ParticleCamp(
     members=3,
     particles=((703, (18.0, 18.0, 18.0, 18.0, 18.0, 20.0, 21.0, 23.0, 24.0, 26.0, 26.0)),),
     placements=19,
+    wary=False,
 )
 # 浮云
 ParticleCamp_6126 = ParticleCamp(
@@ -3739,6 +4011,7 @@ ParticleCamp_6126 = ParticleCamp(
     members=2,
     particles=((701, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0, 16.0)),),
     placements=10,
+    wary=False,
 )
 # 浮云
 ParticleCamp_6127 = ParticleCamp(
@@ -3752,6 +4025,7 @@ ParticleCamp_6127 = ParticleCamp(
     members=3,
     particles=((701, (18.0, 18.0, 18.0, 18.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0, 24.0)),),
     placements=1,
+    wary=False,
 )
 # 粒粒蜥
 ParticleCamp_6128 = ParticleCamp(
@@ -3768,6 +4042,7 @@ ParticleCamp_6128 = ParticleCamp(
         (706, (6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 8.0)),
     ),
     placements=6,
+    wary=False,
 )
 # 粒扎德
 ParticleCamp_6130 = ParticleCamp(
@@ -3784,6 +4059,7 @@ ParticleCamp_6130 = ParticleCamp(
         (706, (6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 8.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 粒扎德/粒粒蜥
 ParticleCamp_6132 = ParticleCamp(
@@ -3800,6 +4076,7 @@ ParticleCamp_6132 = ParticleCamp(
         (706, (9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 10.5, 10.5, 12.0, 12.0, 12.0)),
     ),
     placements=2,
+    wary=False,
 )
 # 粒粒大王/粒扎德
 ParticleCamp_6135 = ParticleCamp(
@@ -3816,6 +4093,7 @@ ParticleCamp_6135 = ParticleCamp(
         (706, (10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 11.5, 11.5, 13.0, 13.0, 13.0)),
     ),
     placements=2,
+    wary=False,
 )
 # 椒鸡
 ParticleCamp_6143 = ParticleCamp(
@@ -3829,6 +4107,7 @@ ParticleCamp_6143 = ParticleCamp(
     members=2,
     particles=((702, (10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 14.0)),),
     placements=4,
+    wary=False,
 )
 # 辣鸡
 ParticleCamp_6145 = ParticleCamp(
@@ -3842,6 +4121,7 @@ ParticleCamp_6145 = ParticleCamp(
     members=2,
     particles=((702, (16.0, 16.0, 16.0, 16.0, 16.0, 16.0, 18.0, 18.0, 20.0, 20.0, 20.0)),),
     placements=6,
+    wary=False,
 )
 # 辣鸡/椒鸡
 ParticleCamp_6147 = ParticleCamp(
@@ -3855,6 +4135,7 @@ ParticleCamp_6147 = ParticleCamp(
     members=3,
     particles=((702, (18.0, 18.0, 18.0, 18.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0, 24.0)),),
     placements=9,
+    wary=False,
 )
 # 浮云/咩嗷仔
 ParticleCamp_6149 = ParticleCamp(
@@ -3871,6 +4152,7 @@ ParticleCamp_6149 = ParticleCamp(
         (701, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0, 16.0)),
     ),
     placements=4,
+    wary=False,
 )
 # 浮云/咩呜狼
 ParticleCamp_6150 = ParticleCamp(
@@ -3887,6 +4169,7 @@ ParticleCamp_6150 = ParticleCamp(
         (701, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0, 16.0)),
     ),
     placements=12,
+    wary=True,
 )
 # 稚牙虎
 ParticleCamp_6200 = ParticleCamp(
@@ -3900,6 +4183,7 @@ ParticleCamp_6200 = ParticleCamp(
     members=2,
     particles=((704, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0, 16.0)),),
     placements=2,
+    wary=False,
 )
 # 稚牙虎
 ParticleCamp_6201 = ParticleCamp(
@@ -3913,6 +4197,7 @@ ParticleCamp_6201 = ParticleCamp(
     members=3,
     particles=((704, (18.0, 18.0, 18.0, 18.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0, 24.0)),),
     placements=1,
+    wary=False,
 )
 # 利牙虎
 ParticleCamp_6202 = ParticleCamp(
@@ -3926,6 +4211,7 @@ ParticleCamp_6202 = ParticleCamp(
     members=2,
     particles=((704, (16.0, 16.0, 16.0, 16.0, 16.0, 16.0, 18.0, 18.0, 20.0, 20.0, 20.0)),),
     placements=1,
+    wary=True,
 )
 # 尖牙虎
 ParticleCamp_6204 = ParticleCamp(
@@ -3939,6 +4225,7 @@ ParticleCamp_6204 = ParticleCamp(
     members=2,
     particles=((704, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0, 16.0)),),
     placements=2,
+    wary=True,
 )
 # 尖牙虎/稚牙虎
 ParticleCamp_6206 = ParticleCamp(
@@ -3952,6 +4239,7 @@ ParticleCamp_6206 = ParticleCamp(
     members=3,
     particles=((704, (18.0, 18.0, 18.0, 18.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0, 24.0)),),
     placements=3,
+    wary=True,
 )
 # 爆爆鲨
 ParticleCamp_6209 = ParticleCamp(
@@ -3968,6 +4256,7 @@ ParticleCamp_6209 = ParticleCamp(
         (702, (6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 8.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 烈猛鲨
 ParticleCamp_6211 = ParticleCamp(
@@ -3984,6 +4273,7 @@ ParticleCamp_6211 = ParticleCamp(
         (702, (6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 8.0)),
     ),
     placements=2,
+    wary=True,
 )
 # 烈猛鲨/爆爆鲨
 ParticleCamp_6214 = ParticleCamp(
@@ -4000,6 +4290,7 @@ ParticleCamp_6214 = ParticleCamp(
         (702, (9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 10.5, 10.5, 12.0, 12.0, 12.0)),
     ),
     placements=6,
+    wary=True,
 )
 # 猎燃狂鲨/烈猛鲨
 ParticleCamp_6216 = ParticleCamp(
@@ -4016,6 +4307,7 @@ ParticleCamp_6216 = ParticleCamp(
         (702, (10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 11.5, 11.5, 13.0, 13.0, 13.0)),
     ),
     placements=1,
+    wary=True,
 )
 # 蓝角刺
 ParticleCamp_6225 = ParticleCamp(
@@ -4032,6 +4324,7 @@ ParticleCamp_6225 = ParticleCamp(
         (704, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),
     ),
     placements=2,
+    wary=False,
 )
 # 蓝角刺/蓝宝刺
 ParticleCamp_6235 = ParticleCamp(
@@ -4048,6 +4341,7 @@ ParticleCamp_6235 = ParticleCamp(
         (704, (7.5, 7.5, 7.5, 7.5, 7.5, 9.0, 9.0, 10.5, 10.5, 12.0, 12.0)),
     ),
     placements=2,
+    wary=False,
 )
 # 雷咚咚
 ParticleCamp_6245 = ParticleCamp(
@@ -4064,6 +4358,7 @@ ParticleCamp_6245 = ParticleCamp(
         (705, (6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 8.0)),
     ),
     placements=19,
+    wary=False,
 )
 # 雷咚咚
 ParticleCamp_6246 = ParticleCamp(
@@ -4080,6 +4375,7 @@ ParticleCamp_6246 = ParticleCamp(
         (705, (9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 10.5, 10.5, 12.0, 12.0, 12.0)),
     ),
     placements=5,
+    wary=False,
 )
 # 小黑小白
 ParticleCamp_6247 = ParticleCamp(
@@ -4093,6 +4389,7 @@ ParticleCamp_6247 = ParticleCamp(
     members=2,
     particles=((708, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=4,
+    wary=False,
 )
 # 黑白无安/小黑小白
 ParticleCamp_6250 = ParticleCamp(
@@ -4106,6 +4403,7 @@ ParticleCamp_6250 = ParticleCamp(
     members=3,
     particles=((708, (9.0, 9.0, 9.0, 9.0, 9.0, 10.0, 10.5, 11.5, 12.0, 13.0, 13.0)),),
     placements=2,
+    wary=True,
 )
 # 布鲁达
 ParticleCamp_6251 = ParticleCamp(
@@ -4119,6 +4417,7 @@ ParticleCamp_6251 = ParticleCamp(
     members=2,
     particles=((701, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0, 16.0)),),
     placements=7,
+    wary=False,
 )
 # 布鲁达
 ParticleCamp_6252 = ParticleCamp(
@@ -4132,6 +4431,7 @@ ParticleCamp_6252 = ParticleCamp(
     members=3,
     particles=((701, (18.0, 18.0, 18.0, 18.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0, 24.0)),),
     placements=3,
+    wary=False,
 )
 # 蓝羽西格尼
 ParticleCamp_6253 = ParticleCamp(
@@ -4145,6 +4445,7 @@ ParticleCamp_6253 = ParticleCamp(
     members=2,
     particles=((701, (16.0, 16.0, 16.0, 16.0, 16.0, 16.0, 18.0, 18.0, 20.0, 20.0, 20.0)),),
     placements=4,
+    wary=False,
 )
 # 蓝羽西格尼/布鲁达
 ParticleCamp_6254 = ParticleCamp(
@@ -4158,6 +4459,7 @@ ParticleCamp_6254 = ParticleCamp(
     members=3,
     particles=((701, (20.0, 20.0, 20.0, 20.0, 20.0, 20.0, 23.0, 23.0, 26.0, 26.0, 26.0)),),
     placements=18,
+    wary=False,
 )
 # 绒翼鼠
 ParticleCamp_6300 = ParticleCamp(
@@ -4171,6 +4473,7 @@ ParticleCamp_6300 = ParticleCamp(
     members=2,
     particles=((705, (16.0, 16.0, 16.0, 16.0, 16.0, 16.0, 18.0, 18.0, 20.0, 20.0, 20.0)),),
     placements=1,
+    wary=False,
 )
 # 茸茸鼠
 ParticleCamp_6302 = ParticleCamp(
@@ -4184,6 +4487,7 @@ ParticleCamp_6302 = ParticleCamp(
     members=2,
     particles=((705, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=4,
+    wary=False,
 )
 # 球飞鼠
 ParticleCamp_6304 = ParticleCamp(
@@ -4197,6 +4501,7 @@ ParticleCamp_6304 = ParticleCamp(
     members=2,
     particles=((705, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=3,
+    wary=False,
 )
 # 茸茸鼠/绒翼鼠
 ParticleCamp_6305 = ParticleCamp(
@@ -4210,6 +4515,7 @@ ParticleCamp_6305 = ParticleCamp(
     members=3,
     particles=((705, (21.0, 21.0, 21.0, 21.0, 21.0, 22.0, 24.0, 25.0, 27.0, 28.0, 28.0)),),
     placements=1,
+    wary=False,
 )
 # 球飞鼠/绒翼鼠
 ParticleCamp_6306 = ParticleCamp(
@@ -4223,6 +4529,7 @@ ParticleCamp_6306 = ParticleCamp(
     members=3,
     particles=((705, (21.0, 21.0, 21.0, 21.0, 21.0, 22.0, 24.0, 25.0, 27.0, 28.0, 28.0)),),
     placements=3,
+    wary=False,
 )
 # 球飞鼠/茸茸鼠
 ParticleCamp_6307 = ParticleCamp(
@@ -4236,6 +4543,7 @@ ParticleCamp_6307 = ParticleCamp(
     members=3,
     particles=((705, (15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0)),),
     placements=2,
+    wary=False,
 )
 # 摩空球
 ParticleCamp_6310 = ParticleCamp(
@@ -4249,6 +4557,7 @@ ParticleCamp_6310 = ParticleCamp(
     members=2,
     particles=((703, (10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 14.0)),),
     placements=3,
+    wary=False,
 )
 # 木兜兜
 ParticleCamp_6312 = ParticleCamp(
@@ -4262,6 +4571,7 @@ ParticleCamp_6312 = ParticleCamp(
     members=2,
     particles=((706, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0, 16.0)),),
     placements=4,
+    wary=False,
 )
 # 林蓬蓬
 ParticleCamp_6314 = ParticleCamp(
@@ -4275,6 +4585,7 @@ ParticleCamp_6314 = ParticleCamp(
     members=2,
     particles=((706, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0, 16.0)),),
     placements=2,
+    wary=False,
 )
 # 林蓬蓬/木兜兜
 ParticleCamp_6317 = ParticleCamp(
@@ -4288,6 +4599,7 @@ ParticleCamp_6317 = ParticleCamp(
     members=3,
     particles=((706, (18.0, 18.0, 18.0, 18.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0, 24.0)),),
     placements=1,
+    wary=False,
 )
 # 森浮浮/林蓬蓬
 ParticleCamp_6319 = ParticleCamp(
@@ -4301,6 +4613,7 @@ ParticleCamp_6319 = ParticleCamp(
     members=3,
     particles=((706, (20.0, 20.0, 20.0, 20.0, 20.0, 20.0, 23.0, 23.0, 26.0, 26.0, 26.0)),),
     placements=3,
+    wary=False,
 )
 # 森浮浮/木兜兜/林蓬蓬
 ParticleCamp_6320 = ParticleCamp(
@@ -4314,6 +4627,7 @@ ParticleCamp_6320 = ParticleCamp(
     members=4,
     particles=((706, (26.0, 26.0, 26.0, 26.0, 26.0, 26.0, 30.0, 30.0, 34.0, 34.0, 34.0)),),
     placements=1,
+    wary=False,
 )
 # 森浮浮/林蓬蓬/木兜兜
 ParticleCamp_6321 = ParticleCamp(
@@ -4327,6 +4641,7 @@ ParticleCamp_6321 = ParticleCamp(
     members=4,
     particles=((706, (26.0, 26.0, 26.0, 26.0, 26.0, 26.0, 30.0, 30.0, 34.0, 34.0, 34.0)),),
     placements=1,
+    wary=False,
 )
 # 猪勇力
 ParticleCamp_6323 = ParticleCamp(
@@ -4343,6 +4658,7 @@ ParticleCamp_6323 = ParticleCamp(
         (702, (6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0, 8.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 猪勇力
 ParticleCamp_6324 = ParticleCamp(
@@ -4359,6 +4675,7 @@ ParticleCamp_6324 = ParticleCamp(
         (702, (9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 10.5, 10.5, 12.0, 12.0, 12.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 灼加野猪
 ParticleCamp_6325 = ParticleCamp(
@@ -4375,6 +4692,7 @@ ParticleCamp_6325 = ParticleCamp(
         (702, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),
     ),
     placements=1,
+    wary=True,
 )
 # 灼加野猪/猪勇力
 ParticleCamp_6326 = ParticleCamp(
@@ -4391,6 +4709,7 @@ ParticleCamp_6326 = ParticleCamp(
         (702, (10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 11.5, 11.5, 13.0, 13.0, 13.0)),
     ),
     placements=2,
+    wary=True,
 )
 # 燃喵
 ParticleCamp_6327 = ParticleCamp(
@@ -4404,6 +4723,7 @@ ParticleCamp_6327 = ParticleCamp(
     members=2,
     particles=((702, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0, 16.0)),),
     placements=2,
+    wary=False,
 )
 # 炎豹
 ParticleCamp_6329 = ParticleCamp(
@@ -4417,6 +4737,7 @@ ParticleCamp_6329 = ParticleCamp(
     members=2,
     particles=((702, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0, 16.0)),),
     placements=2,
+    wary=True,
 )
 # 炎豹/燃喵
 ParticleCamp_6332 = ParticleCamp(
@@ -4430,6 +4751,7 @@ ParticleCamp_6332 = ParticleCamp(
     members=3,
     particles=((702, (18.0, 18.0, 18.0, 18.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0, 24.0)),),
     placements=3,
+    wary=True,
 )
 # 呼姆猴
 ParticleCamp_6338 = ParticleCamp(
@@ -4443,6 +4765,7 @@ ParticleCamp_6338 = ParticleCamp(
     members=2,
     particles=((705, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=3,
+    wary=False,
 )
 # 呼姆猴
 ParticleCamp_6339 = ParticleCamp(
@@ -4456,6 +4779,7 @@ ParticleCamp_6339 = ParticleCamp(
     members=3,
     particles=((705, (15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0)),),
     placements=1,
+    wary=False,
 )
 # 环尾猴
 ParticleCamp_6340 = ParticleCamp(
@@ -4469,6 +4793,7 @@ ParticleCamp_6340 = ParticleCamp(
     members=2,
     particles=((705, (10.0, 10.0, 10.0, 10.0, 10.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0)),),
     placements=4,
+    wary=False,
 )
 # 环尾猴/呼姆猴
 ParticleCamp_6341 = ParticleCamp(
@@ -4482,6 +4807,7 @@ ParticleCamp_6341 = ParticleCamp(
     members=3,
     particles=((705, (15.0, 15.0, 15.0, 15.0, 15.0, 18.0, 18.0, 21.0, 21.0, 24.0, 24.0)),),
     placements=2,
+    wary=False,
 )
 # 水岩灵
 ParticleCamp_6402 = ParticleCamp(
@@ -4495,6 +4821,7 @@ ParticleCamp_6402 = ParticleCamp(
     members=2,
     particles=((701, (12.0, 12.0, 12.0, 12.0, 12.0, 12.0, 14.0, 14.0, 16.0, 16.0, 16.0)),),
     placements=4,
+    wary=False,
 )
 # 水岩灵/水岩卫
 ParticleCamp_6403 = ParticleCamp(
@@ -4508,6 +4835,7 @@ ParticleCamp_6403 = ParticleCamp(
     members=3,
     particles=((701, (22.0, 22.0, 22.0, 22.0, 22.0, 22.0, 25.0, 25.0, 28.0, 28.0, 28.0)),),
     placements=2,
+    wary=True,
 )
 # 小星喵
 ParticleCamp_6404 = ParticleCamp(
@@ -4521,6 +4849,7 @@ ParticleCamp_6404 = ParticleCamp(
     members=2,
     particles=((707, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=2,
+    wary=False,
 )
 # 小星喵
 ParticleCamp_6405 = ParticleCamp(
@@ -4534,6 +4863,7 @@ ParticleCamp_6405 = ParticleCamp(
     members=3,
     particles=((707, (7.5, 7.5, 7.5, 7.5, 7.5, 9.0, 9.0, 10.5, 10.5, 12.0, 12.0)),),
     placements=2,
+    wary=False,
 )
 # 落星猫
 ParticleCamp_6406 = ParticleCamp(
@@ -4547,6 +4877,7 @@ ParticleCamp_6406 = ParticleCamp(
     members=2,
     particles=((707, (8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 9.0, 9.0, 10.0, 10.0, 10.0)),),
     placements=1,
+    wary=False,
 )
 # 落星猫/小星喵
 ParticleCamp_6407 = ParticleCamp(
@@ -4560,6 +4891,7 @@ ParticleCamp_6407 = ParticleCamp(
     members=3,
     particles=((707, (9.0, 9.0, 9.0, 9.0, 9.0, 10.0, 10.5, 11.5, 12.0, 13.0, 13.0)),),
     placements=1,
+    wary=False,
 )
 # 嘻哈蝠
 ParticleCamp_6410 = ParticleCamp(
@@ -4573,6 +4905,7 @@ ParticleCamp_6410 = ParticleCamp(
     members=2,
     particles=((708, (5.0, 5.0, 5.0, 5.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0, 8.0)),),
     placements=1,
+    wary=True,
 )
 # 嘻哈蝠/竖耳蝠
 ParticleCamp_6416 = ParticleCamp(
@@ -4586,6 +4919,7 @@ ParticleCamp_6416 = ParticleCamp(
     members=3,
     particles=((708, (7.5, 7.5, 7.5, 7.5, 7.5, 9.0, 9.0, 10.5, 10.5, 12.0, 12.0)),),
     placements=1,
+    wary=True,
 )
 # 笑面蝠/嘻哈蝠
 ParticleCamp_6418 = ParticleCamp(
@@ -4599,6 +4933,7 @@ ParticleCamp_6418 = ParticleCamp(
     members=3,
     particles=((708, (9.0, 9.0, 9.0, 9.0, 9.0, 10.0, 10.5, 11.5, 12.0, 13.0, 13.0)),),
     placements=1,
+    wary=True,
 )
 # 钻山蜥
 ParticleCamp_9002 = ParticleCamp(
@@ -4612,6 +4947,7 @@ ParticleCamp_9002 = ParticleCamp(
     members=1,
     particles=((700, (30.0, 30.0, 30.0, 30.0, 30.0, 30.0, 40.0, 40.0, 50.0, 60.0, 60.0)),),
     placements=1,
+    wary=False,
 )
 # 星鳐
 ParticleCamp_9003 = ParticleCamp(
@@ -4625,6 +4961,7 @@ ParticleCamp_9003 = ParticleCamp(
     members=1,
     particles=((701, (30.0, 30.0, 30.0, 30.0, 30.0, 30.0, 40.0, 40.0, 50.0, 60.0, 60.0)),),
     placements=1,
+    wary=False,
 )
 # 炎晶甲
 ParticleCamp_9004 = ParticleCamp(
@@ -4641,6 +4978,7 @@ ParticleCamp_9004 = ParticleCamp(
         (702, (15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 20.0, 20.0, 25.0, 30.0, 30.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 菜鸡
 ParticleCamp_9005 = ParticleCamp(
@@ -4654,6 +4992,7 @@ ParticleCamp_9005 = ParticleCamp(
     members=1,
     particles=((706, (30.0, 30.0, 30.0, 30.0, 30.0, 30.0, 40.0, 40.0, 50.0, 60.0, 60.0)),),
     placements=1,
+    wary=False,
 )
 # 菇噜噜
 ParticleCamp_9006 = ParticleCamp(
@@ -4667,6 +5006,7 @@ ParticleCamp_9006 = ParticleCamp(
     members=1,
     particles=((708, (15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 20.0, 20.0, 25.0, 30.0, 30.0)),),
     placements=1,
+    wary=False,
 )
 # 蓝羽西格尼
 ParticleCamp_9007 = ParticleCamp(
@@ -4680,6 +5020,7 @@ ParticleCamp_9007 = ParticleCamp(
     members=1,
     particles=((701, (30.0, 30.0, 30.0, 30.0, 30.0, 30.0, 40.0, 40.0, 50.0, 60.0, 60.0)),),
     placements=1,
+    wary=False,
 )
 # 音霸蛙
 ParticleCamp_9009 = ParticleCamp(
@@ -4696,6 +5037,7 @@ ParticleCamp_9009 = ParticleCamp(
         (705, (15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 20.0, 20.0, 25.0, 30.0, 30.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 火岩卫
 ParticleCamp_9010 = ParticleCamp(
@@ -4709,6 +5051,7 @@ ParticleCamp_9010 = ParticleCamp(
     members=1,
     particles=((702, (30.0, 30.0, 30.0, 30.0, 30.0, 30.0, 40.0, 40.0, 50.0, 60.0, 60.0)),),
     placements=1,
+    wary=False,
 )
 # 利牙虎
 ParticleCamp_9011 = ParticleCamp(
@@ -4722,6 +5065,7 @@ ParticleCamp_9011 = ParticleCamp(
     members=1,
     particles=((704, (30.0, 30.0, 30.0, 30.0, 30.0, 30.0, 40.0, 40.0, 50.0, 60.0, 60.0)),),
     placements=1,
+    wary=False,
 )
 # 猎燃狂鲨
 ParticleCamp_9012 = ParticleCamp(
@@ -4738,6 +5082,7 @@ ParticleCamp_9012 = ParticleCamp(
         (702, (15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 20.0, 20.0, 25.0, 30.0, 30.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 羊面悍狼
 ParticleCamp_9013 = ParticleCamp(
@@ -4751,6 +5096,7 @@ ParticleCamp_9013 = ParticleCamp(
     members=1,
     particles=((700, (30.0, 30.0, 30.0, 30.0, 30.0, 30.0, 40.0, 40.0, 50.0, 60.0, 60.0)),),
     placements=1,
+    wary=False,
 )
 # 晶晶萤
 ParticleCamp_9014 = ParticleCamp(
@@ -4764,6 +5110,7 @@ ParticleCamp_9014 = ParticleCamp(
     members=1,
     particles=((707, (15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 20.0, 20.0, 25.0, 30.0, 30.0)),),
     placements=1,
+    wary=False,
 )
 # 雷雷云
 ParticleCamp_9015 = ParticleCamp(
@@ -4777,6 +5124,7 @@ ParticleCamp_9015 = ParticleCamp(
     members=1,
     particles=((705, (30.0, 30.0, 30.0, 30.0, 30.0, 30.0, 40.0, 40.0, 50.0, 60.0, 60.0)),),
     placements=1,
+    wary=False,
 )
 # 森境鹿
 ParticleCamp_9016 = ParticleCamp(
@@ -4790,6 +5138,7 @@ ParticleCamp_9016 = ParticleCamp(
     members=1,
     particles=((706, (30.0, 30.0, 30.0, 30.0, 30.0, 30.0, 40.0, 40.0, 50.0, 60.0, 60.0)),),
     placements=1,
+    wary=False,
 )
 # 环影猴
 ParticleCamp_9018 = ParticleCamp(
@@ -4803,6 +5152,7 @@ ParticleCamp_9018 = ParticleCamp(
     members=1,
     particles=((705, (30.0, 30.0, 30.0, 30.0, 30.0, 30.0, 40.0, 40.0, 50.0, 60.0, 60.0)),),
     placements=1,
+    wary=False,
 )
 # 蓝晶刺
 ParticleCamp_9025 = ParticleCamp(
@@ -4819,6 +5169,7 @@ ParticleCamp_9025 = ParticleCamp(
         (704, (15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 20.0, 20.0, 25.0, 30.0, 30.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 暗夜守望者
 ParticleCamp_9028 = ParticleCamp(
@@ -4835,6 +5186,7 @@ ParticleCamp_9028 = ParticleCamp(
         (708, (7.5, 7.5, 7.5, 7.5, 7.5, 7.5, 10.0, 10.0, 12.5, 15.0, 15.0)),
     ),
     placements=1,
+    wary=False,
 )
 # 黄羽阿尔比
 ParticleCamp_9029 = ParticleCamp(
@@ -4848,4 +5200,5 @@ ParticleCamp_9029 = ParticleCamp(
     members=1,
     particles=((707, (15.0, 15.0, 15.0, 15.0, 15.0, 15.0, 20.0, 20.0, 25.0, 30.0, 30.0)),),
     placements=1,
+    wary=False,
 )

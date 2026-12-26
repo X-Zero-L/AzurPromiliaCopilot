@@ -24,6 +24,8 @@ class ParticleCamp(Keyword):
     particles: Tuple[Tuple[int, Tuple[float, ...]], ...]
     # Placements of the camp on the maps
     placements: int
+    # If a kibo of it does something about her before it is hit, by its behaviour in the game: runs after her or away
+    wary: bool
 
     def yield_of(self, step=0):
         """

@@ -12,6 +12,9 @@ The ref of an enemy_random row is a row of world_enemy_group_random: the camp dr
 the hour and by whether 群星的试炼·一 is done. Its ParticleCamp has the kibo of all of them and what every one of them
 gives; without such a particle, or with hours without a group, there is none.
 
+world_enemy_group.enemyAI -> world_ai.subTrees ('<n>#<world_ai id>|..'), their path and paramBool tell which kibo run
+after her ('chase') or are frightened by her (TagBool_IsFrightenable) by themselves.
+
 Reads the raw tables of AzurPromiliaData (CN/tables) and the placements of assets/map/<plane>/objects.json; the data
 repo is not a runtime dependency, the generated module is committed (docs/DATA.md).
 
@@ -32,6 +35,8 @@ PLANES = (100000, 101000, 200000)
 # Camps, and the bosses and elites (强敌 / 头目) with their own groups
 CATEGORIES = ('enemy_fixed', 'enemy_random', 'boss')
 PARTICLES = range(700, 709)
+# In the path or the tags of a world_ai row: its kibo does something about her before it is hit
+WARY = ('chase', 'isfrightenable')
 
 
 def load_rows(folder, name):
@@ -66,6 +71,7 @@ class Tables:
         self.packs = {r['id']: r for r in load_rows(folder, 'enemy_pack')}
         self.enemies = {r['id']: r for r in load_rows(folder, 'enemy')}
         self.pets = {r['id']: r for r in load_rows(folder, 'pet')}
+        self.behaviours = {r['id']: r for r in load_rows(folder, 'world_ai')}
         self.drops = defaultdict(list)
         for r in load_rows(folder, 'drop'):
             self.drops[r['dropId']].append(r)
@@ -145,6 +151,18 @@ class Tables:
                 for i, value in enumerate(steps[:len(self.level_steps)]):
                     total[item][i] += value
         return total
+
+    def is_wary(self, group_id):
+        """
+        Returns:
+            bool: If a kibo of the group runs after her or is frightened by her. True if its behaviour is not known
+        """
+        ids = split_ints(self.groups[group_id]['enemyAI'])
+        rows = [self.behaviours.get(i) for i in ids]
+        rows += [self.behaviours.get(int(part.split('#')[1])) for row in rows if row
+                 for part in str(row['subTrees'] or '').split('|') if '#' in part]
+        return not ids or any(row is None or any(word in f"{row['path']}{row['paramBool']}".lower() for word in WARY)
+                              for row in rows)
 
     def pack_pet(self, pack_id):
         pack = self.packs.get(pack_id)
@@ -232,6 +250,7 @@ def generate(folder):
             members=min(len(split_ints(tables.groups[group]['enemyList'])) for group in groups),
             particles=tuple((item, tuple(round(v, 2) for v in total[item])) for item in sorted(total)),
             placements=placements,
+            wary=any(tables.is_wary(group) for group in groups),
         ))
         count += 1
     content = module.render()
