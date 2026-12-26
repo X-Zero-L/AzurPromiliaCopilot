@@ -69,6 +69,7 @@ from tasks.map.route.record import RouteRecord, respawn_time
 from tasks.map.route.target import select_targets
 from tasks.map.world.world import DONE, FAILED, SKIP, World
 from tasks.particle.gate import CampGate
+from tasks.particle.lock import ParticleLock
 from tasks.particle.plan import (
     CURRENCY_PARTICLE, PARTICLE_CURRENCY, PARTICLE_OPTIONS, PARTICLE_PLANES, PROTECTED_CAMP_M, ParticleGain,
     camp_elements, element_particles, elite_targets, is_elite, leg_seconds, leg_value, particle_targets,
@@ -301,7 +302,7 @@ class ParticleSpecialStop(Exception):
     pass
 
 
-class ParticleFarm(BossCountMixin, FieldWorldGuard, FieldCombat, World, ParticleUI):
+class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, World, ParticleUI):
     # Camp kibo start their fight within a few metres, a walk blocked closer than 12 m fights from there
     STOP_THRESHOLD = 3.
     STOP_BLOCKED = 12.
@@ -380,6 +381,8 @@ class ParticleFarm(BossCountMixin, FieldWorldGuard, FieldCombat, World, Particle
     _particle_covered = None
     _particle_covers = ()
     _particle_cover_turns = 0
+    # Every plate of the last look before the fight
+    _particle_shown = ()
     # The look after bursts of attacks that did not start a fight, written when the camp is over
     _particle_missed = None
     # When a look before the fight told last that nothing special is here, and if a special name was read since
@@ -657,6 +660,8 @@ class ParticleFarm(BossCountMixin, FieldWorldGuard, FieldCombat, World, Particle
         self._particle_carried = 0
         self._particle_why = Counter()
         self._particle_held, self._particle_held_seconds = Counter(), 0.
+        self._particle_shown = ()
+        self.particle_lock_reset(target)
         camp = target_camp(target) if target is not None else None
         if camp is None:
             yield None
@@ -742,9 +747,11 @@ class ParticleFarm(BossCountMixin, FieldWorldGuard, FieldCombat, World, Particle
             return seen
         if not self._field_starting:
             return self.particle_fight_plates(seen)
-        gate.look(self.device.image, self.particle_shown_at(), seen)
-        self.particle_sheet_add(seen)
         star = lock_star(self.device.image)
+        self.particle_lock_look(star)
+        gate.look(self.device.image, self.particle_shown_at(), seen)
+        self._particle_shown = seen
+        self.particle_sheet_add(seen)
         unsure = gate.filter(self, seen, star=star, tags=False)
         names = [gate.reading(self.device.image, plate)[1:] for plate in seen]
         special = 'SPECIAL' if gate.is_word_shown(self.device.image) else \
@@ -773,6 +780,9 @@ class ParticleFarm(BossCountMixin, FieldWorldGuard, FieldCombat, World, Particle
         self._field_own = self.particle_own_look(seen, star)
         self.particle_unsure_look(seen, unsure)
         self.particle_cover_look(seen)
+        self._particle_known += (self.particle_shown_at(),
+                                 self._particle_clear
+                                 or bool(seen) and gate.sure and not unsure and not self._particle_unsure),
         self.particle_target_look(seen, star)
         self._particle_why[self.particle_why(seen, unsure, star)] += 1
         if self.is_particle_same() and not self._field_own or self.particle_time_over():
@@ -1003,8 +1013,8 @@ class ParticleFarm(BossCountMixin, FieldWorldGuard, FieldCombat, World, Particle
 
     def field_tap(self, button):
         super().field_tap(button)
-        if button is FIGHT_LOCKON:
-            # The view turns to what is locked on
+        if button is FIGHT_LOCKON and not self._particle_locking:
+            # The view may turn as soon as nothing is locked on
             self.particle_tracks_lost()
 
     def particle_tracks_lost(self):
@@ -1269,6 +1279,8 @@ class ParticleFarm(BossCountMixin, FieldWorldGuard, FieldCombat, World, Particle
         She turned or walked: where the plates that were not read are is not known any more
         """
         self._particle_stays = 0
+        self._particle_lock_used = self._particle_lock_still = False
+        self._particle_lock_before = None
         self._particle_covers = tuple((None, None) for _ in self._particle_covers)
         self.particle_tracks_lost()
         for plate in self._particle_unsure:
@@ -1346,7 +1358,8 @@ class ParticleFarm(BossCountMixin, FieldWorldGuard, FieldCombat, World, Particle
         without a plate, and she walked away from the camp after it)
         """
         gate = self._particle_gate
-        if gate is None or not (gate.own or self._particle_aim) or self._particle_faces >= LOCK_FACES:
+        if gate is None or not (gate.own or self._particle_aim) or self._particle_faces >= LOCK_FACES \
+                or self._particle_lock_first:
             return False
         if not self.particle_face():
             return False
@@ -1400,11 +1413,9 @@ class ParticleFarm(BossCountMixin, FieldWorldGuard, FieldCombat, World, Particle
         without having shown its name is not attacked if that side was not in the picture before (_field_turned), until
         every plate there is read.
         """
-        places = [(plate, plate.size and plate_after(plate.x, plate.y, plate.size, degree), plate.reads)
-                  for plate in self._particle_unsure if plate.x is not None]
+        places = self.particle_places(degree)
         self.particle_turn(degree)
-        for plate, place, reads in places:
-            (plate.x, plate.y), plate.reads = place or (None, None), reads if place else 0
+        self.particle_places_set(places)
         if abs(degree) > SIDE_DEGREES and not self._field_turned:
             self._field_turned = self._particle_side = True
 
@@ -1706,6 +1717,7 @@ class ParticleFarm(BossCountMixin, FieldWorldGuard, FieldCombat, World, Particle
                                      f'({len(self._special_looks)} from the mount), '
                                      f'{self._particle_carried} attacks by a plate read a look before, '
                                      f'{self._particle_cover_turns} turns to a plate behind something, '
+                                     f'{self._particle_locks} lock-ons before every plate was read, '
                                      f'{self._particle_pauses} pauses in the fight, {self._particle_second} of them by '
                                      f'a second reading, {self._particle_passed} passed, '
                                      f'last looks {dict(self._particle_held or {})} in '
