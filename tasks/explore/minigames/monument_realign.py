@@ -9,6 +9,7 @@ from alasio.logger import logger
 
 from module.base.lang import game_lang
 from tasks.explore.minigames import monument, monument_corner
+from tasks.explore.minigames.cones import Blinks
 from tasks.explore.minigames.data import minigame_spec
 from tasks.map.control.joystick import walk_pulse
 from tasks.map.control.waypoint import GotoController
@@ -98,14 +99,17 @@ def finish_west_turn(board, point):
     previous = origin = None
     end = monument._PRESS_STANCE
     deadline = time.monotonic() + 12.
+    blinks = Blinks(board.spec.id)
     for _ in ui.loop(skip_first=False, timeout=Timer(12., count=3)):
         observed = _view(board)
         if observed is None or not _layout(board, point) or time.monotonic() >= deadline:
             return False
         here, camera, _ = observed
-        if camera is None:
+        if blinks.passes(camera):
             previous = None
             continue
+        if camera is None:
+            return False
         gap = math.dist(here, end)
         if origin is None:
             if (math.dist(here, CORNER_STOP) > .25 or not .95 < math.dist(here, monument._WEST_CORNERS[2]) <= 1.4

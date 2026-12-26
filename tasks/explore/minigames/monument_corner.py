@@ -12,7 +12,7 @@ from assets.base.popup.asset import GET_REWARD, POPUP_CONFIRM
 from module.base.lang import game_lang
 from tasks.combat.enemy import enemy_bars
 from tasks.explore.minigames.camps import _close_plate, _protected
-from tasks.explore.minigames.cones import UNREAD
+from tasks.explore.minigames.cones import Blinks
 from tasks.explore.minigames.data import minigame_spec
 from tasks.explore.minigames.monument import OCR_MONUMENT_PROGRESS, PUSH, _switch_leg, _WEST_CORNERS
 from tasks.map.control.joystick import walk_pulse
@@ -118,15 +118,21 @@ def _past_bend(board, corners, here, gap):
     return abs(difference) <= 6. and gap * abs(math.sin(math.radians(difference))) <= .1
 
 
+def _west_quiet(board):
+    """If she stands unharmed at the west tablet of the puzzle as it was then. Not a matter of the next frame."""
+    ui = board.ui
+    return (board.spec.id == 20388 and not board.solved and board.raised == {(905.338, -17.86, 245.22)}
+            and set(board.tablets) == {(892.802, -9.623, 245.22), (907.93, -7.359, 245.78)}
+            and not ui.joystick.is_down and not ui.appear(GET_REWARD) and not ui.is_world_dead()
+            and not ui.is_field_locked_on() and not ui.is_fly_up_visible() and ui.is_hp_bar()
+            and .98 <= ui.hp_ratio() <= 1.)
+
+
 def _west_yaw(board, here, heading):
     """Recheck the player arrow and two inner bands without changing the navigation tracker."""
     ui = board.ui
     tracker, image = ui.minimap, ui.device.image
-    if (board.spec.id != 20388 or board.solved or board.raised != {(905.338, -17.86, 245.22)}
-            or set(board.tablets) != {(892.802, -9.623, 245.22), (907.93, -7.359, 245.78)}
-            or not isinstance(tracker, MinimapTracker) or tracker.plane != 101000 or tracker.map is None
-            or ui.joystick.is_down or ui.appear(GET_REWARD) or ui.is_world_dead() or ui.is_field_locked_on()
-            or ui.is_fly_up_visible() or not ui.is_hp_bar() or not .98 <= ui.hp_ratio() <= 1.):
+    if not isinstance(tracker, MinimapTracker) or tracker.plane != 101000 or tracker.map is None:
         return None
     fix = tracker.result
     if (not fix.local or fix.position != here or not (fix.similarity >= .92 and fix.inlier >= .58)):
@@ -186,18 +192,19 @@ def _review_slide(board, box, corners, last, anchor):
 
     ui = board.ui
     previous = None
+    blinks = Blinks(board.spec.id)
     for _ in ui.loop(skip_first=True, timeout=Timer(5., count=2)):
         stamp = time.monotonic()
         image = ui.device.image
         observed = _observation(board, box)
-        if not observed or math.dist(anchor, observed[0]) > .16:
+        if not observed or math.dist(anchor, observed[0]) > .16 or not _west_quiet(board):
             return None
         here, camera, sample = observed
         yaw = _west_yaw(board, here, bearing(last, corners[0]))
-        if yaw is None:
+        if blinks.passes(yaw):
             previous = None
             continue
-        if (abs(angle_diff(yaw, camera)) > 5. or not _side_step(board, box, corners, last, here)
+        if (yaw is None or abs(angle_diff(yaw, camera)) > 5. or not _side_step(board, box, corners, last, here)
                 or parse_progress_pair(OCR_MONUMENT_PROGRESS.ocr_single_line(image)) != (0, 2)
                 or OCR_MG_INTERACT.detect_and_ocr(image) or ui.device.image is not image
                 or time.monotonic() - stamp > 1.5):
@@ -226,16 +233,18 @@ def approach_corner(board, target):
     pending = previous = None
     last_camera = None
     corrected = checking = False
-    steps = unread = 0
+    steps = 0
+    blinks = Blinks(board.spec.id)
     for _ in ui.loop(skip_first=False, timeout=Timer(54., count=3)):
         observed = _observation(board, box)
         if observed is None or math.dist(last, observed[0]) > (.4 if not steps else 2.):
             return False
         if (board.spec.id == 20388 and last_camera is not None and len(corners) >= 3
                 and abs(angle_diff(observed[1], last_camera)) > 12.):
+            if not _west_quiet(board):
+                return False
             yaw = _west_yaw(board, observed[0], bearing(last, corners[0]))
-            unread = unread + 1 if yaw is None else 0
-            if 0 < unread <= UNREAD:
+            if blinks.passes(yaw):
                 previous = None
                 continue
             if (yaw is None or abs(angle_diff(yaw, last_camera)) > 8.

@@ -14,7 +14,7 @@ from tasks.explore.minigames import stronghold
 from tasks.explore.minigames.cage_route import _samples
 from tasks.explore.minigames.camp_boundary import PursuitStopped
 from tasks.explore.minigames.camps import _close_plate, _protected
-from tasks.explore.minigames.cones import cones
+from tasks.explore.minigames.cones import Blinks, cones
 from tasks.explore.minigames.data import minigame_spec
 from tasks.explore.minigames.stronghold_ledge import _linked_walk
 from tasks.map.control.joystick import walk_pulse
@@ -135,6 +135,7 @@ def _shoulder_path(ui, walk, start, end):
 
 def _pair(ui, spec, mesh, anchor, radius, bank, deadline, *, rejoining=False, egg=1.3):
     previous = None
+    blinks = Blinks(spec.id)
     for _ in ui.loop(skip_first=False, timeout=5.):
         image = ui.device.image
         if getattr(image, 'shape', None) != (720, 1280, 3):
@@ -151,10 +152,10 @@ def _pair(ui, spec, mesh, anchor, radius, bank, deadline, *, rejoining=False, eg
                     or fix.rotation is None or not 195. <= fix.rotation <= 225.):
                 return FAILED
             inner, _ = cones(ui.minimap, image, fix)
-            if inner is None:
+            if blinks.passes(inner):
                 previous = None
                 continue
-            if not abs(angle_diff(inner, fix.camera)) <= 6.:
+            if inner is None or not abs(angle_diff(inner, fix.camera)) <= 6.:
                 return FAILED
             fix = copy(fix)
             fix.camera = inner

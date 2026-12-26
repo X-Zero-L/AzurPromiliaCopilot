@@ -47,7 +47,10 @@ def test_051229_measure_the_two_inner_rings_without_changing_the_shared_tracker(
         similarity=.90 if bad == 'bad_match' else .94, inlier=.66)
     mm.CONE_RADIUS = (14, 56)
     mm.update_camera.side_effect = [354., {'missing': None, 'disagree': 9.}.get(bad, 357.)]
-    assert corner._west_yaw(board, LAST, 121.) == (None if bad else pytest.approx(355.5))
+    state = bad in ('solved', 'raised', 'gate_view', 'height', 'held', 'locked', 'hp')
+    assert corner._west_quiet(board) is not state
+    if not state:
+        assert corner._west_yaw(board, LAST, 121.) == (None if bad else pytest.approx(355.5))
     assert mm.CONE_RADIUS == (14, 56) and mm.result.camera == 18.5
     mm.update.assert_not_called()
     ui.device.click.assert_not_called()
@@ -70,7 +73,7 @@ def test_only_a_forward_component_with_clearance_on_both_sides_is_recoverable(mo
 @pytest.mark.parametrize('bad', [
     None, 'bad_first', 'bad_second', 'different', 'stalled', 'one', 'frozen', 'lost', 'other', 'enemy',
     'progress', 'row', 'stale', 'gate', 'drift', 'unsafe', 'late', 'blocked', 'sideways', 'repeat', 'too_far',
-    'noise', 'sweep', 'blink_first', 'blink_second', 'blink_review', 'blind_review',
+    'noise', 'sweep', 'blink_first', 'blink_second', 'blink_review', 'blind_review', 'hurt_first', 'hurt_review',
 ])
 def test_check_two_empty_views_then_one_short_step_to_the_original_bend(monkeypatch, bad):
     board, target, _ = _session(monkeypatch, 20388)
@@ -81,6 +84,10 @@ def test_check_two_empty_views_then_one_short_step_to_the_original_bend(monkeypa
     ui.review = False
     ui.n = 0
     ui.asked = []
+    ui.joystick.is_down = ui.is_world_dead.return_value = ui.is_field_locked_on.return_value = False
+    ui.is_fly_up_visible.return_value = False
+    ui.is_hp_bar.return_value = True
+    ui.hp_ratio.side_effect = lambda: .9 if bad == ('hurt_review' if ui.review else 'hurt_first') else 1.
     steady = corner.walk_pulse.side_effect
     monkeypatch.setattr(corner, 'time', SimpleNamespace(monotonic=lambda: ui.now))
     monkeypatch.setattr(corner.OCR_MONUMENT_PROGRESS, 'ocr_single_line',
@@ -162,13 +169,15 @@ def test_check_two_empty_views_then_one_short_step_to_the_original_bend(monkeypa
     monkeypatch.setattr(OCR_MG_INTERACT, 'detect_and_ocr', read)
     fine = bad in (None, 'blink_first', 'blink_second', 'blink_review')
     assert corner.approach_corner(board, target) is fine
+    if bad == 'hurt_first':
+        assert not ui.asked
     if bad in ('bad_first', 'bad_second'):
         assert ui.asked.count(bad[4:]) == UNREAD + 1
     if fine:
         assert 4 < corner.walk_pulse.call_count <= 14 and math.dist(ui.minimap.position, target[:2]) <= 2.35
     else:
         count = 4 if bad in ('blocked', 'sideways', 'repeat', 'too_far') else 3
-        assert corner.walk_pulse.call_count == {'bad_first': 1, 'bad_second': 2}.get(bad, count)
+        assert corner.walk_pulse.call_count == {'bad_first': 1, 'hurt_first': 1, 'bad_second': 2}.get(bad, count)
     ui.device.click.assert_not_called()
     ui._mg_move_to.assert_not_called()
     ui.camera_set.assert_not_called()

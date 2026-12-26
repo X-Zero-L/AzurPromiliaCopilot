@@ -10,7 +10,7 @@ from assets.base.popup.asset import GET_REWARD, POPUP_CONFIRM
 from module.base.lang import game_lang
 from tasks.explore.minigames.cage_route import _clear_pad, _floor, _samples
 from tasks.explore.minigames.camp_chest import _saddle_colour
-from tasks.explore.minigames.cones import UNREAD, cones
+from tasks.explore.minigames.cones import Blinks, cones
 from tasks.explore.minigames.data import minigame_spec
 from tasks.explore.minigames.photo_arrow import _arrow
 from tasks.map.control.joystick import walk_pulse
@@ -94,7 +94,7 @@ def face_east_side(ui, spec, pillar, here):
     if mesh is None or mesh.tags is None or mesh.vertex_y is None:
         return False
     origin = previous = None
-    unread = 0
+    blinks = Blinks(spec.id)
     for _ in ui.loop(skip_first=False, timeout=Timer(9., count=4)):
         stamp = time.monotonic()
         image = ui.device.image
@@ -113,8 +113,7 @@ def face_east_side(ui, spec, pillar, here):
             return False
         inner, _ = cones(ui.minimap, image, fix)
         rotation = _arrow(ui.minimap, image)
-        unread = unread + 1 if inner is None else 0
-        if 0 < unread <= UNREAD:
+        if blinks.passes(inner):
             previous = None
             continue
         if (inner is None or not abs(angle_diff(inner, fix.camera)) <= 6. or rotation is None

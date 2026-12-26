@@ -6,7 +6,6 @@ import numpy as np
 import pytest
 
 from tasks.explore.minigames import race_fris_cone, stronghold, stronghold_edge, stronghold_facing as facing
-from tasks.explore.minigames.cones import UNREAD
 from tasks.map.world.world import FAILED, SKIP
 from tests.explore.test_stronghold_facing import _frame, _session
 
@@ -95,8 +94,8 @@ def test_plateau_relocalisation_discards_the_outer_objective_pair(monkeypatch, c
     ui.loop.side_effect = frames
     assert stronghold.clear_stronghold(ui, spec) == (SKIP if case in ('wild', 'special') else FAILED)
     if case == 'blind':
-        # The first view gives up, and the round ends without a turn
-        assert reader.call_count == UNREAD + 1
+        # The first view gives up before its 5 seconds are over, and the round ends without a turn
+        assert reader.call_count == 5
     else:
         assert ui.index == (9 if case == 'drifting' else len(positions) - 1)
     assert ui.joystick.camera_turn.call_count == int(case in ('settled', 'repeated', 'blink'))
