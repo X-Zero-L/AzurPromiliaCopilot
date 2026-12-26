@@ -26,6 +26,7 @@ from alasio.logger import logger
 from tasks.combat.boss_catch import BossCatchMixin, is_boss_catchable
 from tasks.combat.boss_count import BossCountMixin, BossUsedUp
 from tasks.combat.elite_fights import EliteFights
+from tasks.combat.elite_needs import elite_lacks, elite_needed
 from tasks.combat.field import FIELD_RETREAT_HP, FIELD_SWITCH_HP, FieldCombat, FieldWorldGuard
 from tasks.combat.squad_record import team_level
 from tasks.daily.activity import ActivityUI
@@ -38,6 +39,7 @@ from tasks.map.route.planner import RoutePlan, plan_route
 from tasks.map.route.record import RouteRecord
 from tasks.map.route.target import select_targets
 from tasks.map.world.world import DONE, FAILED, RouteRun, World
+from tasks.planner.model import item_text
 from tasks.trial.level import MapLevel
 from tasks.world.keywords import WorldBoss
 
@@ -54,6 +56,8 @@ FIGHT_LOST = ('retreat', 'timeout')
 TELEPORT_SECONDS = 13.
 PLANE_SECONDS = 22.
 FIGHT_SECONDS = 60.
+# How much more an elite is worth for each kind of its drops the growth plan lacks: two kinds make up for twice the time
+NEED_WORTH = 0.5
 # An elite guards 20 m around its spawner (domainRange): a fight this close on the way may be the elite's
 ELITE_DOMAIN = 20.
 
@@ -108,6 +112,8 @@ class WorldFight(BossCatchMixin, BossCountMixin, FieldWorldGuard, FieldCombat, M
     world_fight_beaten_on_way = None
     # MapPlane id -> level of the map in this run, 0 if it was not read
     world_fight_levels = {}
+    # elite_lacks() in this run
+    world_fight_lacks = {}
 
     def world_fight_quests_left(self):
         """
@@ -248,8 +254,8 @@ class WorldFight(BossCatchMixin, BossCountMixin, FieldWorldGuard, FieldCombat, M
             plane (int): Map she is on
 
         Returns:
-            tuple[int, RouteLeg]: The one with the most elites for its time, of the map the player wants first as long
-                as that has any
+            tuple[int, RouteLeg]: The one with the most elites for its time, those that drop what the growth plan
+                lacks count more. Of the map the player wants first as long as that has any
         """
         fights = self.world_fight_fights()
         first = FIRST_PLANE.get(self.config.WorldFight.Map)
@@ -258,7 +264,9 @@ class WorldFight(BossCatchMixin, BossCountMixin, FieldWorldGuard, FieldCombat, M
             to, leg = row
             seconds = leg.length / 6 + TELEPORT_SECONDS + PLANE_SECONDS * (to != plane) \
                 + sum(fights.seconds(elite_boss(t).id, FIGHT_SECONDS) for t in leg.targets)
-            return to == first, len(leg.targets) / seconds
+            worth = sum(1 + NEED_WORTH * sum(elite_needed(t, elite_boss(t), self.world_fight_lacks).values())
+                        for t in leg.targets)
+            return to == first, worth / seconds
 
         return max(legs, key=value)
 
@@ -465,11 +473,15 @@ class WorldFight(BossCatchMixin, BossCountMixin, FieldWorldGuard, FieldCombat, M
         self.world_fight_levels = self.world_fight_levels_read()
         legs, plane = self.world_fight_legs(record), self.minimap.plane
         self.world_fight_none = not legs
+        self.world_fight_lacks = elite_lacks(self.config)
         try:
             while legs:
                 row = plane, leg = self.world_fight_next(legs, plane)
                 legs.remove(row)
-                logger.info(f'World fight next: {MapPlane.find(plane).cn} {leg}, {len(legs)} more')
+                needed = {item_text(item) for t in leg.targets
+                          for item in elite_needed(t, elite_boss(t), self.world_fight_lacks)}
+                logger.info(f'World fight next: {MapPlane.find(plane).cn} {leg}, {len(legs)} more, '
+                            f'for the growth plan: {sorted(needed)}')
                 run = self.world_fight_leg(plane, leg, record)
                 # A teleport in the fog of an unexplored area leaves the big map lost there, the next teleport
                 # would not find its way either: the big map opens on the player again (live 12-03)

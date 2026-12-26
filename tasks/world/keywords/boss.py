@@ -40,6 +40,7 @@ WorldBoss_1001001 = WorldBoss(
     levels=((1, 50), (2, 68), (3, 78), (4, 88), (5, 98), (6, 100), (7, 100)),
     catch_hp=0,
     hp_bars=(2, 3),
+    drops=(),
     group_type=1,
     battle_radius=25,
 )
@@ -79,6 +80,7 @@ WorldBoss_1001002 = WorldBoss(
     levels=((1, 30), (2, 48), (3, 58), (4, 68), (5, 78), (6, 88), (7, 100)),
     catch_hp=2100,
     hp_bars=(4, 7),
+    drops=(),
     group_type=0,
     battle_radius=30,
 )
@@ -117,6 +119,7 @@ WorldBoss_1001003 = WorldBoss(
     levels=((1, 35), (2, 55), (3, 65), (4, 75), (5, 85), (6, 95), (7, 100)),
     catch_hp=1500,
     hp_bars=(2, 3),
+    drops=(),
     group_type=0,
     battle_radius=25,
 )
@@ -156,6 +159,7 @@ WorldBoss_1001004 = WorldBoss(
     levels=((1, 40), (2, 65), (3, 75), (4, 85), (5, 95), (6, 100), (7, 100)),
     catch_hp=1500,
     hp_bars=(1, 1),
+    drops=(),
     group_type=0,
     battle_radius=32,
 )
@@ -195,6 +199,7 @@ WorldBoss_1001005 = WorldBoss(
     levels=((1, 45), (2, 68), (3, 78), (4, 88), (5, 98), (6, 100), (7, 100)),
     catch_hp=1500,
     hp_bars=(2, 3),
+    drops=(),
     group_type=0,
     battle_radius=25,
 )
@@ -232,6 +237,7 @@ WorldBoss_1001010 = WorldBoss(
     levels=((1, 25), (2, 45), (3, 55), (4, 65), (5, 75), (6, 85), (7, 95)),
     catch_hp=3000,
     hp_bars=(),
+    drops=(('common_item', 302013, 6), ('common_item', 302020, 9), ('common_item', 308009, 1)),
     group_type=0,
     battle_radius=20,
 )
@@ -269,6 +275,7 @@ WorldBoss_1001011 = WorldBoss(
     levels=((1, 34), (2, 48), (3, 60), (4, 70), (5, 80), (6, 90), (7, 100)),
     catch_hp=3000,
     hp_bars=(),
+    drops=(('common_item', 302013, 6), ('common_item', 302020, 9), ('common_item', 308009, 1)),
     group_type=0,
     battle_radius=20,
 )
@@ -307,6 +314,7 @@ WorldBoss_1001012 = WorldBoss(
     levels=((1, 32), (2, 47), (3, 57), (4, 67), (5, 77), (6, 87), (7, 97)),
     catch_hp=3000,
     hp_bars=(),
+    drops=(('common_item', 302015, 6), ('common_item', 302022, 9)),
     group_type=0,
     battle_radius=20,
 )
@@ -344,6 +352,7 @@ WorldBoss_1001013 = WorldBoss(
     levels=((1, 30), (2, 44), (3, 54), (4, 64), (5, 74), (6, 84), (7, 94)),
     catch_hp=3000,
     hp_bars=(),
+    drops=(('common_item', 302025, 6), ('common_item', 302024, 9)),
     group_type=0,
     battle_radius=20,
 )
@@ -381,6 +390,7 @@ WorldBoss_1001014 = WorldBoss(
     levels=((1, 36), (2, 50), (3, 60), (4, 70), (5, 80), (6, 90), (7, 100)),
     catch_hp=3000,
     hp_bars=(),
+    drops=(('common_item', 302025, 6), ('common_item', 302024, 9)),
     group_type=0,
     battle_radius=20,
 )
@@ -418,6 +428,7 @@ WorldBoss_1001015 = WorldBoss(
     levels=((1, 38), (2, 48), (3, 58), (4, 68), (5, 78), (6, 88), (7, 98)),
     catch_hp=3000,
     hp_bars=(),
+    drops=(('common_item', 302016, 6), ('common_item', 302027, 9)),
     group_type=0,
     battle_radius=20,
 )
@@ -456,6 +467,7 @@ WorldBoss_1001016 = WorldBoss(
     levels=((1, 40), (2, 60), (3, 70), (4, 80), (5, 88), (6, 92), (7, 100)),
     catch_hp=3000,
     hp_bars=(),
+    drops=(('common_item', 302015, 6), ('common_item', 302022, 9), ('common_item', 303014, 1)),
     group_type=0,
     battle_radius=20,
 )
@@ -493,6 +505,7 @@ WorldBoss_1001017 = WorldBoss(
     levels=((1, 35), (2, 45), (3, 56), (4, 66), (5, 76), (6, 86), (7, 96)),
     catch_hp=3000,
     hp_bars=(),
+    drops=(('common_item', 302014, 6), ('common_item', 302021, 9)),
     group_type=0,
     battle_radius=20,
 )
@@ -530,6 +543,7 @@ WorldBoss_1001018 = WorldBoss(
     levels=((1, 28), (2, 42), (3, 52), (4, 62), (5, 72), (6, 82), (7, 92)),
     catch_hp=3000,
     hp_bars=(),
+    drops=(('common_item', 302014, 6), ('common_item', 302021, 9)),
     group_type=0,
     battle_radius=20,
 )
@@ -567,6 +581,7 @@ WorldBoss_1001019 = WorldBoss(
     levels=((1, 48), (2, 58), (3, 75), (4, 84), (5, 90), (6, 94), (7, 100)),
     catch_hp=3000,
     hp_bars=(),
+    drops=(('common_item', 302026, 6), ('common_item', 302023, 9)),
     group_type=0,
     battle_radius=20,
 )
@@ -606,6 +621,7 @@ WorldBoss_1011001 = WorldBoss(
     levels=((2, 74), (3, 84), (4, 94), (5, 100), (6, 100), (7, 100)),
     catch_hp=2500,
     hp_bars=(),
+    drops=(),
     group_type=0,
     battle_radius=30,
 )
@@ -644,6 +660,7 @@ WorldBoss_1011002 = WorldBoss(
     levels=((2, 72), (3, 82), (4, 92), (5, 100), (6, 100), (7, 100)),
     catch_hp=1500,
     hp_bars=(2, 3),
+    drops=(),
     group_type=1,
     battle_radius=30,
 )
@@ -682,6 +699,7 @@ WorldBoss_1011003 = WorldBoss(
     levels=((2, 76), (3, 86), (4, 96), (5, 100), (6, 100), (7, 100)),
     catch_hp=1800,
     hp_bars=(3, 7),
+    drops=(),
     group_type=1,
     battle_radius=30,
 )
@@ -721,6 +739,7 @@ WorldBoss_1011004 = WorldBoss(
     levels=((2, 70), (3, 80), (4, 90), (5, 100), (6, 100), (7, 100)),
     catch_hp=2100,
     hp_bars=(4, 7),
+    drops=(),
     group_type=0,
     battle_radius=30,
 )
@@ -758,6 +777,7 @@ WorldBoss_1011005 = WorldBoss(
     levels=((1, 48), (2, 58), (3, 68), (4, 78), (5, 88), (6, 95), (7, 100)),
     catch_hp=3000,
     hp_bars=(),
+    drops=(('common_item', 302013, 6), ('common_item', 302020, 9), ('common_item', 308009, 1)),
     group_type=0,
     battle_radius=20,
 )
@@ -796,6 +816,7 @@ WorldBoss_1011006 = WorldBoss(
     levels=((1, 50), (2, 60), (3, 70), (4, 80), (5, 86), (6, 93), (7, 100)),
     catch_hp=3000,
     hp_bars=(),
+    drops=(('common_item', 302012, 6), ('common_item', 302019, 9), ('common_item', 302002, 2)),
     group_type=0,
     battle_radius=25,
 )
@@ -833,6 +854,7 @@ WorldBoss_1011007 = WorldBoss(
     levels=((1, 54), (2, 64), (3, 74), (4, 84), (5, 88), (6, 94), (7, 100)),
     catch_hp=3000,
     hp_bars=(),
+    drops=(('common_item', 302012, 6), ('common_item', 302019, 9), ('common_item', 302002, 2)),
     group_type=0,
     battle_radius=20,
 )
@@ -871,6 +893,7 @@ WorldBoss_1011008 = WorldBoss(
     levels=((1, 56), (2, 66), (3, 76), (4, 86), (5, 90), (6, 96), (7, 100)),
     catch_hp=3000,
     hp_bars=(),
+    drops=(('common_item', 302014, 6), ('common_item', 302021, 9)),
     group_type=0,
     battle_radius=20,
 )
@@ -908,6 +931,7 @@ WorldBoss_1011009 = WorldBoss(
     levels=((1, 60), (2, 70), (3, 80), (4, 86), (5, 92), (6, 96), (7, 100)),
     catch_hp=3000,
     hp_bars=(),
+    drops=(('common_item', 302012, 6), ('common_item', 302019, 9), ('common_item', 302002, 2)),
     group_type=0,
     battle_radius=25,
 )
@@ -945,6 +969,7 @@ WorldBoss_1011010 = WorldBoss(
     levels=((1, 50), (2, 60), (3, 70), (4, 80), (5, 86), (6, 93), (7, 100)),
     catch_hp=3000,
     hp_bars=(),
+    drops=(('common_item', 302012, 6), ('common_item', 302019, 9), ('common_item', 308010, 1)),
     group_type=0,
     battle_radius=25,
 )
@@ -983,6 +1008,7 @@ WorldBoss_1011011 = WorldBoss(
     levels=((1, 50), (2, 56), (3, 66), (4, 76), (5, 86), (6, 92), (7, 100)),
     catch_hp=3000,
     hp_bars=(),
+    drops=(('common_item', 302017, 6), ('common_item', 302028, 9)),
     group_type=0,
     battle_radius=20,
 )
@@ -1020,6 +1046,7 @@ WorldBoss_1011012 = WorldBoss(
     levels=((1, 54), (2, 64), (3, 74), (4, 84), (5, 88), (6, 94), (7, 100)),
     catch_hp=3000,
     hp_bars=(),
+    drops=(('common_item', 302012, 6), ('common_item', 302019, 9), ('common_item', 302002, 2)),
     group_type=0,
     battle_radius=20,
 )

@@ -1546,7 +1546,7 @@
     "Map": {
       "zh-CN": {
         "name": "先打哪张地图",
-        "help": "新芽山谷有 10 只头目，弗利斯城邦有 8 只，都能完成任务，每只每天各自最多打 5 次。「自动」把两张地图放在一起排，路程加战斗时间最短的先打；选了某张地图就先打那里的，不够再去另一张。还没解锁的地图不去",
+        "help": "新芽山谷有 10 只头目，弗利斯城邦有 8 只，都能完成任务，每只每天各自最多打 5 次。「自动」把两张地图放在一起排，路程加战斗时间最短的先打，掉落里有养成规划还缺的武备材料或元素微粒的更优先；选了某张地图就先打那里的，不够再去另一张。还没解锁的地图不去",
         "option_i18n": {
           "auto": "自动（最省时间的先打）",
           "100000_first": "新芽山谷优先",
@@ -1555,7 +1555,7 @@
       },
       "en-US": {
         "name": "Which Map First",
-        "help": "Newbud Valley has 10 elites, Fris City 8. All of them count for the quests, and each can be fought 5 times a day. Automatic puts both maps in one order, the shortest way plus fight first; with a map chosen its elites go first, then those of the other one. A map that is not open yet is left out",
+        "help": "Newbud Valley has 10 elites, Fris City 8. All of them count for the quests, and each can be fought 5 times a day. Automatic puts both maps in one order, the shortest way plus fight first, and an elite that drops gear materials or particles your growth plan still lacks counts more; with a map chosen its elites go first, then those of the other one. A map that is not open yet is left out",
         "option_i18n": {
           "auto": "Automatic (the quickest first)",
           "100000_first": "Newbud Valley first",
@@ -1564,7 +1564,7 @@
       },
       "ja-JP": {
         "name": "優先するマップ",
-        "help": "芽吹の谷には10体、都市国家フリスには8体のフィールドボスがいます。どれもクエストの対象で、1体につき1日5回まで戦えます。「自動」は両方のマップをまとめて並べ、移動と戦闘の時間が短い順に戦います。マップを選ぶと、そのマップのボスを先に倒し、足りなければもう一方へ行きます。まだ開放されていないマップには行きません。",
+        "help": "芽吹の谷には10体、都市国家フリスには8体のフィールドボスがいます。どれもクエストの対象で、1体につき1日5回まで戦えます。「自動」は両方のマップをまとめて並べ、移動と戦闘の時間が短い順に戦います。育成プランに足りない装備素材や元素微粒を落とすボスを優先します。マップを選ぶと、そのマップのボスを先に倒し、足りなければもう一方へ行きます。まだ開放されていないマップには行きません。",
         "option_i18n": {
           "auto": "自動（早く終わる順）",
           "100000_first": "芽吹の谷を優先",

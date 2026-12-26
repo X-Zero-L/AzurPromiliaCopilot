@@ -1199,6 +1199,10 @@ class Generator:
     def gen_world(self):
         module = self.module('world', 'boss', ['WorldBoss'])
         enemies = self.data.table('enemy')
+        packs, tables = self.data.table('enemy_pack'), self.data.table('reward_type')
+        drops = {}
+        for row in self.data.table('drop').values():
+            drops.setdefault(_int(row['dropId']), []).append(row)
         for row in sorted(self.data.load('world_bosses'), key=lambda r: _int(r['id'])):
             ident = _int(row['id'])
             kwargs = self.kw(row, 'WorldBoss', ident)
@@ -1214,6 +1218,9 @@ class Generator:
                 icon_file=self.map_icon(row['icon'], f'WorldBoss_{ident}'),
                 levels=tuple(tuple(lv) for lv in row.get('levels') or ()), catch_hp=row.get('catch_hp') or 0,
                 hp_bars=_hp_bars(enemies[_int(row['enemy'])]),
+                drops=tuple((tables[_int(d['type'])]['tableName'], _int(d['itemId']), _int(d['minValue']))
+                            for group in str(packs[_int(row['enemy'])]['dropId'] or '').split('|') if group
+                            for d in drops.get(int(group), ())) if row['kind'] == 'elite' else (),
                 group_type=row.get('group_type') or 0, battle_radius=row.get('battle_radius') or 0)
             module.add('WorldBoss', kwargs['name'], comment=f'{kwargs["cn"]} / {row["kind"]}', **kwargs)
         self.finish('world', [module])

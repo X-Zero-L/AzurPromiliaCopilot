@@ -51,6 +51,8 @@ class WorldBoss(Keyword):
     catch_hp: int = 0
     # Shares of the whole HP its bars hold, the last bar last (enemy.hpIndex), () for a boss with one bar
     hp_bars: Tuple[int, ...] = ()
+    # What a fight with an elite gives beside its particles (tasks/particle/keywords): ((table, id, amount), ...)
+    drops: Tuple[tuple, ...] = ()
     # world_enemy_group.groupType (0/1) and battleRadius (metres)
     group_type: int = 0
     battle_radius: int = 0

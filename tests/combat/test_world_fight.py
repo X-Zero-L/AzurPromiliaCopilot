@@ -3,7 +3,7 @@ import pytest
 from alasio.testing.screenshot_device import ScreenshotDevice
 
 from module.config.config import Config
-from tasks.combat import boss_count
+from tasks.combat import boss_count, elite_needs, world_fight
 from tasks.combat.elite_fights import KEPT, LOST_AGAIN_DAYS, LOST_DAYS, EliteFights
 from tasks.combat.field import FieldCombat
 from tasks.combat.world_fight import (
@@ -13,6 +13,7 @@ from tasks.daily.keywords import ActivityQuest
 from tasks.kibo.farm import BOSS_DAILY_LIMIT, BossDailyRecord
 from tasks.map.route.record import RouteRecord
 from tasks.map.world.world import DONE, FAILED, RouteRun, World
+from tasks.planner.model import Need, Plan
 from module.config.config_file import ConfigFile
 
 
@@ -332,6 +333,10 @@ class TestTwoMaps:
         stub.world_fight_hunt(need, record=record)
         return fought
 
+    def route_places(self, stub, record, monkeypatch, lacks):
+        monkeypatch.setattr(world_fight, 'elite_lacks', lambda config: lacks)
+        return self.route(stub, record, 99, monkeypatch)
+
     @pytest.fixture
     def record(self, tmp_path):
         return RouteRecord(ConfigFile('apc', 'route', folder=str(tmp_path)))
@@ -350,6 +355,13 @@ class TestTwoMaps:
         fought = self.route(stub, record, 99, monkeypatch)
         planes = [100000 if elite < 1010000 else 101000 for elite in fought]
         assert len(fought) == 18 and planes == sorted(planes, key=lambda plane: plane != first)
+
+    def test_what_the_plan_lacks(self, stub, record, monkeypatch):
+        """森境鹿 drops 细密软绒, 醇厚的奶 and wood particles: it comes earlier than by its way alone"""
+        lacks = {('common_item', 308010): 5, ('currency', 706): 700, ('common_item', 302012): 60}
+        before = self.route_places(stub, record, monkeypatch, {})
+        after = self.route_places(stub, record, monkeypatch, lacks)
+        assert after.index(1011010) < before.index(1011010)
 
     def test_a_map_not_open(self, stub, record, monkeypatch):
         stub.maps[101000] = None
@@ -425,3 +437,36 @@ class TestEliteFights:
         fights = self.fights(tmp_path)
         assert fights.seconds(1011012, 60.) == 48. and fights.level(1011012) == 54
         assert len(fights.rows[1011012]['seconds']) == KEPT
+
+
+class TestEliteNeeds:
+    @pytest.fixture
+    def target(self, stub, tmp_path):
+        record = RouteRecord(ConfigFile('apc', 'route', folder=str(tmp_path)))
+        return {elite_boss(t).cn: t for _, leg in stub.world_fight_legs(record) for t in leg.targets}
+
+    def test_every_elite_drops_something(self, target):
+        assert len(target) == 18
+        for one in target.values():
+            boss = elite_boss(one)
+            assert len(boss.drops) >= 2 and all(amount > 0 for *_, amount in boss.drops)
+            assert not elite_needs.elite_needed(one, boss, {})
+
+    def test_share(self, target):
+        deer = target['森境鹿']
+        needed = elite_needs.elite_needed(deer, elite_boss(deer), {
+            ('common_item', 302012): 3, ('common_item', 302019): 90, ('currency', 706): 700, ('currency', 700): 700})
+        # Six of 302012 a fight, half of them are needed. Its particles are wood, no earth
+        assert needed == {('common_item', 302012): .5, ('common_item', 302019): 1., ('currency', 706): 1.}
+
+    @pytest.mark.parametrize('age, lacks', [(0, {('common_item', 302015): 40}), (4 * 86400, {})])
+    def test_plan(self, stub, monkeypatch, age, lacks):
+        """Not by a plan that is no longer kept, and particles as ParticleFarm has them"""
+        plan = Plan(time=1_798_000_000, needs=[Need(('common_item', 302015), 50, '末音', 'gear', short=40),
+                                               Need(('currency', 706), 900, '末音', 'star', short=900)])
+        monkeypatch.setattr(elite_needs, 'plan_load', lambda config: plan)
+        monkeypatch.setattr(elite_needs, 'particle_need', lambda config, now=None: None)
+        assert elite_needs.elite_lacks(stub.config, now=plan.time + age) == lacks
+        monkeypatch.setattr(elite_needs, 'particle_need', lambda config, now=None: {706: 700})
+        assert elite_needs.elite_lacks(stub.config, now=plan.time + age) == (
+            {**lacks, ('currency', 706): 700} if lacks else {})
