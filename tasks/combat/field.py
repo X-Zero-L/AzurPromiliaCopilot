@@ -476,9 +476,17 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
 
     def field_boss_named(self):
         """
-        The boss on screen has its ordinary name, or none that could be read in BOSS_NAME_SECONDS: from here on it is
-        fought. Called on every look of that fight, but not of one that weakens a boss for star-link.
+        The boss on screen has its ordinary name, in a quest also none that could be read in BOSS_NAME_SECONDS: from
+        here on it is fought. Called on every look of that fight, but not of one that weakens a boss for star-link.
         """
+
+    def field_name_needed(self):
+        """
+        Returns:
+            bool: If an elite or a boss is left alone when its name cannot be read, and nothing is pressed before it was
+                read twice: it may be a special one
+        """
+        return True
 
     def field_clear(self):
         """
@@ -851,7 +859,8 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
                 'shiny' special/shiny boss encountered and aborted safely,
                 'shiny_starlink' special/shiny boss encountered with `shiny_action == 'starlink_only'`,
                 'catch_ready' boss HP reached `<= catch_hp`, 'timeout',
-                'unproven' left without a hit, the enemies may be special kibo (field_must_leave),
+                'unproven' left without a hit, the enemies may be special kibo (field_must_leave), or the name of an
+                elite or a boss could not be read (field_name_needed),
                 'left' the fight goes on with an enemy that only a turn of the view showed (_field_turned), nothing
                 pressed since, the caller goes away from it
 
@@ -883,7 +892,8 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
         aways = 0
         self._field_boss_shown, self._field_boss_names = False, []
         # Which boss it is, also of one that joins later
-        whose = BossNames(lambda image: boss_name_ocr(image), boss=boss, confirm=FIELD_CONFIRM)
+        whose = BossNames(lambda image: boss_name_ocr(image), boss=boss, confirm=FIELD_CONFIRM,
+                          strict=self.field_name_needed())
         self._field_boss_names = whose.names
         # Turns of the view after the last sign of the fight
         turns = 0
@@ -993,6 +1003,15 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
                         break
                     self.field_retreat()
                     result = 'shiny'
+                    break
+                if whose.is_given_up(now):
+                    self.control_release()
+                    logger.warning(f'头目/精英的名字读不出来（{whose.unread} 次），可能是异色/特殊奇波，不打，离开 / '
+                                   f'The name of this boss or elite cannot be read, it may be a special kibo: not '
+                                   f'fought')
+                    mask_and_save_boss_screenshot(self.device.image, prefix='boss_unread')
+                    self.field_retreat()
+                    result = 'unproven'
                     break
                 if whose.wait(now):
                     # Not a hit before its name, also while its bar is hidden for a look: that of a special one ends the

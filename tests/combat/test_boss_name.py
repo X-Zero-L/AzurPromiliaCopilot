@@ -8,7 +8,8 @@ import cv2
 import numpy as np
 from pathlib import Path
 
-from tasks.combat.boss_name import BOSS_NAME_OCR_INTERVAL, BOSS_NAME_SECONDS, BossLetters, BossNames
+from tasks.combat.boss_name import (
+    BOSS_HIDDEN_SECONDS, BOSS_NAME_OCR_INTERVAL, BOSS_NAME_SECONDS, BOSS_UNREAD_READINGS, BossLetters, BossNames)
 from tasks.world.keywords import WorldBoss
 
 COMBAT = Path(__file__).parents[2] / 'collection' / 'combat'
@@ -25,13 +26,14 @@ COVERED = np.full_like(ONE, 120)
 
 
 class Fight:
-    """Looks every 0.2 s at what is given, with the names an OCR would read there"""
+    """Looks every 0.2 s at what is given, with the names an OCR would read there. In a quest, if not `strict`"""
 
-    def __init__(self, **kwargs):
+    def __init__(self, strict=False, look=LOOK, **kwargs):
         self.now = 100.
+        self.look = look
         self.text = ''
         self.read_at = []
-        self.names = BossNames(self.read, **kwargs)
+        self.names = BossNames(self.read, strict=strict, **kwargs)
 
     def read(self, image):
         self.read_at.append(self.now)
@@ -43,12 +45,14 @@ class Fight:
             tuple[str, float]: Special name, and the seconds in which nothing may be pressed
         """
         self.text, waited = text, 0.
-        for _ in range(round(seconds / LOOK)):
+        for _ in range(round(seconds / self.look)):
             special = self.names.look(image, shown, self.now)
             if special:
                 return special, waited
-            waited += LOOK * self.names.wait(self.now)
-            self.now += LOOK
+            if self.names.is_given_up(self.now):
+                return 'given up', round(waited, 1)
+            waited += self.look * self.names.wait(self.now)
+            self.now += self.look
         return '', round(waited, 1)
 
     @property
@@ -187,3 +191,137 @@ class TestLevel:
         fight = Fight()
         fight.looks(ONE, 'Lv.63ELITE', 60)
         assert fight.number <= BOSS_NAME_SECONDS / fight.names.confirm + 60 / BOSS_NAME_OCR_INTERVAL
+
+
+class TestNameNeeded:
+    """The open world: nothing is pressed before the name was read twice, and without a name it is left alone"""
+
+    def known(self, **kwargs):
+        fight = Fight(strict=True, **kwargs)
+        # No longer than the bar has to be there anyway before it counts
+        assert fight.looks(ONE, '钻山蜥', 5) == ('', pytest.approx(fight.names.confirm, abs=.01))
+        assert fight.number == 2 and fight.names.names == ['钻山蜥']
+        return fight
+
+    def test_an_ordinary_one(self):
+        # Read at once, and no reading and no wait after that
+        fight = self.known()
+        assert fight.looks(ONE, '', 60) == ('', 0) and fight.number == 2
+
+    def test_no_wait_beyond_that_of_the_bar(self):
+        fight = Fight(strict=True)
+        while not fight.names.is_shown(fight.now - LOOK):
+            fight.looks(ONE, '钻山蜥', LOOK)
+        assert not fight.names.wait(fight.now - LOOK)
+
+    @pytest.mark.parametrize('look', (.1, .2, 1.5, 4.))
+    @pytest.mark.parametrize('text', ('', 'Lv.63ELITE'))
+    def test_never_read(self, look, text):
+        # As many readings on a slow host, however long they take
+        fight = Fight(strict=True, look=look)
+        special, waited = fight.looks(ONE, text, 60)
+        assert special == 'given up' and fight.number == BOSS_UNREAD_READINGS
+        assert waited == pytest.approx(fight.now - 100., abs=.06), 'a hit was free before that'
+
+    def test_the_fight_of_12_24(self):
+        # 20:22:49.555 and 53.180 on a host under load: 3 s were over after two readings, and it was fought to the end
+        fight = Fight(strict=True)
+        for now, text in ((49.555, 'Lv.63ELITE'), (53.180, 'LV.63EI.ITE'), (56.8, ''), (60.4, 'Lv.63ELITE')):
+            fight.now = 100. + now
+            assert fight.looks(ONE, text, LOOK) == ('', LOOK)
+        fight.now = 164.
+        assert fight.looks(ONE, '', LOOK) == ('given up', 0)
+
+    def test_the_bar_is_hidden_on_every_second_look(self):
+        fight, waited, looks = Fight(strict=True), 0, 0
+        while 1:
+            looks += 1
+            special, seconds = fight.looks(ONE, '', LOOK, shown=bool(looks % 2))
+            if special:
+                break
+            waited += seconds
+        assert special == 'given up' and fight.number == BOSS_UNREAD_READINGS
+        assert waited == pytest.approx(LOOK * (looks - 1))
+        # And with a name: free after the second reading, not after the first
+        fight = Fight(strict=True)
+        for looks in range(20):
+            free = not fight.looks(ONE, '钻山蜥', LOOK, shown=not looks % 2)[1]
+            assert free == (fight.number >= 2)
+
+    def test_the_bar_is_gone_for_seconds_and_back(self):
+        # Four seconds without it are no name either
+        fight = Fight(strict=True)
+        for _ in range(BOSS_UNREAD_READINGS - 1):
+            assert fight.looks(ONE, '', LOOK) == ('', LOOK)
+            assert fight.looks(COVERED, '', 4, shown=False) == ('', 4)
+        assert fight.looks(ONE, '', LOOK) == ('given up', 0)
+
+    @pytest.mark.parametrize('text', ('', '钻山蜥'))
+    def test_the_bar_does_not_come_back(self, text):
+        # Not read, or once only
+        fight = Fight(strict=True)
+        fight.looks(ONE, text, LOOK)
+        assert fight.looks(COVERED, '', 30, shown=False) == (
+            'given up', pytest.approx(BOSS_HIDDEN_SECONDS - LOOK, abs=LOOK + .01))
+
+    @pytest.mark.parametrize('look', (.2, 1.5))
+    def test_a_plain_reading_and_then_a_special_one(self, look):
+        fight = Fight(strict=True, look=look)
+        special, waited = fight.looks(ONE, ['钻山蜥', '星彩钻山蜥'], 10)
+        assert special == '星彩钻山蜥' and waited == pytest.approx(fight.now - 100., abs=.06)
+
+    def test_known_and_gone(self):
+        # An effect over the letters as it falls: no fight is given up for that
+        fight = self.known()
+        fight.looks(COVERED, '', LOOK)
+        special, waited = fight.looks(COVERED, '', 30, shown=False)
+        assert not special and waited <= fight.names.confirm
+
+    def test_known_and_covered_for_long(self):
+        # Its bar was there all the time: as before, no fight is given up for an effect
+        fight = self.known()
+        special, waited = fight.looks(COVERED, '', 30)
+        assert not special and waited == pytest.approx(BOSS_NAME_SECONDS, abs=LOOK)
+
+    def test_the_bar_of_a_known_one_comes_back(self):
+        # A moment later it may be another one: one more reading, on its first look
+        fight = self.known()
+        fight.looks(COVERED, '', 10, shown=False)
+        assert fight.looks(ONE, '钻山蜥', 30) == ('', 0) and fight.number == 3
+        fight.looks(COVERED, '', 10, shown=False)
+        assert fight.looks(TWO, '', 30)[0] == 'given up'
+        # The other one shows for a look only
+        fight = self.known()
+        fight.looks(COVERED, '', 10, shown=False)
+        assert fight.looks(TWO, '', LOOK) == ('', LOOK)
+        special, waited = fight.looks(COVERED, '', 30, shown=False)
+        assert special == 'given up' and waited >= BOSS_HIDDEN_SECONDS - 2 * LOOK
+
+    @pytest.mark.parametrize('gap', (0, LOOK, 5))
+    def test_a_special_one_in_place_of_a_known_one(self, gap):
+        fight = self.known()
+        fight.looks(TWO, '', gap, shown=False)
+        assert fight.looks(TWO, '星彩菜鸡', 5) == ('星彩菜鸡', 0)
+
+    def test_another_one_in_place_of_a_known_one(self):
+        fight = self.known()
+        assert fight.looks(TWO, '菜鸡', 30) == ('', pytest.approx(fight.names.confirm, abs=.01))
+        assert fight.number == 4
+
+    def test_a_flash_over_the_name(self):
+        fight = self.known()
+        assert fight.looks(COVERED, '', LOOK) == ('', LOOK)
+        assert fight.looks(ONE, '', 30) == ('', 0)
+        # The name is still read below it: no wait at all
+        assert fight.looks(COVERED, '钻山蜥', LOOK) == ('', 0) and fight.looks(ONE, '', 30) == ('', 0)
+
+    def test_letters_that_cannot_be_kept(self):
+        fight = Fight(strict=True)
+        assert fight.looks(COVERED, '钻山蜥', 30) == ('', pytest.approx(fight.names.confirm, abs=.01))
+        assert fight.number <= 30 / BOSS_NAME_OCR_INTERVAL + 2
+
+    def test_a_doubt_that_stays(self):
+        fight = Fight(strict=True)
+        # Told to the player as one that may be special, see unsure()
+        assert fight.looks(ONE, ['彩蓝羽西格尼'] + [''] * 99, 3) == ('', 3)
+        assert fight.names.unsure(fight.now) == '彩蓝羽西格尼'

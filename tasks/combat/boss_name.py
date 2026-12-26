@@ -20,6 +20,10 @@ from tasks.combat.boss_catch import (
 BOSS_NAME_OCR_INTERVAL = 1.5
 # Seconds from its first bar on in which nothing is pressed until its name was read: it may say 星彩
 BOSS_NAME_SECONDS = 3
+# Readings of a bar that is there with no name in them, and seconds without that bar, after which it is left alone. On a
+# slow host 3 s were two readings, 「Lv.63ELITE」 both times, and the elite was fought then (live 12-24 20:22)
+BOSS_UNREAD_READINGS = 5
+BOSS_HIDDEN_SECONDS = 5
 # A stroke of a letter: so light in every colour, and so much lighter than the dark edge around it
 STROKE_LIGHT = 190
 STROKE_EDGE = 70
@@ -73,17 +77,23 @@ class BossNames:
     The names read off the boss bar in one fight, one look() per look at the screen:
 
         special = names.look(image, bar is not None, now)   # its name if a special one stands there
+        if names.is_given_up(now): ...                      # it is left alone
         if names.wait(now): ...                             # nothing is pressed
+
+    Nothing is pressed before its name was read twice, and without a name it is left alone. Not `strict`, for the fights
+    of a quest: once is enough, and after BOSS_NAME_SECONDS it is fought without.
     """
 
-    def __init__(self, read, boss=None, confirm=0.6):
+    def __init__(self, read, boss=None, confirm=0.6, strict=True):
         """
         Args:
             read (callable): Name on a screenshot, boss_name_ocr()
             boss (WorldBoss | None): Whose name is expected
             confirm (float): Seconds after which a second look confirms the first one. A bar that was gone for as long
                 may be that of another boss
+            strict (bool): If it may not be hit without its name
         """
+        self.strict = strict
         self.read = read
         self.boss = boss
         self.confirm = confirm
@@ -97,6 +107,9 @@ class BossNames:
         # Since when a bar whose name is not known is shown
         self.first = 0.
         self.known = False
+        # Readings since then without a name, and if a name was read twice since the bar is shown
+        self.unread = 0
+        self.confirmed = False
         # Plain readings of the name that is shown. Two are enough, as long as its letters stay
         self.plain = 0
         self.letters = None
@@ -119,7 +132,7 @@ class BossNames:
             self._shown(image, now)
             return self._read(image, now) if self._is_due(now) else ''
         self.looks = self.reads = 0
-        if self.names and now - self.last >= self.confirm:
+        if (self.confirmed if self.strict else self.names) and now - self.last >= self.confirm:
             # It faded out with its boss: nothing to wait for before the next one
             self.known = True
         return ''
@@ -137,7 +150,16 @@ class BossNames:
             bool: If the name of the boss has to be read before anything is pressed, also while its bar is hidden for a
                 look
         """
-        return bool(self.doubt) or bool(self.first) and not self.known and now - self.first < BOSS_NAME_SECONDS
+        return bool(self.doubt) or bool(self.first) and not self.known and (
+            self._is_nameless or now - self.first < BOSS_NAME_SECONDS)
+
+    def is_given_up(self, now):
+        """
+        Returns:
+            bool: If its name could not be read, and it may not be hit without
+        """
+        return self._is_nameless and bool(self.first) and not self.known and not self.doubt and (
+            self.unread >= BOSS_UNREAD_READINGS or now - self.last >= BOSS_HIDDEN_SECONDS)
 
     def is_shown(self, now):
         """
@@ -146,6 +168,23 @@ class BossNames:
         """
         return self.looks >= 2 and now - self.since >= self.confirm
 
+    @property
+    def _is_nameless(self):
+        """
+        Returns:
+            bool: If this bar may not be hit however long its name is waited for. Not one that had its name twice, and
+                has an effect over it since then
+        """
+        return self.strict and not self.confirmed
+
+    @property
+    def needed(self):
+        """
+        Returns:
+            int: Plain readings of a name after which it is known
+        """
+        return 2 if self.strict else 1
+
     def _shown(self, image, now):
         same = self.letters is not None and self.letters.same(image)
         if not self.looks:
@@ -153,10 +192,12 @@ class BossNames:
             if self.known and now - self.last >= self.confirm:
                 # Back after a moment, it may be the bar of another one
                 self.plain = min(self.plain, 1)
+                if self.strict:
+                    self.known, self.confirmed, self.first, self.unread = False, False, now, 0
         if self.same and not same:
             self.reads = 0
         self.first = self.first or now
-        self.known = self.known or same
+        self.known = self.known or same and self.plain >= self.needed
         self.same = same
         self.looks += 1
         self.last = now
@@ -166,7 +207,10 @@ class BossNames:
             return False
         if self.doubt or self.looks == 1 and self.plain < 2:
             return True
-        quick = self.reads < 2 or not self.known and now - self.first < BOSS_NAME_SECONDS
+        if self.strict and self.known and self.letters and not self.same:
+            # Other letters than those of the name that is known: read before the next hit
+            return True
+        quick = self.reads < 2 or not self.known and (self._is_nameless or now - self.first < BOSS_NAME_SECONDS)
         return now - self.read_at >= (self.confirm if quick else BOSS_NAME_OCR_INTERVAL)
 
     def _read(self, image, now):
@@ -191,15 +235,19 @@ class BossNames:
             # 「Lv.63 ELITE」 or nothing: that does not say whose bar it is. Other letters than those of the last name
             # are waited for, as on the first bar
             if self.known and self.letters and not self.same:
-                self.known, self.first = False, now
+                self.known, self.first, self.unread = False, now, 0
+            self.unread += 1
             return ''
         if name not in self.names:
             self.names.append(name)
             if self.plain >= 2:
                 # Another one, to be confirmed as the first one was
                 self.plain, self.reads = 0, 1
-        self.known = True
+                self.confirmed, self.first = False, now
         self.plain += 1
+        self.known = self.plain >= self.needed
+        self.confirmed = self.confirmed or self.plain >= 2
+        self.unread = 0
         if not self.same:
             self.letters = BossLetters(image)
             self.same = bool(self.letters)
