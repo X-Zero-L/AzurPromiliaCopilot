@@ -732,8 +732,7 @@ class Pilot:
             for q in range(self.total):
                 self.blocked[q] += self.left >> q & 1
             # What was blocked may have been a mistake, and so may the floor she is thought to be on
-            if self.planner.ways.changed:
-                self.planner.ways.unblock()
+            self.planner.reopen()
             self.feet.search(self.motion.place)
             self._loose(0., up=True)
             return None

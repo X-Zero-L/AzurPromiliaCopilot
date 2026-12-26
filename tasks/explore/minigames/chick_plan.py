@@ -596,6 +596,17 @@ class Planner:
             self.lost |= (np.hypot(*np.subtract(cells, np.reshape(point, (2, 1, 1)))) < radius).ravel()
         self.ways.forget_moves()
 
+    def reopen(self):
+        """
+        No way is left: what was blocked and where she missed a landing may be tried again. To the last seed of 20010
+        leads one landing, and once she had slipped off it she went up and down for the rest of the round.
+        """
+        if self.ways.changed:
+            self.ways.unblock()
+        if self.lost.any():
+            self.lost[:] = False
+            self.ways.forget_moves()
+
     @staticmethod
     def _over(node):
         return node[1], node[2] * LEVEL

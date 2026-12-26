@@ -202,6 +202,22 @@ def test_plans_without_a_way_give_no_seed_up():
     assert way.left == 1 << 5
 
 
+def test_a_missed_landing_is_tried_again_when_no_other_leads_on():
+    # The only way up the tower is over the roof of the house, and she slipped off it
+    field = course()
+    x, z = field.place(np.indices((field.rows, field.columns)))
+    field.floors[(abs(x - 15) < 2) & (abs(z - 12) < 2), 0] = 12.
+    pilot = _pilot(Planner(field, [(15., 12., 12.6)]), [5.])
+    pilot.motion.place, pilot.motion.time = (0., 0.), 5.
+    pilot.wait = lambda seconds: None
+    pilot._loose = lambda *args, **kwargs: None
+    pilot.feet.search = lambda place: None
+    assert not pilot.plan().left
+    pilot.planner.missed((15., 3.), radius=7.)
+    assert pilot.plan() is None
+    assert not pilot.plan().left
+
+
 def test_a_seed_she_was_never_at_is_not_swapped_for_a_taken_one():
     seeds = [(4., 0., .6), (6., 1., .6), (7., 2., .6)]
     pilot, _, _ = _without_ways(seeds)
