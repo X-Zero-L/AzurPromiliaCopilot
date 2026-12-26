@@ -260,8 +260,11 @@ def test_t05_only_takes_the_seed_challenge_reply_twice_seen(monkeypatch, reply, 
         ui.click_interval.assert_called_once_with('accept', interval=2)
 
 
-@pytest.mark.parametrize('bad', [None, 'third', 'offset', 'other', 'missing', 'single'])
-def test_10105_decline_bubble_never_counts_as_an_extra_choice_or_a_tap(monkeypatch, bad):
+@pytest.mark.parametrize('order', [(0, 1, 2), (0, 2, 1)])
+@pytest.mark.parametrize('total', [18, 19, 25, 26])
+@pytest.mark.parametrize('bad', [None, 'third', 'offset', 'missing', 'single'])
+def test_the_decline_bubble_never_counts_as_an_extra_choice_or_a_tap(monkeypatch, bad, total, order):
+    """11027 with its 18 seeds, 12-26 10:16: read as 电 in both orders for 38 s, and the course never began"""
     from module.ocr.ocr import BoxedResult
 
     ui = _ui()
@@ -273,8 +276,8 @@ def test_10105_decline_bubble_never_counts_as_an_extra_choice_or_a_tap(monkeypat
             BoxedResult((880, 397, 1033, 424), '未知' if bad == 'missing' else chick.DECLINE_REPLY, .98),
             BoxedResult((906, 443, 926, 461) if bad == 'offset' else (841, 400, 862, 417),
                         '买' if bad == 'third' else '电', .70)]
-    monkeypatch.setattr(chick.OCR_REPLIES, 'detect_and_ocr', lambda image: rows)
-    assert not chick._start(ui, 18 if bad == 'other' else 19)
+    monkeypatch.setattr(chick.OCR_REPLIES, 'detect_and_ocr', lambda image: [rows[n] for n in order])
+    assert not chick._start(ui, total)
     if bad is None:
         assert ui.click_interval.call_count == 1
         assert ui.click_interval.call_args.args[0].area == rows[0].box

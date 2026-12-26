@@ -297,8 +297,8 @@ def _start(ui, total):
             # 10101 goes directly from Guagua's dialogue into the transformation.
             # Advance the dialogue line only, never click SKIP or an unrecognised reply.
             rows = OCR_REPLIES.detect_and_ocr(ui.device.image)
-            if game_lang() == 'cn' and total == 19 and len(rows) == 3:
-                # PL10105: only discard a tiny icon on the same baseline
+            if game_lang() == 'cn' and len(rows) == 3:
+                # PL10105, 12-26 11027 and 20010: only discard a tiny icon on the same baseline
                 # as the known second choice. An unknown third row blocks input.
                 if (any(_reply_icon(row) for row in rows) and any(
                         is_row(r.ocr_text.replace(' ', '').replace('，', ',').rstrip('。.…'), DECLINE_REPLY)
