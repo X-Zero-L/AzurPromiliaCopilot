@@ -35,6 +35,7 @@ def _entry(pid, bad=None, needs='camera'):
     ui.appear.side_effect = lambda button: bad == 'popup'
     ui.is_field_combat.return_value = False
     ui._mg_is_challenge_hud.return_value = False
+    ui.field_special_kibo.return_value = None
     for name in ('is_mounted', 'is_flying', 'is_auto_fighting', 'is_combo'):
         getattr(ui, name).return_value = False
     pulses = []
@@ -66,8 +67,9 @@ def _entry(pid, bad=None, needs='camera'):
 
 @pytest.fixture
 def quiet(monkeypatch):
-    monkeypatch.setattr(camps, '_protected', lambda ui: False)
-    monkeypatch.setattr(camps, '_close_plate', lambda image: False)
+    # 10101 12-26: the plate of an ordinary kibo stood in every picture
+    monkeypatch.setattr(camps, '_protected', lambda ui: True)
+    monkeypatch.setattr(camps, '_close_plate', lambda image: True)
     monkeypatch.setattr('tasks.combat.enemy.enemy_bars', lambda image: [])
 
 
@@ -104,13 +106,11 @@ def test_turn_to_the_chick_from_the_recorded_arrival(monkeypatch, quiet, pid, ne
     assert math.dist(position, bird[:2]) - travel <= 3.
 
 
-@pytest.mark.parametrize('bad', ['far', 'popup', 'moving', 'global', 'special', 'plate', 'mounted'])
+@pytest.mark.parametrize('bad', ['far', 'popup', 'moving', 'global', 'special', 'mounted'])
 def test_no_turn_or_step_without_a_steady_safe_fix_in_reach(monkeypatch, quiet, bad):
     ui, spec, chicken, pulses = _entry(20011, bad)
     if bad == 'special':
-        monkeypatch.setattr(camps, '_protected', lambda ui: True)
-    if bad == 'plate':
-        monkeypatch.setattr(camps, '_close_plate', lambda image: True)
+        ui.field_special_kibo.return_value = '异色'
     if bad == 'mounted':
         ui.is_mounted.return_value = True
     monkeypatch.setattr(chick_entry, 'walk_pulse', lambda device, heading, ms: pulses.append((heading, ms)))
