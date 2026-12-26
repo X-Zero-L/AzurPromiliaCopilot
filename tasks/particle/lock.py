@@ -17,8 +17,9 @@ SPECIAL_SIGNS = ('special', 'colour', 'word')
 # at a locked kibo (JP 12-26) it stood within 1.5 degrees on 125 of 127 with the star inside, the other two were in a
 # fight. Of 267 lock-ons 117 ended with the star at one of the edges, x 480 and 800
 STAR_INSIDE = 495, 785
-# Degrees the bearing of the view, read from the minimap, may be off while it stands
-VIEW_STILL = 8
+# Degrees the bearing of the view, read from the minimap, may be off while it stands. By more than that the places of
+# the plates move with it
+VIEW_STILL = 3
 # A fight that begins so many seconds after a lock-on, with nothing hit yet, may be the lock-on's doing. If something
 # that stood here is not known she leaves it
 LOCK_NEW_SECONDS = 3
@@ -32,9 +33,10 @@ class ParticleLock:
     Mixin of ParticleFarm, before FieldCombat in the bases.
 
     With one lock-on held for 8 times 30 s nobody at a camp began a fight (JP 12-26, nothing hit, the own kibo away),
-    as long as its kibo do not run after her or away by themselves (ParticleCamp.wary). There lock-on does not wait for
-    the plate that is not read yet nor for a turn to a kibo aside, so the look that reads them all is the one that
-    attacks. Nothing is hit before that, by her or by the own kibo.
+    where no kibo does so by its behaviour in the game (ParticleCamp.wary): 雾粘蛙, that walk away from her, and
+    小黑小白, that do nothing. There lock-on does not wait for the plate that is not read yet nor for a turn to a kibo
+    aside, so the look that reads them all is the one that attacks. Nothing is hit before that, by her or by the own
+    kibo.
 
     The 71 visits to such camps of 12-25 and 12-26, their looks given to both orders: a hit on 26 instead of 19.
     """

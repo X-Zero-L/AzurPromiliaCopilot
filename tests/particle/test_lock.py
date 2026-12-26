@@ -171,6 +171,7 @@ def test_one_of_no_camp_is_let_go_at_once(monkeypatch):
     # The view turned until the star was in the picture, how far the minimap tells
     (EDGE, (90., 75.), {(964, 292)}),
     (STAR, (90., 75.), {(964, 292)}),
+    (STAR, (90., 84.), {(926, 297)}),
     (EDGE, (None, 75.), {(None, None)}),
 ])
 def test_where_a_plate_is_after_a_lock_on(monkeypatch, star, cameras, places):

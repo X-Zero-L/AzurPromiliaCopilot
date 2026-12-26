@@ -24,7 +24,8 @@ class ParticleCamp(Keyword):
     particles: Tuple[Tuple[int, Tuple[float, ...]], ...]
     # Placements of the camp on the maps
     placements: int
-    # If a kibo of it does something about her before it is hit, by its behaviour in the game: runs after her or away
+    # If a kibo of it may begin a fight before it is hit, by its behaviour in the game: it runs after her, is frightened
+    # by her or attacks. One that only walks away from her ('escape' in world_ai, 175 places) does not count
     wary: bool
 
     def yield_of(self, step=0):

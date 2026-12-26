@@ -13,7 +13,8 @@ the hour and by whether 群星的试炼·一 is done. Its ParticleCamp has the k
 gives; without such a particle, or with hours without a group, there is none.
 
 world_enemy_group.enemyAI -> world_ai.subTrees ('<n>#<world_ai id>|..'), their path and paramBool tell which kibo run
-after her ('chase') or are frightened by her (TagBool_IsFrightenable) by themselves.
+after her ('chase'), are frightened by her (TagBool_IsFrightenable) or begin a fight ('.._enterbattle', bosses and
+elites) by themselves. Those that only walk away from her ('escape_1') are not among them.
 
 Reads the raw tables of AzurPromiliaData (CN/tables) and the placements of assets/map/<plane>/objects.json; the data
 repo is not a runtime dependency, the generated module is committed (docs/DATA.md).
@@ -35,8 +36,8 @@ PLANES = (100000, 101000, 200000)
 # Camps, and the bosses and elites (强敌 / 头目) with their own groups
 CATEGORIES = ('enemy_fixed', 'enemy_random', 'boss')
 PARTICLES = range(700, 709)
-# In the path or the tags of a world_ai row: its kibo does something about her before it is hit
-WARY = ('chase', 'isfrightenable')
+# In the path or the tags of a world_ai row: its kibo may begin a fight before it is hit
+WARY = ('chase', 'isfrightenable', 'enterbattle')
 
 
 def load_rows(folder, name):
@@ -155,7 +156,7 @@ class Tables:
     def is_wary(self, group_id):
         """
         Returns:
-            bool: If a kibo of the group runs after her or is frightened by her. True if its behaviour is not known
+            bool: If a kibo of the group may begin a fight by itself. True if its behaviour is not known
         """
         ids = split_ints(self.groups[group_id]['enemyAI'])
         rows = [self.behaviours.get(i) for i in ids]
