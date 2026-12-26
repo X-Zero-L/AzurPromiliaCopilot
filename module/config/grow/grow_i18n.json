@@ -1496,15 +1496,15 @@
     "_info": {
       "zh-CN": {
         "name": "奇波养成执行",
-        "help": "按「奇波捕捉养成规划」的方案，在游戏里给当前出战小队的奇波喂因子果、源脉注能、因子突变，可选进化。会花尤尼和养成道具，默认关闭。等级由「养成」的出战奇波负责，潜能训练会放生陪练奇波，永不执行。"
+        "help": "按「奇波捕捉养成规划」的方案，在游戏里给当前出战小队的奇波喂因子果、源脉注能、因子突变，可选进化。会花尤尼和养成道具，默认关闭。等级由「养成」的出战奇波负责。潜能训练要用掉多余的同类奇波，单独一个开关，默认关闭。"
       },
       "en-US": {
         "name": "Kibo growth",
-        "help": "Grows the battle kibo of the active squad as the Kibo Planner plans: factor fruits, 源脉 (star soul), factor mutation, evolution if turned on. Spends 尤尼 and growth items, so it is off by default. Levels are left to Grow; potential training releases its partner kibo and is never done."
+        "help": "Grows the battle kibo of the active squad as the Kibo Planner plans: factor fruits, 源脉 (star soul), factor mutation, evolution if turned on. Spends 尤尼 and growth items, so it is off by default. Levels are left to Grow. Potential training uses up spare kibo of the same kind: a switch of its own, off by default."
       },
       "ja-JP": {
         "name": "キボ育成実行",
-        "help": "「キボプランナー」の計画に従い、ゲーム内で、現在出撃中のチームのキボに因子の実を与え、源脈へのエネルギー注入と因子変異を行います。進化は選択式です。ユニと育成アイテムを消費するため、既定では OFF です。レベルは「キャラ・キボ育成」の編成キボの設定が担当します。潜在能力訓練は、お手伝いキボとお別れすることになるため、絶対に行いません。"
+        "help": "「キボプランナー」の計画に従い、ゲーム内で、現在出撃中のチームのキボに因子の実を与え、源脈へのエネルギー注入と因子変異を行います。進化は選択式です。ユニと育成アイテムを消費するため、既定では OFF です。レベルは「キャラ・キボ育成」の編成キボの設定が担当します。潜在能力訓練は余った同じキボを使い切るため、専用のスイッチがあり、既定では OFF です。"
       }
     },
     "Members": {
@@ -1545,6 +1545,64 @@
       "ja-JP": {
         "name": "進化",
         "help": "計画にある最終形態まで進化させます。レベルが足りたときだけ、因子の実と源脈の後に行います。進化は元に戻せず、潜在能力訓練には同じ形態のお手伝いキボが必要なため、潜在能力を先に訓練し終えてから ON にすることをおすすめします。OFF のときは、進化できることをログに書くだけです。"
+      }
+    },
+    "Training": {
+      "zh-CN": {
+        "name": "潜能训练",
+        "help": [
+          "用奇波小屋里多余的普通奇波当陪练，提升出战奇波的潜能：先攻击，再是游戏推荐的潜能；推荐生命的奇波只练生命。陪练练完就被放生，不能撤销，每次还要用潜能训练补给，所以默认关闭。",
+          "陪练只用同形态的普通奇波：没上锁、没有皇冠、没有紫色或金色因子、20 级以下、没人带着也没在家园工作，而且两次读到的结果一样。比被训练的那只更好的会留下，编队的升级队列里的也不用。",
+          "奇波小屋整理的「从不放生的种类」、养成规划里图鉴和家园还要的种类都不用；得到过某种特殊奇波、小屋里却没有全部认出来时，这种和它的进化形态也不用。「每种至少保留几只」不管陪练，要留的请上锁。",
+          "有没有人带着、是否在工作，只有自动放生在名单里有奇波时会去看：「每次都放生」和快满时的「快满时放生」看所有小屋，「只预览」只看名单里的小屋。只用当天看过的，所以打开后奇波养成执行会等奇波小屋整理先跑完；看过之后 APC 又给同种奇波安排了位置的，也要等下次看过。看过之后你自己安排了位置的奇波，APC 看不出来，可能会被当成陪练用掉，请先上锁。",
+          "用掉了哪些都写在日志里。这一项还没有开放：打开后只在日志里提醒，不会用掉奇波。"
+        ]
+      },
+      "en-US": {
+        "name": "Potential training",
+        "help": [
+          "Raises the potential of the battle kibo with spare ordinary kibo from the 奇波小屋 as partners: attack first, then the potentials the game recommends; a kibo recommended for HP only trains HP. A partner is released after its training, which cannot be undone, and each training takes 潜能训练补给, so this is off by default.",
+          "Only ordinary kibo of the same form are partners: not locked, no crown, no purple or gold factor, below level 20, with no character and not at work, and read twice with the same result. A spare that is better than the trained kibo stays, and so does one in the leveling queue of the squads.",
+          "Never used are the \"Species Never Released\" of Kibo Box Organizer and the species the growth plan still wants for the codex or the homestead. If you got a special kibo that was not recognised in the box, its species and what it evolves from or into are not used either. \"Keep per Species\" does not count here: lock the ones you want to keep.",
+          "Who carries a kibo and who works is seen by Auto Release alone, and only when there is a kibo on its list: \"Every run\", and \"When nearly full\" once it is, look at every box, \"Preview only\" at the boxes on the list. Only a kibo looked at on the same day is used, so with this on Kibo growth runs after Kibo Box Organizer; one whose species APC has given a place since that look has to wait for the next. APC cannot see a kibo you gave a place by hand after the look and may use it up: lock it first.",
+          "The log names every kibo used up. Not open yet: switched on it only says so in the log and uses up no kibo."
+        ]
+      },
+      "ja-JP": {
+        "name": "潜在能力訓練",
+        "help": [
+          "キボ小屋にいる余った普通のキボをお手伝いキボにして、出撃キボの潜在能力を上げます。まず攻撃力、次にゲームが推奨する潜在能力の順です。HP が推奨のキボは HP だけを訓練します。お手伝いキボは訓練後にお別れとなり、元に戻せません。訓練のたびに潜在能力訓練の補給も使うため、既定では OFF です。",
+          "お手伝いにするのは同じ形態の普通のキボだけです。ロックなし、王冠なし、紫・金の因子なし、レベル20未満、誰も連れておらず農園でも働いていないキボで、2回同じ結果が読めたものに限ります。訓練するキボより優れたキボと、編成の育成待ちのキボは残します。",
+          "キボ小屋整理の「絶対にお別れしない種類」と、育成計画が図鑑や農園のために必要とする種類は使いません。入手した特殊なキボが小屋ですべて確認できないときは、その種類と進化前後の種類も使いません。「種別ごとの最低保留数」はここでは数えません。残したいキボはロックしてください。",
+          "連れているか、働いているかを見るのは自動お別れだけで、リストにキボがあるときに限ります。「毎回」と、満杯が近いときの「満杯間近のとき」はすべての小屋を、「プレビューのみ」はリストにある小屋だけを見ます。使うのはその日に見たキボだけなので、ON にするとキボ育成実行はキボ小屋整理のあとに動きます。見たあとで APC が同じ種類に役割を与えたキボは、次に見るまで使いません。見たあとで手動で編成や作業に入れたキボは APC には分からず、お手伝いとして使ってしまうことがあります。先にロックしてください。",
+          "使ったキボはすべてログに書きます。この項目はまだ開放していません。ON にしてもログに書くだけで、キボは減りません。"
+        ]
+      }
+    },
+    "TrainingGrade": {
+      "zh-CN": {
+        "name": "陪练的最高评级",
+        "help": "有一项潜能高于这个评级的奇波不当陪练。陪练的那项潜能必须比被训练的高，练完也不会超过陪练，所以选 A 最多练到 A，选 B 最多练到 B",
+        "option_i18n": {
+          "B": "B 级",
+          "A": "A 级"
+        }
+      },
+      "en-US": {
+        "name": "Best grade of a partner",
+        "help": "A kibo with a potential above this grade is no partner. The partner must be better in the trained potential and the result is never above the partner's: with A the potential rises to A at most, with B to B",
+        "option_i18n": {
+          "B": "Grade B",
+          "A": "Grade A"
+        }
+      },
+      "ja-JP": {
+        "name": "お手伝いキボの最高評価",
+        "help": "この評価より高い潜在能力を持つキボは、お手伝いキボに使いません。お手伝いキボは訓練する潜在能力の評価が上でなければならず、結果もその評価を超えません。A なら最高で A まで、B なら B まで上がります",
+        "option_i18n": {
+          "B": "ランク B 以下",
+          "A": "ランク A 以下"
+        }
       }
     },
     "Vein": {
@@ -1718,15 +1776,15 @@
     "DefaultTrainAttempts": {
       "zh-CN": {
         "name": "购买潜能训练补给（训练次数）",
-        "help": "APC 不做潜能训练（会消耗陪练奇波）。危机讨伐每周限购的潜能训练补给，商店按它的「购买类别」买；默认 0，此外不多买。自己手动训练时填每只战斗奇波打算训练的次数，各个商店都按缺口购买"
+        "help": "潜能训练要用掉陪练奇波，由「奇波养成执行」的开关决定做不做。危机讨伐每周限购的潜能训练补给，商店按它的「购买类别」买；默认 0，此外不多买。想多练时填每只战斗奇波打算训练的次数，各个商店都按缺口购买"
       },
       "en-US": {
         "name": "Buy training supplies (trainings)",
-        "help": "APC never trains potential (a training consumes the partner kibo). The weekly 潜能训练补给 of 危机讨伐 are bought by the classes of that shop; 0, the default, buys none beyond them. If you train by hand, set the trainings planned per combat kibo and every shop buys the supplies still missing"
+        "help": "A training consumes the partner kibo, the switch of Kibo growth decides if APC trains. The weekly 潜能训练补给 of 危机讨伐 are bought by the classes of that shop; 0, the default, buys none beyond them. To train more, set the trainings planned per combat kibo and every shop buys the supplies still missing"
       },
       "ja-JP": {
         "name": "潜在能力訓練の補給を購入（訓練回数）",
-        "help": "APC は潜在能力訓練を行いません（お手伝いキボを消費するため）。危機討伐で毎週数量限定の潜在能力訓練の補給は、ショップの「購入カテゴリ」に従って購入します。既定は0で、それ以上は購入しません。ご自身で訓練するときは、戦闘キボ1体につき予定している訓練回数を入力すると、各ショップで足りない分を購入します。"
+        "help": "潜在能力訓練はお手伝いキボを消費するため、行うかどうかは「キボ育成実行」のスイッチで決まります。危機討伐で毎週数量限定の潜在能力訓練の補給は、ショップの「購入カテゴリ」に従って購入します。既定は0で、それ以上は購入しません。もっと訓練したいときは、戦闘キボ1体につき予定している訓練回数を入力すると、各ショップで足りない分を購入します。"
       }
     },
     "DefaultPotentialLevel": {

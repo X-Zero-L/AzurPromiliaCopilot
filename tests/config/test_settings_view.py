@@ -1,6 +1,7 @@
 """The settings for opening an emulator are only shown where APC can open one"""
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from alasio.config.entry.loader import MOD_LOADER
@@ -60,3 +61,19 @@ def test_other_pages_are_not_touched():
 def test_a_filter_that_fails_changes_nothing(config, monkeypatch):
     monkeypatch.setitem(MOD_LOADER.dict_view_filter, 'apc', lambda *args: 1 / 0)
     assert CARD in MOD_LOADER.get_gui_config('apc', config.config_name, 'alas', 'zh-CN')
+
+
+def test_the_backend_takes_all_of_the_mod(monkeypatch):
+    """0.4.42 to 0.4.45: a missing import ended it after the routes, nothing but a warning in the log told"""
+    from alasio.backend.app import app as backend
+
+    warnings, routes, hooks = [], [], []
+    monkeypatch.setattr(backend.logger, 'warning', warnings.append)
+    monkeypatch.setattr(backend, '_MOD_API_SHUTDOWN_HOOKS', hooks)
+    monkeypatch.setattr(MOD_LOADER, 'dict_view_filter', {})
+    mod = SimpleNamespace(name='apc', entry=SimpleNamespace(root=env.PROJECT_ROOT))
+    backend._mount_mod_api(SimpleNamespace(add_router=lambda path, router: routes.append(path)), mod)
+    assert not warnings
+    assert routes and set(routes) == {'/api/mod/apc'}
+    assert MOD_LOADER.dict_view_filter['apc'].depends == settings_view.depends
+    assert [hook.__name__ for hook in hooks] == ['shutdown']

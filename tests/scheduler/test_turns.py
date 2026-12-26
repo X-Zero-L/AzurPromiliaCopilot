@@ -37,6 +37,10 @@ class FakeConfig:
             return self.collected[('Value', 'Total').index(arg)]
         return {'ExploreShare': self.share, 'Mode': self.mode, 'ClearsPerBoss': self.clears}.get(arg, default)
 
+    def task_call(self, task, force_call=True):
+        # The scheduler claims the daily points itself in the last 90 minutes before the server update
+        return False
+
     def get_task_schedule(self):
         return sort_turns(self, items(*self.due), turn=self.turn), []
 

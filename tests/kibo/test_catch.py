@@ -13,6 +13,7 @@ from tasks.base.page import page_get_pet, page_main, page_starlink
 from tasks.kibo.catch import CardSlot, KiboCatchUI, boss_aim_sweep, card_family
 from tasks.kibo.catch_record import KiboCatchRecord
 from tasks.kibo.keywords import KiboSpecies
+from tasks.kibo.plate import KiboPlate
 
 # The cards of the account the screenshots were taken on, weakest first:
 # 奇特 (green) 73, 珍贵 (blue) 7, 出众 (blue, framed) 10, purple 4, gold 5
@@ -425,7 +426,7 @@ def test_frames_of_a_boss_star_link_without_a_card(monkeypatch, thrown):
     ui.starlink_aim(sweep=boss_aim_sweep(), use_plates=False, adsorb=False, go_on=True)
     # As it was then, not as the screen is when they are written
     ui.device.image[:] = 9
-    ui.aim_frames_save('none')
+    ui.aim_frames_save('none', boss=True)
     kinds = [kind for _, kind, _ in saved]
     if thrown:
         assert not saved
@@ -439,7 +440,7 @@ def test_frames_of_a_boss_star_link_without_a_card(monkeypatch, thrown):
     ui.aim_frames_save('none')
     assert not saved
     ui.throws_log, ui.aim_frames = [], []
-    ui.aim_frames_save('none')
+    ui.aim_frames_save('none', boss=True)
     assert [row[1:] for row in saved] == [('end', 9)]
     # Nothing went wrong there, no card was wanted
     saved.clear()
@@ -447,6 +448,31 @@ def test_frames_of_a_boss_star_link_without_a_card(monkeypatch, thrown):
         ui.aim_frames = []
         ui.aim_frames_save(result)
     assert not saved
+
+
+def test_frames_of_a_camp_star_link_whose_plate_left_the_view(monkeypatch):
+    # Live 12-26 00:17: 焰灵偶's plate read from 4 m, "No kibo plate" in star-link mode, and nothing told why
+    saved, lines = [], []
+    monkeypatch.setattr('tasks.kibo.catch.save_frame', lambda image, folder, name, **kwargs: saved.append(
+        (folder, name.split('_')[1])) or name)
+    monkeypatch.setattr('tasks.kibo.catch.logger.info', lines.append)
+    shown = [[KiboPlate(icon=(653, 122), similarity=.9)], []]
+    monkeypatch.setattr('tasks.kibo.catch.guard_plates', lambda image: shown.pop(0))
+
+    class Camp(_BossAim):
+        def aim_screenshot(self):
+            pass
+
+        def is_target_locked(self):
+            return False
+
+    ui = Camp()
+    ui.throws_log, ui.aim_frames = [], []
+    assert not ui.starlink_aim(sweep=[(0, 0)])
+    ui.aim_frames_save('none')
+    assert saved == [('camp_starlink', kind) for kind in ('open', 'plate', 'plate', 'end')]
+    # 200 px up is a finger 45 px up, a tenth less than it takes
+    assert 'No kibo plate, looks before: [((0, -200), (0, 0))], finger (0, -45)' in lines
 
 
 class _StubTimer:
@@ -521,6 +547,9 @@ class _StubCatchUI(KiboCatchUI):
         # No bar of a toast on it
         self.device.image = np.full((720, 1280, 3), 128, np.uint8)
         self.device.click_record_clear()
+
+    def aim_frames_save(self, result, boss=False):
+        """No files from here"""
 
     def loop(self, skip_first=True):
         for i in range(60):

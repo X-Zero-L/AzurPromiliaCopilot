@@ -69,7 +69,7 @@ def kibo_by_label(text):
     Returns:
         KiboSpecies | None:
     """
-    from tasks.kibo_grow.grow import cjk
+    from tasks.kibo_grow.feed import cjk
     from tasks.kibo_grow.plan import species_by_name
     text = cjk(text)
     return species_by_name(text[2:] if text.startswith('星彩') else text)
@@ -122,6 +122,16 @@ class GrowKibo(GrowCharacter):
             out: 奇波喂食
         """
         self.ui_ensure(page_kibo)
+        self.kibo_feed_open()
+
+    def kibo_feed_open(self):
+        """
+        喂食 of the kibo selected in the box.
+
+        Pages:
+            in: page_kibo
+            out: 奇波喂食
+        """
         for _ in self.loop(timeout=20):
             if self.appear(FEED_CHECK):
                 break
@@ -156,7 +166,7 @@ class GrowKibo(GrowCharacter):
             in: Any
             out: 奇波喂食 of the kibo if True, page_kibo else
         """
-        from tasks.kibo_grow.grow import BOX_COLUMNS, BOX_ROWS, OCR_BOX_NAME, OCR_FEED_NAME
+        from tasks.kibo_grow.feed import BOX_COLUMNS, BOX_ROWS, OCR_BOX_NAME, OCR_FEED_NAME
         name, house = row.get('kibo') or '', int(row.get('house') or 0)
         index = int(row.get('row') or 0) * 10 + int(row.get('col') or 0)
         if not name or not house or index >= len(BOX_ROWS) * len(BOX_COLUMNS):
@@ -180,12 +190,7 @@ class GrowKibo(GrowCharacter):
             logger.warning(f'Box {house} cell {index} is not {name} (read {species.cn if species else "-"}), '
                            f'TeamSet reads the houses again on its next run')
             return False
-        for _ in self.loop(timeout=20):
-            if self.appear(FEED_CHECK):
-                break
-            if self.appear(KIBO_CHECK) and self.appear_then_click(KIBO_FEED, interval=3):
-                continue
-        self.wait_until_stable(FEED_BUTTON)
+        self.kibo_feed_open()
         species = read(OCR_FEED_NAME)
         if species is None or species.cn != name:
             logger.warning(f'奇波喂食 shows {species.cn if species else "-"}, not {name}')

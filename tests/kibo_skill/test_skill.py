@@ -341,6 +341,8 @@ class TestBatchTime:
         main.now = 1000.
         monkeypatch.setattr('tasks.kibo_skill.skill.time.time', lambda: main.now)
         targets = [SkillProgress(species=500110, read=True)]
+        main.dropped = []
+        monkeypatch.setattr('tasks.kibo_skill.skill.marks_drop', lambda config, species: main.dropped.append(species))
         monkeypatch.setattr('tasks.kibo_skill.skill.choose', lambda record, at_hand: targets)
         for name in ('skill_team_open', 'skill_team_members', 'team_confirm', 'team_squad_activate', 'skill_kibo_set',
                      'ui_goto_main'):
@@ -373,3 +375,5 @@ class TestBatchTime:
         """The scan is done, its batch is not given up for the time the scan took"""
         batches.skill_batches(batches.record, 10, 1000. + 310, '2026-12-24')
         assert batches.casts == 1
+        # Nobody knows any more who of the species on the preset is free
+        assert batches.dropped == [500110]

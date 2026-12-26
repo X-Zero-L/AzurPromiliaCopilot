@@ -9,7 +9,7 @@ from module.turns import Turn
 from tasks.kibo.catch_record import KiboCatchRecord
 from tasks.kibo.collect import (
     EMPTY_RETRY, LOOK_SECONDS, MISSED_RETRY, MISSED_VISITS, CollectStop, collect_blockers, collect_stops,
-    collect_value, stops_for_team)
+    collect_value, collect_yield, stops_for_team)
 from tasks.kibo.farm import WALK_RETRY, FarmState
 from tasks.kibo.keywords import KiboSource, KiboSpecies
 from tasks.kibo.keywords.pack import PACKS
@@ -117,6 +117,15 @@ class TestValue:
         near, far = stop('a', {SMALL: 1.}), stop('b', {HEAVY: 1.})
         assert collect_value(far, {HEAVY}, {SMALL}, 0.3, 60) > collect_value(near, {HEAVY}, {SMALL}, 0.3, 20)
         assert collect_value(near, {HEAVY}, set(), 0.3) == 0
+
+    def test_what_a_stop_brings(self):
+        # 焰灵偶's camp of 12-26 00:16, 14 s of way: met 1.2 times a minute, and she was there for 121 s
+        there, wanted = stop('a', {SMALL: 1.}), ({SMALL}, set(), 0.48, 14)
+        caught, seconds = collect_yield(there, *wanted)
+        assert 60 * collect_value(there, *wanted) == pytest.approx(1.2) and 50 < seconds < 55
+        assert 60 * caught / seconds == pytest.approx(0.22, abs=0.01)
+        # Nothing wanted there: only the way and the look
+        assert collect_yield(there, {HEAVY}, set(), 0.48, 0.) == (0., LOOK_SECONDS)
 
     def test_the_region_that_gains_more(self):
         near, far = stop('a', {SMALL: 1.}), stop('b', {HEAVY: 1.})

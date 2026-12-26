@@ -46,6 +46,7 @@ from tasks.combat import squad_record
 from tasks.base.page import page_main, page_menu, page_team
 from tasks.map.world.world import World
 from tasks.combat.keywords import CharacterKit
+from tasks.kibo.box_record import marks_drop
 from tasks.planner.model import AVATAR
 from tasks.planner.scan import match_non_avatar_kit
 from tasks.tool import team_picker
@@ -1001,6 +1002,7 @@ class TeamSet(World):
             in: 快捷编队
             out: 快捷编队, the kibo list of the slot open
         """
+        marks_drop(self.config, kibo.name)
         for _ in range(2):
             if not self.team_kibo_open(slot) or not self.team_kibo_goto(kibo.house):
                 continue

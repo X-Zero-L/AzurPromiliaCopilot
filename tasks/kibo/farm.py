@@ -653,7 +653,7 @@ def select_next_farm_spot(spots_list, cooldowns, now, blocked=(), current_plane=
     return best, wait
 
 
-def log_plan(pick, value, chance, plane=0, here=None, pace=ON_FOOT):
+def log_plan(pick, value, chance, plane=0, here=None, pace=ON_FOOT, unit='finds'):
     """
     The order of the next spots with its numbers, before the first step: a wrong map or a long walk shows here.
 
@@ -661,6 +661,7 @@ def log_plan(pick, value, chance, plane=0, here=None, pace=ON_FOOT):
         pick (callable): (keys left out, plane, position) -> FarmSpot | None, the next one
         value (callable): (spot, travel seconds) -> expected kibo per second
         chance (callable): spot -> chance of a kibo there
+        unit (str): What `value` counts
     """
     done = set()
     for k in range(PLAN_LINES):
@@ -671,7 +672,7 @@ def log_plan(pick, value, chance, plane=0, here=None, pace=ON_FOOT):
         plane_obj = MapPlane.find(spot.plane)
         logger.info(f'Plan {k + 1}: {plane_obj.cn if plane_obj else spot.plane} {spot.detail} '
                     f'({spot.position[0]:.0f}, {spot.position[1]:.0f}), way {travel:.0f} s with {walk:.0f} s of walk, '
-                    f'chance {chance(spot):.0%}, {value(spot, travel) * 60:.2f} finds a minute')
+                    f'chance {chance(spot):.0%}, {value(spot, travel) * 60:.2f} {unit} a minute')
         done.add(spot.key)
         plane, here = spot.plane, spot.position
 

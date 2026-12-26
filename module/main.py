@@ -549,10 +549,11 @@ class Scheduler(TaskEntryGenerated):
             task (str): The task that ended
             count (list[int] | None): Kibo and places as 奇波盘点 counted them last
         """
-        from tasks.kibo.box_full import KiboBoxFull, kibo_room_kept
+        from tasks.kibo.box_full import KiboBoxFull, kibo_box_seen_part, kibo_room_kept
         box = KiboBoxFull.for_config(self.config)
         if not box.full and not (count and len(count) == 2 and count[0] >= count[1]):
-            kept = kibo_room_kept(self.config)
+            # Not by a count that ended early: the next run counts all houses, then it is sure
+            kept = kibo_room_kept(self.config) and not kibo_box_seen_part(self.config)
             # Once, until there was room again
             if kept != box.kept and (not kept or self.history.tell(
                     'kibo_room_kept', lambda: self._send_explained('need_you', explain('kibo_room_kept')))):

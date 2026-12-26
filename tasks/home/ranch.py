@@ -55,6 +55,7 @@ from tasks.home.base import HomeUI, home_coin_guide
 from tasks.home.keywords import HomeOrder, HomeRanchDrop
 from tasks.home.labour import LABOUR_GRID, OCR_LABOUR_DIALOG, LabourTagOcr, labour_tag_busy, tile_center
 from tasks.home.needs import needs_load
+from tasks.kibo.box_record import marks_drop
 from tasks.kibo.keywords import KiboSpecies
 
 # Days of output a plan counts on
@@ -793,6 +794,7 @@ class HomeRanch(HomeUI):
         if change < 0:
             button = ClickButton((x - 44, top + 3, x - 30, top + 15), name='RANCH_OUT')
         else:
+            marks_drop(self.config)
             button = ClickButton((x - 30, top + 20, x + 30, top + 60), name='RANCH_IN')
         used = self.ranch_pool()[0]
         timer = Timer(3, count=6).start()

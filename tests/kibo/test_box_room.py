@@ -17,8 +17,8 @@ from tasks.home.home import HomeHatchTask
 from tasks.kibo import box_full, catch, collect, collector, farm, kibo
 from tasks.kibo.box import KiboBox
 from tasks.kibo.box_full import (
-    BOX_FULL_DELAY, FILL_HOURS, NUMBER_ROOM, KiboBoxFull, kibo_box_free, kibo_box_is_full, kibo_box_room,
-    kibo_room_kept, kibo_room_special, kibo_room_unknown)
+    BOX_FULL_DELAY, EXACT_DAYS, FILL_HOURS, NUMBER_ROOM, KiboBoxFull, kibo_box_free, kibo_box_is_full,
+    kibo_box_room, kibo_room_kept, kibo_room_special, kibo_room_unknown)
 from tasks.kibo.catch_record import KiboCatchRecord, first_catches
 from tasks.kibo.farm import species_family
 from tasks.kibo.keywords import KiboEgg, KiboSpecies
@@ -150,7 +150,13 @@ class TestCountedAnew:
             return ui.free
 
         monkeypatch.setattr(KiboBox, '__init__', lambda self, config, device=None: None)
+        def least(box, enough):
+            ui.least.append(enough)
+            return ui.free // 30 * 30 if (ui.free or 0) // 30 * 30 >= enough else None
+
+        ui.least = []
         monkeypatch.setattr(KiboBox, 'box_count', count)
+        monkeypatch.setattr(KiboBox, 'box_free_least', least)
         monkeypatch.setattr(KiboBox, 'box_free_look', lambda self: ui.free > 0)
         self.filled(houses, hours=3, free=4)
         return ui
@@ -177,6 +183,74 @@ class TestCountedAnew:
         assert kibo_box_room(look) and not look.pages
         assert kibo_box_room(look, kept=True) and look.pages == ['main']
         assert kibo_room_kept(config) and not kibo_room_unknown(config)
+
+    def test_many_free_places_are_not_counted(self, look, houses, kibo_box_file, config):
+        """JP 12-26: a count of all 20 houses before the eggs took 67-80 s, with places enough"""
+        self.filled(houses, hours=FILL_HOURS + 1, free=140)
+        before = houses.load()
+        look.free = 130
+        assert kibo_box_room(look, kept=True, least=NUMBER_ROOM) and look.least == [NUMBER_ROOM + 30]
+        # So many or more: not written down as the count, and enough for every run
+        assert houses.load() == before and kibo_box_free(config) == 120
+        assert not kibo_room_unknown(config) and not kibo_room_kept(config, NUMBER_ROOM)
+        assert kibo_box_room(look, kept=True, least=NUMBER_ROOM) and len(look.pages) == 1
+        # What came in is taken off, until it tells nothing any more: then they are counted at once
+        KiboBoxFull(kibo_box_file).came_in(99)
+        assert kibo_box_free(config) == 21
+        KiboBoxFull(kibo_box_file).came_in(1)
+        assert kibo_box_free(config) is None and kibo_room_unknown(config)
+        assert not kibo_room_kept(config, NUMBER_ROOM)
+        look.free = 30
+        assert kibo_box_room(look, kept=True, least=NUMBER_ROOM) and len(look.pages) == 2
+        assert KiboBoxFull(kibo_box_file).least == {} and houses.load()['fill']['occupied'] == 570
+
+    def test_one_long_run_after_an_early_end(self, look, houses, kibo_box_file, config):
+        """Nobody counts in the middle of a run: at the last places it stops all the same, the next run counts"""
+        self.filled(houses, hours=FILL_HOURS + 1, free=140)
+        look.free = 60
+        kibo_box_room(look, kept=True)
+        stopped = []
+        for _ in range(60):
+            KiboBoxFull(kibo_box_file).came_in(1)
+            stopped.append((kibo_room_kept(config), kibo_room_special(config)))
+        assert stopped == [(False, False)] * 54 + [(True, False)] * 4 + [(True, True)] * 2
+        look.free = 90
+        assert kibo_box_room(look, kept=True) and len(look.pages) == 2 and not kibo_room_kept(config)
+
+    def test_an_early_end_gets_old_too(self, look, houses, kibo_box_file, config):
+        self.filled(houses, hours=FILL_HOURS + 1, free=140)
+        look.free = 130
+        kibo_box_room(look, kept=True)
+        assert kibo_box_free(config, now=time.time() + FILL_HOURS * 3600 - 60) == 120
+        assert kibo_box_free(config, now=time.time() + FILL_HOURS * 3600 + 60) is None
+        # A whole count after it is the better one
+        self.filled(houses, hours=-0.001, free=7)
+        assert kibo_box_free(config, now=time.time() + 60) == 7
+
+    @pytest.mark.parametrize('days, short', [(None, False), (2, True), (EXACT_DAYS + 1, False)])
+    def test_the_dashboard_gets_a_count_every_week(self, look, houses, config, days, short):
+        houses.save({}) if days is None else self.filled(houses, hours=days * 24, free=140)
+        look.free = 130
+        assert kibo_box_room(look, kept=True) and bool(look.least) == short
+        assert kibo_box_free(config) == (120 if short else 130)
+
+    def test_the_most_a_player_keeps(self, look, houses, config):
+        config.override(SpecialKibo_KeepRoom=60)
+        self.filled(houses, hours=FILL_HOURS + 1, free=140)
+        look.free = 70
+        assert kibo_box_room(look, kept=True) and look.least == [90]
+        assert kibo_box_free(config) == 70 and not kibo_room_kept(config)
+
+    def test_the_way_fails_after_places_were_used_up(self, look, houses, kibo_box_file, config):
+        """Counted at once, but not at every task"""
+        self.filled(houses, hours=FILL_HOURS + 1, free=140)
+        look.free = 60
+        kibo_box_room(look, kept=True)
+        KiboBoxFull(kibo_box_file).came_in(50)
+        look.free = None
+        for _ in range(3):
+            assert kibo_box_room(look, kept=True)
+        assert len(look.pages) == 2
 
     def test_nobody_has_to_count(self, houses, kibo_box_file, config):
         houses.save({})
@@ -518,6 +592,7 @@ class TestTasks:
         houses.save({'fill': {'time': int(time.time() - hours * 3600), 'occupied': 597, 'capacity': 600}})
         counted = []
         monkeypatch.setattr(KiboBox, '__init__', lambda self, config, device=None: None)
+        monkeypatch.setattr(KiboBox, 'box_free_least', lambda self, enough: None)
         monkeypatch.setattr(KiboBox, 'box_count', lambda self: counted.append(True) or 3)
         task = _Task(wanted=({3}, set()))
         task.config.SpecialKibo = SimpleNamespace(KeepRoom=5)
@@ -606,8 +681,9 @@ class TestHatch:
 
 
 def test_the_player_is_told_once(monkeypatch, kibo_box_file):
-    sent, kept_now = [], [False]
+    sent, kept_now, part = [], [False], [False]
     monkeypatch.setattr(box_full, 'kibo_room_kept', lambda config: kept_now[0])
+    monkeypatch.setattr(box_full, 'kibo_box_seen_part', lambda config: part[0])
     main = Scheduler.__new__(Scheduler)
     main.config = None
     main.history = SimpleNamespace(tell=lambda key, send: sent.append(key) or True)
@@ -616,6 +692,13 @@ def test_the_player_is_told_once(monkeypatch, kibo_box_file):
         main._kibo_box_full('KiboCollect', None)
     # Again only after there was room
     assert sent == ['kibo_room_kept'] * 2
+    # Few by a count that ended early: not before all houses are counted
+    kept_now[0] = False
+    main._kibo_box_full('KiboCollect', None)
+    for part[0] in (True, False):
+        kept_now[0] = True
+        main._kibo_box_full('KiboCollect', None)
+        assert len(sent) == 2 + (not part[0])
     # A full house has its own message
     sent.clear()
     KiboBoxFull(kibo_box_file).add()

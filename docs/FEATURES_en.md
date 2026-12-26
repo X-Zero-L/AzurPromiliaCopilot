@@ -273,7 +273,7 @@ APC visits the homestead every few hours ("Run interval", 4 by default) and does
 - With "Cheapest" as the card, a better one is used when the success rate is too low, up to blue.
 - "Card Reserve" of each card is kept. Catching stops when cards run short.
 - With a full kibo box nothing can be caught and no egg hatched: no task throws cards any more, bosses are only beaten, the round of the collecting task ends at once, a special kibo is left where it is, and a message asks you to make room. APC looks again every two hours and goes on once there is room.
-- When the kibo box is nearly full, the last slots are kept for special kibo ("Special Kibo > Free slots kept for special kibo", 5 by default, 0 keeps none): only special kibo, 珍迹 and the first catch of a species go in. The very last slot is only for special kibo and 珍迹: nothing else is caught then, and no hatched egg is taken. From 20 free slots on, what only fills a number stops first: the daily and weekly catch targets, and eggs that cannot hatch a new species. Kibo Box Organizer counts the slots every day; while it is off, a task about to catch kibo or take eggs counts them itself, about once in 30 hours.
+- When the kibo box is nearly full, the last slots are kept for special kibo ("Special Kibo > Free slots kept for special kibo", 5 by default, 0 keeps none): only special kibo, 珍迹 and the first catch of a species go in. The very last slot is only for special kibo and 珍迹: nothing else is caught then, and no hatched egg is taken. From 20 free slots on, what only fills a number stops first: the daily and weekly catch targets, and eggs that cannot hatch a new species. Kibo Box Organizer counts the slots every day; while it is off, a task about to catch kibo or take eggs counts them itself, about once in 30 hours; with many slots free it only looks at the first box and the last ones.
 - Before going to a boss, APC reads on the big map how many fights are left today, so your own kills count too. A boss with none left is skipped for the day. The particle sweep and Field Elites do the same.
 - From a special boss APC retreats at once and tells you. It can also be set to throw cards only.
 
@@ -342,7 +342,7 @@ APC visits the homestead every few hours ("Run interval", 4 by default) and does
 - Does 源脉, factor fruits and factor mutation for your battle kibo by the plan, keeping at least 200,000 尤尼. You can limit it to the kibo of the damage dealer, and set the last 源脉 stage.
 - 源脉 comes after the characters: the 尤尼 their levels, 灵子, gear and 星赐 still need is kept first. A kibo that is about to be replaced gets no 源脉.
 - "Evolve" is off by default because it cannot be undone.
-- Never does potential training, because that uses up the partner kibo.
+- Potential training is off by default: spare ordinary kibo of the same form are the partners, and they are gone afterwards. The species you never release and those the codex or the homestead still need are left alone. It is not open yet, switched on it uses up no kibo.
 
 **Character Affinity**
 - Claims affinity rewards and gives gifts to the characters who like them.

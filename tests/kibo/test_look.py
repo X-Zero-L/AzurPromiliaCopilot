@@ -26,6 +26,8 @@ class Look(Walker):
     # In the middle of the camp, see test_stand.py
     kibo_stand = None
     kibo_stand_here = staticmethod(lambda: None)
+    # Frames of the minimap without a bearing
+    blind = 0
 
     def _kibo_spot_bars(self):
         # View -> screen x of the HP bars there
@@ -38,6 +40,9 @@ class Look(Walker):
         return {500261}
 
     def update(self, image, now=None):
+        if self.blind:
+            self.blind -= 1
+            return SimpleNamespace(camera=None)
         self.camera = image
         self._camera_seen(image, self.device.now if now is None else now)
         return SimpleNamespace(camera=image)
@@ -50,7 +55,7 @@ def far_plates(monkeypatch):
 
 @pytest.fixture
 def look(monkeypatch):
-    def run(at, seed=0, bearing=30., held=False, per_px=.35, bars=None, **kwargs):
+    def run(at, seed=0, bearing=30., held=False, per_px=.35, bars=None, blind=0, **kwargs):
         view = View(monkeypatch, bearing=bearing, seed=seed, noise=1., held=held, per_px=per_px)
         view.joystick.camera_drag = known()
         view.shots = []
@@ -76,7 +81,7 @@ def look(monkeypatch):
         monkeypatch.setattr(kibo, 'catch_plates', plates)
         start = view.now
         ui = Look(view)
-        ui.bars = bars or {}
+        ui.bars, ui.blind = bars or {}, blind
         found = ui.kibo_look(**kwargs)
         view.bar = ui.kibo_bar_bearing
         return (found, view.now - start, view.shots) if bars is None else (found, view.bar, view.shots)
@@ -113,6 +118,22 @@ def test_after_a_catch_ahead_and_one_view_to_each_side(look):
     for at in (0, 30, 60, 102, 318):
         found, _, _ = look(at, pack=True)
         assert abs(angle_diff(found, at)) < 6
+
+
+def test_the_first_view_after_star_link_mode(look, monkeypatch):
+    """Live 12-26 01:06: 焰灵偶 read right ahead of her before the minimap had her place, and the view turned away"""
+    for blind in (1, 3):
+        for pack in (False, True):
+            found, _, shots = look(30, blind=blind, pack=pack)
+            assert abs(angle_diff(found, 30)) < 6 and len(shots) == 1
+        # The bar of another one of the camp ends the look there and then
+        found, bar, shots = look(None, blind=blind, pack=True, bars={1: [640]})
+        assert found is None and len(shots) == 1 and abs(angle_diff(bar, 30)) < 6
+    # No bearing at all, as on a map without its picture: the look goes round as before
+    assert len(look(None, blind=99)[2]) >= 5
+    # Each frame searches the whole map for her: no second one with a kibo beside her
+    monkeypatch.setattr(kibo, 'KIBO_BEARING_SECONDS', 0)
+    assert len(look(30, blind=1)[2]) > 1
 
 
 def test_the_look_after_a_catch_ends_at_an_hp_bar(look):

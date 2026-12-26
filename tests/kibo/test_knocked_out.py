@@ -76,6 +76,12 @@ class Hud:
     def is_kibo_box_full_toast(self):
         return False
 
+    def aim_frame(self, what):
+        """There is no picture"""
+
+    def aim_frames_save(self, result, boss=False):
+        """And no file"""
+
 
 class Player(Hud, KiboCatchUI):
     config = None

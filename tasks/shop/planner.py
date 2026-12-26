@@ -68,8 +68,8 @@ ITEM_TYPE_CLASS = {
     424: 'runes',  # 星赐 永耀之星辰
     605: 'gear',  # 装备材料 织造图谱
     320: 'kibo', 321: 'kibo', 322: 'kibo', 330: 'kibo', 503: 'kibo',  # potential fruit, 源脉, factor, 回响
-    # 潜能训练补给: APC never trains (a training releases the partner), the player does. Weekly in 危机讨伐, so it is in
-    # the default there; elsewhere with the class in the filter or a number of trainings in KiboPlanner
+    # 潜能训练补给: weekly in 危机讨伐, so it is in the default there; elsewhere with the class in the filter or a
+    # number of trainings in KiboPlanner
     411: 'training',
     401: 'materials',  # 灵粹
     400: 'exp', 402: 'exp',  # 星脉结晶, 星语果

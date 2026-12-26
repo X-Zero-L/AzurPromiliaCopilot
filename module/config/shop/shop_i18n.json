@@ -84,7 +84,7 @@
           "books": "书籍",
           "currency": "尤尼",
           "home": "家园材料（只买家园缺的：建材、月麻、食材）",
-          "training": "潜能训练补给（危机讨伐每周限购，留给你自己做潜能训练）"
+          "training": "潜能训练补给（危机讨伐每周限购）"
         }
       },
       "en-US": {
@@ -107,7 +107,7 @@
           "books": "Books",
           "currency": "Uni",
           "home": "Homestead materials (only what the homestead lacks)",
-          "training": "Potential training supplies (weekly at 危机讨伐, for the trainings you do yourself)"
+          "training": "Potential training supplies (weekly at 危机讨伐)"
         }
       },
       "ja-JP": {
@@ -130,7 +130,7 @@
           "books": "書籍",
           "currency": "ユニ",
           "home": "農園素材（農園に足りない分のみ：建材・月光麻・食材）",
-          "training": "潜在能力訓練の補給（危機討伐で週間限定・ご自身の訓練用）"
+          "training": "潜在能力訓練の補給（危機討伐で週間限定）"
         }
       }
     },
@@ -190,7 +190,7 @@
           "books": "书籍",
           "currency": "尤尼",
           "home": "家园材料（只买家园缺的：建材、月麻、食材）",
-          "training": "潜能训练补给（危机讨伐每周限购，留给你自己做潜能训练）"
+          "training": "潜能训练补给（危机讨伐每周限购）"
         }
       },
       "en-US": {
@@ -213,7 +213,7 @@
           "books": "Books",
           "currency": "Uni",
           "home": "Homestead materials (only what the homestead lacks)",
-          "training": "Potential training supplies (weekly at 危机讨伐, for the trainings you do yourself)"
+          "training": "Potential training supplies (weekly at 危机讨伐)"
         }
       },
       "ja-JP": {
@@ -236,7 +236,7 @@
           "books": "書籍",
           "currency": "ユニ",
           "home": "農園素材（農園に足りない分のみ：建材・月光麻・食材）",
-          "training": "潜在能力訓練の補給（危機討伐で週間限定・ご自身の訓練用）"
+          "training": "潜在能力訓練の補給（危機討伐で週間限定）"
         }
       }
     },
@@ -352,7 +352,7 @@
           "books": "书籍",
           "currency": "尤尼",
           "home": "家园材料（只买家园缺的：建材、月麻、食材）",
-          "training": "潜能训练补给（危机讨伐每周限购，留给你自己做潜能训练）"
+          "training": "潜能训练补给（危机讨伐每周限购）"
         }
       },
       "en-US": {
@@ -375,7 +375,7 @@
           "books": "Books",
           "currency": "Uni",
           "home": "Homestead materials (only what the homestead lacks)",
-          "training": "Potential training supplies (weekly at 危机讨伐, for the trainings you do yourself)"
+          "training": "Potential training supplies (weekly at 危机讨伐)"
         }
       },
       "ja-JP": {
@@ -398,7 +398,7 @@
           "books": "書籍",
           "currency": "ユニ",
           "home": "農園素材（農園に足りない分のみ：建材・月光麻・食材）",
-          "training": "潜在能力訓練の補給（危機討伐で週間限定・ご自身の訓練用）"
+          "training": "潜在能力訓練の補給（危機討伐で週間限定）"
         }
       }
     },
@@ -458,7 +458,7 @@
           "books": "书籍",
           "currency": "尤尼",
           "home": "家园材料（只买家园缺的：建材、月麻、食材）",
-          "training": "潜能训练补给（危机讨伐每周限购，留给你自己做潜能训练）"
+          "training": "潜能训练补给（危机讨伐每周限购）"
         }
       },
       "en-US": {
@@ -481,7 +481,7 @@
           "books": "Books",
           "currency": "Uni",
           "home": "Homestead materials (only what the homestead lacks)",
-          "training": "Potential training supplies (weekly at 危机讨伐, for the trainings you do yourself)"
+          "training": "Potential training supplies (weekly at 危机讨伐)"
         }
       },
       "ja-JP": {
@@ -504,7 +504,7 @@
           "books": "書籍",
           "currency": "ユニ",
           "home": "農園素材（農園に足りない分のみ：建材・月光麻・食材）",
-          "training": "潜在能力訓練の補給（危機討伐で週間限定・ご自身の訓練用）"
+          "training": "潜在能力訓練の補給（危機討伐で週間限定）"
         }
       }
     },
@@ -736,7 +736,7 @@
           "books": "书籍",
           "currency": "尤尼",
           "home": "家园材料（只买家园缺的：建材、月麻、食材）",
-          "training": "潜能训练补给（危机讨伐每周限购，留给你自己做潜能训练）"
+          "training": "潜能训练补给（危机讨伐每周限购）"
         }
       },
       "en-US": {
@@ -759,7 +759,7 @@
           "books": "Books",
           "currency": "Uni",
           "home": "Homestead materials (only what the homestead lacks)",
-          "training": "Potential training supplies (weekly at 危机讨伐, for the trainings you do yourself)"
+          "training": "Potential training supplies (weekly at 危机讨伐)"
         }
       },
       "ja-JP": {
@@ -782,7 +782,7 @@
           "books": "書籍",
           "currency": "ユニ",
           "home": "農園素材（農園に足りない分のみ：建材・月光麻・食材）",
-          "training": "潜在能力訓練の補給（危機討伐で週間限定・ご自身の訓練用）"
+          "training": "潜在能力訓練の補給（危機討伐で週間限定）"
         }
       }
     }
@@ -865,7 +865,7 @@
           "books": "书籍",
           "currency": "尤尼",
           "home": "家园材料（只买家园缺的：建材、月麻、食材）",
-          "training": "潜能训练补给（危机讨伐每周限购，留给你自己做潜能训练）"
+          "training": "潜能训练补给（危机讨伐每周限购）"
         }
       },
       "en-US": {
@@ -888,7 +888,7 @@
           "books": "Books",
           "currency": "Uni",
           "home": "Homestead materials (only what the homestead lacks)",
-          "training": "Potential training supplies (weekly at 危机讨伐, for the trainings you do yourself)"
+          "training": "Potential training supplies (weekly at 危机讨伐)"
         }
       },
       "ja-JP": {
@@ -911,7 +911,7 @@
           "books": "書籍",
           "currency": "ユニ",
           "home": "農園素材（農園に足りない分のみ：建材・月光麻・食材）",
-          "training": "潜在能力訓練の補給（危機討伐で週間限定・ご自身の訓練用）"
+          "training": "潜在能力訓練の補給（危機討伐で週間限定）"
         }
       }
     },
@@ -980,7 +980,7 @@
           "books": "书籍",
           "currency": "尤尼",
           "home": "家园材料（只买家园缺的：建材、月麻、食材）",
-          "training": "潜能训练补给（危机讨伐每周限购，留给你自己做潜能训练）"
+          "training": "潜能训练补给（危机讨伐每周限购）"
         }
       },
       "en-US": {
@@ -1003,7 +1003,7 @@
           "books": "Books",
           "currency": "Uni",
           "home": "Homestead materials (only what the homestead lacks)",
-          "training": "Potential training supplies (weekly at 危机讨伐, for the trainings you do yourself)"
+          "training": "Potential training supplies (weekly at 危机讨伐)"
         }
       },
       "ja-JP": {
@@ -1026,7 +1026,7 @@
           "books": "書籍",
           "currency": "ユニ",
           "home": "農園素材（農園に足りない分のみ：建材・月光麻・食材）",
-          "training": "潜在能力訓練の補給（危機討伐で週間限定・ご自身の訓練用）"
+          "training": "潜在能力訓練の補給（危機討伐で週間限定）"
         }
       }
     },

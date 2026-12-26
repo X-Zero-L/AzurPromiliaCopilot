@@ -189,7 +189,7 @@ def test_names_in_the_game_language():
     # The JP client writes the kibo and factor names in JP (勇敢・普通), a label keeps its kana
     from module.base.lang import set_game_lang
     from tasks.kibo.keywords import KiboDna, KiboSpecies
-    from tasks.kibo_grow.grow import cjk
+    from tasks.kibo_grow.feed import cjk
     from tasks.kibo_grow.plan import dna_by_name, fruit_dna, species_by_name
     dna = next(d for d in KiboDna.instances.values() if d.cn == '勇敢·普通')
     species = next(s for s in KiboSpecies.instances.values() if s.jp and s.jp != s.cn and len(s.jp) >= 3)

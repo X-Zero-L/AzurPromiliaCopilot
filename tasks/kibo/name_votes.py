@@ -54,6 +54,10 @@ LEVEL_READ = re.compile(r'Lv\.?\s*\d+\s*')
 # As SURE, for the large type of a showcase or a notice. 972 lines with the names of both games, drawn with the fonts of
 # the game and blurred: the best was right on all of them, for the 91 whose text was no name by 4.5 and more
 SURE_LARGE = 3.
+# As FIT, for the same: they fitted by -5 and more unless blurred beyond reading. Of a kibo APC does not know yet the
+# best other name fits by -8.3 and less, but for four of 124: 夜蝠 in a 小夜蝠 (-5), 浮蝶 in a 小浮蝶, クックル for a
+# クック, チョフコ for a チョノコ (-7)
+FIT_LARGE = -8.
 
 
 def split_tag(name):
@@ -145,7 +149,7 @@ def name_by_picture(line, text, lang):
     name, tag = np.unravel_index(np.argmax(fits), fits.shape)
     fit, before = fits[name, tag], ahead(fits.max(axis=1), name)
     logger.info(f'No name in {text!r}: {TAGS[lang][tag]}{names[name]} fits {fit:.1f}, {before:.1f} before the next')
-    if fit < FIT or before < SURE_LARGE or ahead(fits[name], tag) < SURE_TAG:
+    if fit < FIT_LARGE or before < SURE_LARGE or ahead(fits[name], tag) < SURE_TAG:
         return ''
     return TAGS[lang][tag] + names[name]
 

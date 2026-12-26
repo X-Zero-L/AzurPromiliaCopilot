@@ -12,8 +12,8 @@ Game facts this follows (live 12-18, client 35102512):
 - 进化 is the badge of the portrait, its dialog says 奇波成长不可逆转; species with evoItems need the item. Off by
   default and done last: 潜能训练 takes a partner of the same form, so players train before they evolve. 源脉 (the
   same track for the whole family) and factors do not depend on the form.
-- 潜能训练 releases its partner kibo (陪练奇波将被放生): never done. Potential rises by the potential fruits
-  (波力果 ... 灵晶果) fed like experience.
+- 潜能训练 releases its partner kibo (陪练奇波将被放生): off by default, see train.py. Potential also rises by the
+  potential fruits (波力果 ... 灵晶果) fed like experience.
 - 因子果实 gives the factor its description names (好胜之果 is 好胜·普通 or 好胜·优良, same name): fed only when it is
   a factor the plan or the species recommends and the kibo has a free slot (8 at most, no replacing).
 - 因子突变 spends a charge of the kibo (x2 on the button) without a confirm: below 8 factors it adds a random factor.

@@ -11,9 +11,10 @@ from assets.kibo_grow.asset import (
 from module.config.config import Config
 from tasks.kibo_grow import grow
 from tasks.kibo.box_inspector import KiboBoxInspector
+from tasks.kibo_grow.feed import OCR_BOX_NAME, OCR_TIP_COUNT, OCR_TIP_NAME, cjk
 from tasks.kibo_grow.grow import (
-    OCR_BOX_NAME, OCR_MUTATION_CHARGES, OCR_MUTATION_FACTOR, OCR_MUTATION_NEW, OCR_MUTATION_OLD,
-    OCR_POPUP_TEXT, OCR_TIP_COUNT, OCR_TIP_NAME, OCR_VEIN_STAGE, KiboGrow, cjk)
+    OCR_MUTATION_CHARGES, OCR_MUTATION_FACTOR, OCR_MUTATION_NEW, OCR_MUTATION_OLD, OCR_POPUP_TEXT, OCR_VEIN_STAGE,
+    KiboGrow)
 from tasks.kibo_grow.plan import GrowLog, GrowTarget, MutationStop, dna_by_name, species_by_name, vein_track
 from tasks.planner.model import UNI, Need, Plan
 from tests.sim import SimDevice, shows

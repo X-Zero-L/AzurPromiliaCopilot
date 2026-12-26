@@ -139,6 +139,17 @@ class TestInventory:
         main.run()
         assert len(main.device.reads) == reads, 'no house is due'
 
+    @pytest.mark.parametrize('wanted, is_open', [(True, True), (True, False), (False, True)])
+    def test_training_comes_after_the_look(self, make, monkeypatch, wanted, is_open):
+        """KiboGrow waited for the look of today, only while 潜能训练 is on and open"""
+        main, called = make({1: row(2)}), []
+        monkeypatch.setattr(box_module, 'training_open', lambda config: is_open)
+        monkeypatch.setattr(main.config, 'cross_get', lambda task, group, arg, default=None: (
+            wanted if arg == 'Training' else default))
+        monkeypatch.setattr(main.config, 'task_call', lambda task, force_call: called.append((task, force_call)))
+        main.run()
+        assert called == [('KiboGrow', False)] * (wanted and is_open)
+
     def test_a_known_score_is_not_read_again(self, make):
         main = make({1: row(3)})
         main.run()
@@ -800,6 +811,21 @@ def test_another_house_on_screen_is_not_recorded(clock, monkeypatch, tmp_path):
     assert not main.box_house_look(2, record, False) and 2 not in record.houses
 
 
+@pytest.mark.parametrize('wanted, is_open, training', [
+    (False, True, False), (True, False, False), (True, True, True)])
+def test_partners_stay_unlocked_only_for_a_training(clock, monkeypatch, tmp_path, wanted, is_open, training):
+    """As long as 潜能训练 is not open its setting changes nothing: training partners get their lock"""
+    asked = []
+    monkeypatch.setattr('tasks.kibo.box.worth_locking', lambda kibo, context, on: asked.append(on) or ())
+    monkeypatch.setattr('tasks.kibo.box.training_open', lambda config: is_open)
+    main = Box(config=Config('template'), device=HouseSim(clock, {1: {(0, 0): [plain()]}}, monkeypatch))
+    monkeypatch.setattr(main.config, 'cross_get', lambda task, group, arg, default: (
+        wanted if arg == 'Training' else default))
+    main.device.screenshot()
+    record = BoxRecord(ConfigFile('apc', 'kibo_box', folder=str(tmp_path)))
+    assert main.box_house_look(1, record, True) and asked == [training]
+
+
 @pytest.mark.parametrize('boxes', [20, 80])
 def test_the_number_of_boxes_is_seen_not_assumed(boxes, monkeypatch):
     main = object.__new__(KiboBoxInspector)
@@ -856,9 +882,9 @@ class SlowHouses(SimDevice):
 
 class TestTurning:
     @staticmethod
-    def make(clock, monkeypatch, **kwargs):
+    def make(clock, monkeypatch, task=KiboBoxInspector, **kwargs):
         device = SlowHouses(clock, monkeypatch, **kwargs)
-        main = KiboBoxInspector(Config('template'), device=device)
+        main = task(Config('template'), device=device)
         main.box_index = lambda: device.box
         device.screenshot()
         return main, device
@@ -952,6 +978,45 @@ class TestTurning:
         device.count = lambda box: 30
         main.box_index = lambda: None if device.box == unread else device.box
         assert main.box_free_look() is full
+
+    @pytest.mark.parametrize('counts, enough, free, houses', [
+        # The last two are empty; the first one is looked at on the way
+        ({19: 0, 20: 0}, 50, 60, [1, 20, 19]), ({1: 28, 19: 12, 20: 0}, 50, 50, [1, 20, 19]),
+        ({17: 14, 18: 3, 19: 0, 20: 0}, 90, 103, [1, 20, 19, 18, 17]),
+        # Places here and there: counted
+        ({19: 20, 20: 0}, 50, None, [1, 20, 19]), ({20: 16}, 50, None, [1, 20]), ({3: 0, 4: 0}, 50, None, [1, 20]),
+        # The first house with room of its own
+        ({1: 0, 20: 0}, 50, 60, [1, 20]), (dict.fromkeys(range(1, 21), 14), 400, None, [1, *range(20, 1, -1)])])
+    def test_the_last_ones_tell_that_many_are_free(self, clock, monkeypatch, counts, enough, free, houses):
+        main, device = self.make(clock, monkeypatch, KiboBox, lag=1.)
+        device.count = lambda box: counts.get(box, 30)
+        monkeypatch.setattr(BoxRecord, 'for_config', classmethod(lambda cls, config: cls(MemoryFile())))
+        seen, slots = [], main.box_slots_still
+        main.box_slots_still = lambda: seen.append(device.box) or slots()
+        assert main.box_free_least(enough) == free and seen == houses
+        # The count that follows starts there
+        assert free or device.box == 1
+
+    @pytest.mark.parametrize('case', ['unread', 'fewer than known', 'unsteady', 'no way round'])
+    def test_an_early_end_needs_sure_houses(self, clock, monkeypatch, case):
+        main, device = self.make(clock, monkeypatch, KiboBox, lag=1., round=case != 'no way round')
+        device.count = lambda box: 0 if box > 15 else 30
+        file = MemoryFile()
+        if case == 'fewer than known':
+            kibo = {'house': 20, 'row': 0, 'col': 0, 'species_id': 500001}
+            file.save({'houses': {'20': {'time': 1, 'kibo': [kibo]}}})
+        monkeypatch.setattr(BoxRecord, 'for_config', classmethod(lambda cls, config: cls(file)))
+        if case == 'unread':
+            main.box_index = lambda: None if device.box == 20 else device.box
+        if case == 'unsteady':
+            slots = main.box_slots_still
+
+            def still():
+                out = slots()
+                main.slots_steady = device.box != 20
+                return out
+            main.box_slots_still = still
+        assert main.box_free_least(50) is None
 
     def test_a_box_turned_over_is_counted_after_all(self, clock, monkeypatch):
         main, device = self.make(clock, monkeypatch, lag=1.)

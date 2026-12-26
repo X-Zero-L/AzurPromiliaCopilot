@@ -140,11 +140,14 @@ class PlanCharacter4(a.DashboardPlanner):
 
 
 LITERAL_KiboGrow_Members = t.Literal['team', 'carry']
+LITERAL_KiboGrow_TrainingGrade = t.Literal['B', 'A']
 
 
 class KiboGrow(a.GroupBase):
     Members: LITERAL_KiboGrow_Members = 'team'
     Evolve: bool = False
+    Training: bool = False
+    TrainingGrade: LITERAL_KiboGrow_TrainingGrade = 'A'
     Vein: bool = True
     VeinStage: e.Annotated[int, m.Meta(ge=1, le=5)] = 5
     FactorFruit: bool = True

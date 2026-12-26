@@ -23,12 +23,13 @@ index 7a492cb..8f395d3 100644
      """
      mod_root = str(mod.entry.root)
      api_path = os.path.join(mod_root, 'module', 'gui', 'api.py')
-@@ -120,6 +121,9 @@ def _mount_mod_api(app, mod):
+@@ -120,6 +121,10 @@ def _mount_mod_api(app, mod):
          if callable(get_routers):
              for router in get_routers():
                  app.add_router(f'/api/mod/{mod.name}', router)
 +        settings_view = getattr(mod_api, 'settings_view', None)
 +        if callable(settings_view):
++            from alasio.config.entry.loader import MOD_LOADER
 +            MOD_LOADER.dict_view_filter[mod.name] = settings_view
          shutdown_fn = getattr(mod_api, 'shutdown', None)
          if callable(shutdown_fn) and shutdown_fn not in _MOD_API_SHUTDOWN_HOOKS:

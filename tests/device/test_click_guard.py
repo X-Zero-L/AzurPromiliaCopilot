@@ -425,7 +425,7 @@ class TestHouses:
 
     @pytest.mark.parametrize('lag', [0., 2.5])
     def test_queue(self, grow, monkeypatch, lag):
-        from tasks.kibo_grow import grow as module
+        from tasks.kibo_grow import feed as module
         grow.lag = lag
         monkeypatch.setattr(module.OCR_BOX_NAME, 'ocr_single_line', lambda image: '')
         assert not grow.kibo_queue_enter({'kibo': '乐乐蛙', 'house': 18, 'row': 0, 'col': 0})
@@ -900,6 +900,8 @@ class TestHome:
         monkeypatch.setattr(home, 'building_layout', lambda: SimpleNamespace(save=lambda: None))
         monkeypatch.setattr(home, 'building_view_scan', lambda **_: ([], []))
         monkeypatch.setattr(module.BUILDING_LIST_DRAG, 'offset', None)
+        # Nothing covers the list
+        home.screen.add('BUILDING_CHECK')
         for _ in range(MANY):
             assert home.building_find(SimpleNamespace(cn='烹饪锅')) is None
 

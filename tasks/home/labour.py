@@ -35,6 +35,7 @@ from tasks.base.page import page_home_building, page_home_labour
 from tasks.home.base import home_coin_guide
 from tasks.home.building import HomeBuildingList
 from tasks.home.keywords import HomeBuilding, HomeLaborType
+from tasks.kibo.box_record import marks_drop
 
 # The work types in the order of the NUM column of the page and of the filter popup
 WORK_TYPES = (1, 2, 3, 4, 5, 6, 7, 9, 11)
@@ -422,6 +423,7 @@ class HomeLabour(HomeBuildingList):
             # the minus at the top left of a pooled kibo, where LABOUR_ASSIGNED is found
             button = ClickButton((x - 44, top + 3, x - 30, top + 15), name=f'LABOUR_OUT_{row}_{column}')
         else:
+            marks_drop(self.config)
             button = ClickButton((x - 30, top + 20, x + 30, top + 60), name=f'LABOUR_TILE_{row}_{column}')
         used = self.labour_pool()[0]
         timer = Timer(3, count=6).start()

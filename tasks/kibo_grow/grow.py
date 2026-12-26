@@ -9,7 +9,8 @@ TeamKibo, and on 奇波小屋 for 因子突变:
    level) or a press the game refuses (源脉果, 回响 short) ends it. Not for a kibo that TeamSet is about to replace.
 3. 因子果实 of a planned or recommended factor the kibo does not hold as good, into a free slot.
 4. 因子突变 charges, while the plan's target factor is missing and up to the run's budget.
-Levels are Grow's (TeamKibo), 潜能训练 is never done (it releases its partner kibo).
+潜能训练 (tasks/kibo_grow/train_page.py, off by default: it uses partner kibo up) comes before 进化, for the kibo in
+TeamSet's leveling queue as well. Levels are Grow's (TeamKibo).
 
 Follows Grow (tasks/grow/grow.py): one state loop per screen, the plan decides in tasks/kibo_grow/plan.py.
 """
@@ -28,28 +29,31 @@ from assets.grow.character.asset import DETAIL_TAB_ON
 from assets.grow.kibo.asset import FEED_BUTTON, FEED_CHECK, KIBO_CHECK, KIBO_DETAIL, TEAM_CHECK
 from assets.grow.kibo.asset import FEED_CONFIRM, FRUIT_CHECK
 from assets.kibo_grow.asset import (
-    EVOLVE_CHECK, FACTOR_DETAIL, FACTOR_FRUIT, FACTOR_NEW, ITEM_TIP, MUTATION_APPLY, MUTATION_BUTTON, MUTATION_KEEP,
+    EVOLVE_CHECK, FACTOR_DETAIL, FACTOR_FRUIT, FACTOR_NEW, MUTATION_APPLY, MUTATION_BUTTON, MUTATION_KEEP,
     MUTATION_REPLACE, MUTATION_RESULT, VEIN_BREAK, VEIN_INFUSE, VEIN_LEVEL, VEIN_STAGE, VEIN_TAB_ON)
 from module.base.button import ClickButton
-from module.base.words import has_any_word, variants
+from module.base.words import has_any_word
 from module.config.config_file import ConfigFile
 from module.ocr.ocr import Digit, Ocr, TotalCounter
 from tasks.base.page import page_kibo
 from tasks.grow.character import POPUP_BLANK
-from tasks.grow.kibo import KIBO_SPRITE, OCR_FEED_LEVEL, GrowKibo
+from tasks.grow.kibo import KIBO_SPRITE
+from tasks.kibo.box_record import BoxRecord
+from tasks.kibo.keywords import KiboSpecies
 from tasks.kibo_planner.model import kibo_plan_load
 from tasks.planner.model import UNI, plan_load, plan_unsure, uni_ahead
 from tasks.planner.scan import PlannerScan
 
+from .feed import cjk
 from .plan import (
     FACTOR_SLOTS, STAGES, GrowLog, GrowTarget, MutationStop, VeinBudget, dna_by_name, factor_fruit_wanted, fruit_dna,
     mutation_keep, evolve_items as evolve_items_of, evolve_next,
-    grow_targets, kibo_replaced, species_by_name,
+    grow_targets, kibo_replaced,
     target_of, vein_cost, vein_presses, vein_target, vein_track, vein_unlock_level)
+from .train import training_open
+from .train_page import KiboTrain
 
-# 奇波喂食: name and score of the kibo, its evolution badge on the portrait
-OCR_FEED_NAME = Ocr((898, 104, 1030, 136), name='OCR_FEED_NAME')
-OCR_FEED_SCORE = Digit((942, 142, 1002, 164), name='OCR_FEED_SCORE')
+# 奇波喂食: the evolution badge on the portrait
 EVOLVE_BADGE = ClickButton((1212, 158, 1246, 194), name='EVOLVE_BADGE')
 # 奇波喂食: the factor chips under the radar open 因子详情, every factor in 2 columns. The popup moves with its rows
 # (title y 248 / 349 / 436 for 4 / 3 / 2 rows), each row's names 52 + 101 * row below the title. The chips themselves
@@ -74,19 +78,10 @@ VEIN_PETALS = ((1040, 157), (1096, 241), (1048, 329), (953, 303), (948, 196))
 VEIN_PETAL_DONE = 230
 # 源脉: the panel of what the next press gives (stats of a 注能, skills of a 源脉蜕变)
 VEIN_PANEL = (790, 405, 1240, 545)
-# Item tip: 拥有数量 and its title (尤尼)
-OCR_TIP_COUNT = Digit((164, 207, 320, 229), name='OCR_TIP_COUNT')
-OCR_TIP_NAME = Ocr((524, 212, 760, 246), name='OCR_TIP_NAME')
-TIP_CLOSE = ClickButton((1138, 186, 1174, 222), name='TIP_CLOSE')
 # 编队 of a kibo: its box, "05奇波小屋5号"
 OCR_TEAM_BOX = Ocr((190, 520, 340, 552), name='OCR_TEAM_BOX')
-# 奇波小屋: the selected kibo's name and 因子突变 charges (x2)
-OCR_BOX_NAME = Ocr((840, 102, 1010, 128), name='OCR_BOX_NAME')
+# 奇波小屋: 因子突变 charges of the selected kibo (x2)
 OCR_MUTATION_CHARGES = Digit((898, 657, 930, 680), name='OCR_MUTATION_CHARGES')
-# Box grid 6 x 5, the score under each kibo
-BOX_COLUMNS = tuple(125 + round(104.4 * i) for i in range(6))
-BOX_ROWS = tuple(154 + round(110.75 * i) for i in range(5))
-BOX_SCORES = tuple(Digit((x - 12, y - 11, x + 38, y + 11), name='OCR_BOX_SCORE') for y in BOX_ROWS for x in BOX_COLUMNS)
 # 因子突变 result: the factor it added; a full kibo's roll: the old factor above, the new one below
 OCR_MUTATION_FACTOR = Ocr((452, 364, 870, 394), name='OCR_MUTATION_FACTOR')
 OCR_MUTATION_OLD = Ocr((445, 248, 700, 276), name='OCR_MUTATION_OLD')
@@ -95,14 +90,6 @@ OCR_MUTATION_NEW = Ocr((445, 428, 700, 456), name='OCR_MUTATION_NEW')
 PLAN_DAYS = 3
 # The text of a 提示 dialog, read only once the dialog is there, to confirm only the dialog expected
 OCR_POPUP_TEXT = Ocr((300, 338, 980, 374), name='OCR_POPUP_TEXT')
-
-
-def cjk(text):
-    """Text of a label without the icons OCR reads around it: CJK, the kana of a JP name and the dot of 好胜·优良."""
-    for dot in '.・-—一':
-        if dot != '一':
-            text = (text or '').replace(dot, '·')
-    return ''.join(c for c in (text or '') if '一' <= c <= '鿿' or '぀' <= c <= 'ヿ' or c == '·')
 
 
 def panel_changed(before, after, pixels=100):
@@ -121,7 +108,7 @@ def leading_number(text):
     return int(found.group(1)) if found else 0
 
 
-class KiboGrow(GrowKibo, PlannerScan):
+class KiboGrow(KiboTrain, PlannerScan):
     """
     Pages:
         in: Any
@@ -129,6 +116,8 @@ class KiboGrow(GrowKibo, PlannerScan):
     """
 
     plan = None
+    # If this run trains
+    training = False
 
     @property
     def record(self):
@@ -137,36 +126,6 @@ class KiboGrow(GrowKibo, PlannerScan):
     """
     Reading 奇波喂食
     """
-
-    def feed_kibo_read(self):
-        """
-        Returns:
-            tuple[KiboSpecies | None, int, int]: The kibo (species by its name), level, score
-
-        Pages:
-            in: 奇波喂食
-        """
-        last, stable = None, Timer(0.6, count=2).start()
-        species, level, score = None, 0, 0
-        for _ in self.loop(timeout=8):
-            species, level, score = now = self.feed_kibo_parse()
-            if now != last:
-                last = now
-                stable.reset()
-                continue
-            if species is not None and stable.reached():
-                break
-        logger.attr('Kibo', f'{species.cn if species else None} Lv{level} score {score}')
-        return species, level, score
-
-    def feed_kibo_parse(self):
-        """
-        Returns:
-            tuple[KiboSpecies | None, int, int]: The kibo on the current screenshot, level, score
-        """
-        image = self.device.image
-        species = species_by_name(cjk(OCR_FEED_NAME.ocr_single_line(image)))
-        return species, OCR_FEED_LEVEL.ocr_single_line(image), OCR_FEED_SCORE.ocr_single_line(image)
 
     def factors_parse(self):
         """
@@ -365,42 +324,6 @@ class KiboGrow(GrowKibo, PlannerScan):
     源脉 (星魂)
     """
 
-    def tip_parse(self, name):
-        """
-        Returns:
-            int: Owned count of the item tip on the current screenshot, 0 if it is not `name` or not read
-        """
-        image = self.device.image
-        if cjk(OCR_TIP_NAME.ocr_single_line(image)) not in variants(name):
-            return 0
-        return OCR_TIP_COUNT.ocr_single_line(image)
-
-    def tip_count(self, button, name):
-        """
-        Owned count of the material behind `button`, from its item tip, if the tip is `name`.
-
-        Returns:
-            int: 0 if it is another item or not read
-        """
-        count, looks, done = 0, [], False
-        # A tap between two icons opens nothing
-        for _ in self.loop(timeout=6):
-            if self.appear(ITEM_TIP):
-                if not done:
-                    looks.append(self.tip_parse(name))
-                    # The tip fades in: what two looks in a row say
-                    if looks[-2:] == [looks[-1]] * 2:
-                        count = looks[-1]
-                    elif len(looks) < 6:
-                        continue
-                    done = True
-                self.click_interval(TIP_CLOSE, interval=2)
-                continue
-            if done:
-                break
-            self.click_interval(button, interval=3)
-        return count
-
     def uni_read(self):
         """
         尤尼 owned, from the tip of the 尤尼 among the materials of 源脉.
@@ -598,26 +521,6 @@ class KiboGrow(GrowKibo, PlannerScan):
     """
     因子突变 on 奇波小屋
     """
-
-    def box_select(self, species, score):
-        """
-        Select the kibo of `score` (its score under the sprite) in the box on show and check its name.
-
-        Returns:
-            bool: If selected
-        """
-        image = self.device.image
-        for index, ocr in enumerate(BOX_SCORES):
-            if ocr.ocr_single_line(image) != score:
-                continue
-            x, y = BOX_COLUMNS[index % 6], BOX_ROWS[index // 6] - 40
-            button = ClickButton((x - 30, y - 30, x + 30, y + 30), name=f'BOX_CELL_{index}')
-            for _ in self.loop(timeout=10):
-                if species_by_name(cjk(OCR_BOX_NAME.ocr_single_line(self.device.image))) == species:
-                    return True
-                self.click_interval(button, interval=2)
-        logger.warning(f'No kibo of score {score} in the box')
-        return False
 
     def popup_confirm_if(self, *words):
         """
@@ -845,6 +748,8 @@ class KiboGrow(GrowKibo, PlannerScan):
         if self.config.KiboGrow.Vein:
             self.vein_grow(target, species, log)
             self.tab_set(vein=False)
+        if self.training and not self.train_kibo(species, score, box, log):
+            return log
         # Last of this page: a training partner must be of the same form, an evolved kibo has lost the common ones of
         # its first form for good. 源脉 and factors are the same before and after
         if self.config.KiboGrow.Evolve:
@@ -864,8 +769,63 @@ class KiboGrow(GrowKibo, PlannerScan):
             logger.info(f'[{log.kibo}] {line}')
         return log
 
+    def training_on(self) -> bool:
+        if not self.config.KiboGrow.Training:
+            return False
+        if training_open(self.config):
+            return True
+        logger.warning('潜能训练还没有开放：设置已经打开，但这个版本还不会用掉任何奇波')
+        return False
+
+    def train_waits(self) -> bool:
+        """
+        If KiboBox is still to run: a partner needs its look of today at who carries a kibo and who works, and the
+        shorter ago that was, the less the player can have changed by hand. KiboBox calls this task when it is done
+        """
+        if self.config.single_task:
+            return False
+        pending, _ = self.config.get_task_schedule()
+        return any(task.TaskName == 'KiboBox' for task in pending)
+
+    def train_queue(self):
+        """
+        潜能训练 of the kibo TeamSet has in its leveling queue, after those that are carried already.
+
+        Returns:
+            list[GrowLog]:
+
+        Pages:
+            in: Any
+            out: page_kibo or 奇波喂食
+        """
+        if self.config.KiboGrow.Members == 'carry' or not self.config.cross_get('Grow', 'Grow', 'QueueKibo', True):
+            return []
+        logs, box = [], BoxRecord.for_config(self.config).kibo
+        for row in ConfigFile(self.config, 'team').load().get('kibo_targets') or []:
+            # TeamSet writes the CN name whatever the game speaks
+            species = next((s for s in KiboSpecies.instances.values() if s.cn == row.get('kibo')), None)
+            if self.train_stopped:
+                break
+            if species is None or not self.train_spares(species, 0, box) \
+                    or not self.kibo_queue_enter(row):
+                continue
+            _, level, score = self.feed_kibo_read()
+            member = row.get('member', '')
+            log = GrowLog(kibo=f'{member}:{species.cn}')
+            logger.hr(f'编队队列 {member}: {species.cn} Lv{level}', level=2)
+            self.train_kibo(species, score, int(row['house']), log)
+            for line in log.actions:
+                logger.info(f'[{log.kibo}] {line}')
+            logs.append(log)
+        return logs
+
     @alasio_task('KiboGrow')
     def run(self):
+        self.training = self.training_on()
+        if self.training and self.train_waits():
+            logger.info('潜能训练：先等今天的奇波小屋整理看过谁带着、谁在工作，它跑完再养成')
+            self.config.task_delay(minute=60, server_update=True)
+            return
         plan = self.plan = kibo_plan_load(self.config)
         targets = grow_targets(plan, carry=self.config.KiboGrow.Members == 'carry')
         logger.attr('GrowTargets', [f'{t.goal.owner}:{t.name}->{t.final.cn}' for t in targets])
@@ -878,5 +838,7 @@ class KiboGrow(GrowKibo, PlannerScan):
                 if log is not None:
                     logs.append(log)
             self.kibo_leave()
-        self.record.save({'kibo': {log.kibo: log.actions for log in logs}})
+        if self.training:
+            logs += self.train_queue()
+        self.record.save({**self.record.load(), 'kibo': {log.kibo: log.actions for log in logs}})
         self.config.task_delay(server_update=True)

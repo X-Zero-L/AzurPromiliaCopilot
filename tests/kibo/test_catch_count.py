@@ -129,6 +129,9 @@ def test_only_a_number_that_was_read_completes_a_species(panel, before, after):
     ([(None, 61.5)], 5, ['caught'], 5), ([(5, 61.5)], 2, ['caught'], 2),
     # A new species, by the badge of the showcase
     ([(None, 61.5)], 1, ['caught'], 1),
+    # Another one with one catch before it, and two of the new species
+    ([(1, 57.), (2, 57.), (None, 57.), (1, 40.)], 1, ['caught', 'likely', 'likely', 'hit_failed'], 1),
+    ([(None, 57.), (1, 57.), (2, 40.)], 1, ['likely', 'caught', 'hit_failed'], 2),
     ([(3, 61.5), (4, 61.5)], 4, ['caught', 'likely'], 4),
     # The next one of the pack is proven by the lock after it, the notice was that of the one before
     ([(3, 57.), (4, 57.), (5, 40.)], 4, ['caught', 'caught', 'hit_failed'], 5),

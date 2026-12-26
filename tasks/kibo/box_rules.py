@@ -110,8 +110,8 @@ class KiboRecord:
     genes: List[str] = field(default_factory=list)
     level: int = 1
     slot_index: int = 0
-    # A factor chip in gold, known by its colour even when its name was not read
-    has_gold_factor: bool = False
+    # Factor chips in gold, known by their colour even when a name was not read
+    has_gold_factor: int = 0
     # Parts of the panel that were not read ('name', 'grades', 'factors' ...). A kibo with any is never released:
     # what was not seen may be the best of it
     unread: Tuple[str, ...] = ()

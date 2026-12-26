@@ -178,7 +178,7 @@ def kibo_slot_button(row: int, col: int) -> ClickButton:
     )
 
 
-def _gold_pixel_count(patch: np.ndarray) -> int:
+def kibo_gold_pixels(patch: np.ndarray) -> int:
     if patch is None or patch.size == 0:
         return 0
     hsv = cv2.cvtColor(patch, cv2.COLOR_RGB2HSV)
@@ -192,7 +192,7 @@ def kibo_slot_is_locked(image: np.ndarray, row: int, col: int, threshold: int = 
     most on the other slots (109 locks and 1660 slots without one, CN and JP).
     """
     cx, cy = kibo_slot_center(row, col)
-    return _gold_pixel_count(image[cy - 4:cy + 24, cx + 26:cx + 52]) >= threshold
+    return kibo_gold_pixels(image[cy - 4:cy + 24, cx + 26:cx + 52]) >= threshold
 
 
 def kibo_slot_has_crown(image: np.ndarray, row: int, col: int, threshold: int = 80) -> bool:
@@ -201,7 +201,7 @@ def kibo_slot_has_crown(image: np.ndarray, row: int, col: int, threshold: int = 
     looked at, 39 at most on the other slots (yellow kibo under a silver crown or none).
     """
     cx, cy = kibo_slot_center(row, col)
-    return _gold_pixel_count(image[max(0, cy - 48):cy - 32, cx - 14:cx + 14]) >= threshold
+    return kibo_gold_pixels(image[max(0, cy - 48):cy - 32, cx - 14:cx + 14]) >= threshold
 
 
 def kibo_inspector_has_crown(image: np.ndarray) -> bool:
@@ -236,7 +236,7 @@ def kibo_panel_special(image: np.ndarray) -> bool:
     return float(cv2.cvtColor(image[y1:y2, x1:x2], cv2.COLOR_RGB2GRAY).std()) >= 10
 
 
-def _factor_chip(patch: np.ndarray) -> str:
+def kibo_factor_chip(patch: np.ndarray) -> str:
     """'gold' or 'other', '' if there is no chip"""
     # the panel without a chip is flat: std 0.2-2.7, a chip 16 and more
     if float(patch.std(axis=(0, 1)).mean()) < 8:
@@ -250,7 +250,7 @@ def kibo_factor_chips(image: np.ndarray) -> list[list[str]]:
     Returns:
         list[list[str]]: 'gold' or 'other' for each factor chip of the panel, one list for each of the three rows
     """
-    return [[chip for x1, x2 in KIBO_FACTOR_X if (chip := _factor_chip(image[y1:y2, x1:x2]))]
+    return [[chip for x1, x2 in KIBO_FACTOR_X if (chip := kibo_factor_chip(image[y1:y2, x1:x2]))]
             for y1, y2 in KIBO_FACTOR_ROWS]
 
 
@@ -270,26 +270,37 @@ def kibo_factor_list(image: np.ndarray) -> list[tuple[tuple[int, int, int, int],
     out = []
     for y in KIBO_LIST_ROWS if card(300, 400) else KIBO_LIST_ROWS[1:]:
         for x1, x2 in KIBO_LIST_X:
-            chip = _factor_chip(image[y - 9:y + 9, x1 + 100:x2 - 4])
+            chip = kibo_factor_chip(image[y - 9:y + 9, x1 + 100:x2 - 4])
             if chip:
                 out.append(((x1 + 90, y - 13, x2, y + 13), chip))
     return out
 
 
-def kibo_stat_grade(image: np.ndarray, stat: str) -> str:
+def kibo_stat_grade(image: np.ndarray, stat: str, places: dict = None, scale: float = 1, least: float = 0.82) -> str:
     """
     The grade letter before a stat of the panel by its shape: 0.88 and more on the right one, the next 0.13 lower.
+
+    Args:
+        places: Upper left corner of each letter on another page, None for KIBO_GRADE_POS
+        scale: Size of the letters there
+        least: How well the right one matches there at least
 
     Returns:
         str: '' if no letter is clear, a panel that is still fading in or a grade without a template (SSS)
     """
-    x, y = KIBO_GRADE_POS[stat]
-    luma = cv2.cvtColor(image[y - 4:y + 20, x - 5:x + 25], cv2.COLOR_RGB2GRAY)
-    scores = sorted(
-        ((max(float(cv2.matchTemplate(luma, t.image_luma, cv2.TM_CCOEFF_NORMED).max())
-              for t in get_button(asset).templates), grade) for grade, asset in KIBO_GRADES.items()), reverse=True)
+    x, y = (places or KIBO_GRADE_POS)[stat]
+    up, down, left, right = (round(n * scale) for n in (4, 20, 5, 25))
+    luma = cv2.cvtColor(image[y - up:y + down, x - left:x + right], cv2.COLOR_RGB2GRAY)
+
+    def match(letter):
+        if scale != 1:
+            letter = cv2.resize(letter, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+        return float(cv2.matchTemplate(luma, letter, cv2.TM_CCOEFF_NORMED).max())
+
+    scores = sorted(((max(match(t.image_luma) for t in get_button(asset).templates), grade)
+                     for grade, asset in KIBO_GRADES.items()), reverse=True)
     (best, grade), (second, _) = scores[:2]
-    return grade if best >= 0.82 and best - second >= 0.08 else ''
+    return grade if best >= least and best - second >= 0.08 else ''
 
 
 def kibo_slot_is_selected(image: np.ndarray, row: int, col: int) -> bool:
@@ -416,7 +427,7 @@ def kibo_inspector_is_locked(image: np.ndarray, threshold: int = 20) -> bool:
     """
     x1, y1, x2, y2 = KIBO_LOCK_BUTTON.area
     patch = image[y1:y2, x1:x2]
-    return _gold_pixel_count(patch) >= threshold
+    return kibo_gold_pixels(patch) >= threshold
 
 
 def kibo_parse_stat_grade(text: str) -> str:
@@ -573,7 +584,7 @@ def kibo_read_inspector(
         genes=gene_names,
         level=level,
         slot_index=slot_index,
-        has_gold_factor=any('gold' in row_chips for row_chips in chips),
+        has_gold_factor=sum(row_chips.count('gold') for row_chips in chips),
         unread=tuple(unread),
     )
 
@@ -583,17 +594,29 @@ def same_kibo(a: KiboRecord, b: KiboRecord) -> bool:
     return (a.species_name, a.level, a.stats, a.genes) == (b.species_name, b.level, b.stats, b.genes)
 
 
-def release_page_kibo(image: np.ndarray) -> list[tuple[int, int]]:
-    """Where the kibo on the page 放生确认 are, by the middle of the dark bar with the score under each"""
+def kibo_score_bars(image: np.ndarray, columns, rows: tuple[int, int], end: int) -> list[tuple[int, int]]:
+    """
+    Where kibo stand on a page that shows them in columns, by the middle of the dark bar with the score under each
+
+    Args:
+        columns: x of the middle of a bar
+        rows: From y to y
+        end: The right end of a bar from its middle, behind the number. Dark and grey there, the kibo and its slab
+            are not
+    """
     out = []
-    y1, y2 = RELEASE_PAGE_Y
-    for x in RELEASE_PAGE_X:
-        # The right end of the bar, behind the number. Dark and grey there, the kibo and its slab are not
-        end = image[y1:y2, x + 28:x + 31].astype(int)
-        dark = ((end.max(axis=2) < 105) & (end.max(axis=2) - end.min(axis=2) < 25)).all(axis=1)
+    y1, y2 = rows
+    for x in columns:
+        strip = image[y1:y2, x + end:x + end + 3].astype(int)
+        dark = ((strip.max(axis=2) < 105) & (strip.max(axis=2) - strip.min(axis=2) < 25)).all(axis=1)
         edges = np.flatnonzero(np.diff(np.concatenate([[0], dark.astype(int), [0]])))
         out += [(x, y1 + (top + end_) // 2) for top, end_ in zip(edges[::2], edges[1::2]) if 8 <= end_ - top <= 24]
     return sorted((int(x), int(y)) for x, y in out)
+
+
+def release_page_kibo(image: np.ndarray) -> list[tuple[int, int]]:
+    """Where the kibo on the page 放生确认 are, by the bar with the score under each"""
+    return kibo_score_bars(image, RELEASE_PAGE_X, RELEASE_PAGE_Y, end=28)
 
 
 def release_page_scores(image: np.ndarray) -> list[int]:
@@ -714,7 +737,7 @@ class KiboBoxInspector(UI):
             names = kibo_factor_names(self.device.image, [area for area, _ in found])
             if len(names) == len(found):
                 record.genes = names
-                record.has_gold_factor = any(chip == 'gold' for _, chip in found)
+                record.has_gold_factor = sum(chip == 'gold' for _, chip in found)
                 record.unread = tuple(u for u in record.unread if u != 'factors')
         else:
             logger.warning(f'KiboBox: the list of {len(chips)} factors did not open')

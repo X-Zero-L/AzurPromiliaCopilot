@@ -193,10 +193,13 @@ class Backend:
         self.dump()
         fail(f'backend did not answer on port {self.port} within {timeout}s')
 
-    def dump(self):
+    def output(self):
         self.out.flush()
         with open(self.out.name, 'rb') as f:
-            print(f.read().decode('utf-8', 'replace')[-6000:])
+            return f.read().decode('utf-8', 'replace')
+
+    def dump(self):
+        print(self.output()[-6000:])
 
     def __exit__(self, *exc):
         if self.proc and self.proc.poll() is None:
@@ -247,6 +250,14 @@ def check_backend(root, python, port):
         log(f'GET /api/auth/renew with the cookie -> {status}')
         if status != 200:
             fail(f'authenticated request rejected: {status} {body[:200]!r}')
+        # module/gui/api.py: the backend starts without it and only leaves a warning, that way 0.4.42 to 0.4.45 went out
+        status, _, body = request(port, 'GET', '/api/mod/apc/mirror/settings', headers={'Cookie': token})
+        log(f'GET /api/mod/apc/mirror/settings with the cookie -> {status}')
+        if status != 200:
+            fail(f'the routes of APC are missing: {status} {body[:200]!r}')
+        for line in b.output().splitlines():
+            if 'Failed to mount mod API' in line:
+                fail(line)
     if not os.path.isfile(os.path.join(root, 'config', 'apc.db')):
         fail('the backend did not create the default "apc" config (config/apc.db)')
     log('default config config/apc.db created')

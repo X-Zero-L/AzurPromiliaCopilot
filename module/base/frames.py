@@ -20,8 +20,8 @@ KEEP_FILES = 200
 KEEP_DAYS = 30
 # Folders below log/ with one file per fight, plan or problem. log/error is handled by Alasio
 RECORD_FOLDERS = (
-    'boss_count', 'boss_starlink', 'bug', 'combat', 'duel', 'minigames', 'particle', 'particle_fight', 'plates',
-    'rescue', 'story', 'stroll', 'team')
+    'boss_count', 'boss_starlink', 'bug', 'camp_starlink', 'combat', 'duel', 'minigames', 'particle', 'particle_fight',
+    'plates', 'rescue', 'story', 'stroll', 'team')
 RECORD_SUFFIXES = ('.csv', '.jpg', '.png', '.webp')
 IMAGE_SUFFIXES = ('.jpg', '.png', '.webp')
 # v0.4.7 - v0.4.11 wrote the frames of failed minigames here on every machine, unmasked:

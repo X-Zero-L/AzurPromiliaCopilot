@@ -640,6 +640,14 @@
       "zh-CN": "奇波养成 {}：{} Lv{} → {}",
       "en-US": "Kibo growth {}: {} Lv{} -> {}"
     },
+    "潜能训练 {} {}": {
+      "zh-CN": "潜能训练：{}，现在 {} 级",
+      "en-US": "Kibo potential training: {}, grade {} now"
+    },
+    "编队队列 {}: {} Lv{}": {
+      "zh-CN": "奇波养成 {}：{} Lv{}（编队队列）",
+      "en-US": "Kibo growth {}: {} Lv{} (leveling queue)"
+    },
     "Evolve {} -> {}": {
       "zh-CN": "奇波进阶：{} → {}",
       "en-US": "Kibo evolve: {} -> {}"

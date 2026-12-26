@@ -15,6 +15,7 @@ stop may serve several species. The next stop is the one with the most wanted sp
     collect_value(stops[0], first={500128}, more=set(), occupancy=0.3)
 """
 import math
+import operator
 import time
 from dataclasses import dataclass, field, replace
 
@@ -44,6 +45,12 @@ from tasks.world.keywords import WorldBoss
 OCCUPANCY = 0.3
 # Seconds of a look round
 LOOK_SECONDS = 10.
+# What a stop really takes, for the numbers of a round: its way against the planned one (23 stops of 12-25/26, 690 s
+# planned, 1,095 s with the look), the seconds at one where something was, caught or not, and the share of those stops
+# with a catch (56 of 95, 22 with one). Without them a round promised 0.31 to 0.36 catches a minute and brought 0.16
+WAY_TAKES = 1.3
+KIBO_SECONDS = 50.
+CAUGHT_SHARE = 0.4
 # Seconds of the sweep for a kibo without a plate (PLATELESS_SPECIES), an empty stop takes them too
 SWEEP_SECONDS = 45.
 # A catch two to five of a species against its first one, when no first one is left to go for
@@ -225,7 +232,9 @@ def collect_value(stop, first, more, occupancy, travel=0., gains=None):
         gains (dict[int, float]): Species -> what its first catch is worth, 1 for the average; None if all are alike
 
     Returns:
-        float: Wanted species met per second. The seconds of a catch are not counted, they are what the way is for
+        float: Wanted species met per second, for the order of the stops. The seconds of a catch are not counted: they
+            are the same whenever she comes, and with them the way would weigh less, she would go back and forth. What
+            it brings a minute is collect_yield()
     """
     def there(s):
         return 1 - (1 - occupancy) ** stop.wants[s]
@@ -233,6 +242,20 @@ def collect_value(stop, first, more, occupancy, travel=0., gains=None):
     # Of these each one counts, and a camp has up to three
     found += MORE_WORTH * sum(there(s) * stop.members.get(s, 1) / stop.wants[s] for s in stop.wants if s in more)
     return found / (travel + look_seconds(stop, first | more))
+
+
+def collect_yield(stop, first, more, occupancy, travel=0., gains=None):
+    """
+    Args:
+        As for collect_value()
+
+    Returns:
+        tuple[float, float]: Wanted species caught at the stop on average, and the seconds with the way there
+    """
+    look = look_seconds(stop, first | more)
+    met = collect_value(stop, first, more, occupancy, gains=gains) * look
+    camps = max((stop.wants[s] for s in (first | more) & stop.wants.keys()), default=0.)
+    return CAUGHT_SHARE * met, WAY_TAKES * travel + look + KIBO_SECONDS * (1 - (1 - occupancy) ** camps)
 
 
 def collect_blockers(species, stops, trial=None):
@@ -425,16 +448,19 @@ class KiboCollectMixin:
         visits, found = state.learned.get(stop.key, (0, 0))
         return (found + stop.occupancy * 3) / (visits + 3)
 
-    def collect_worth(self, state, first, more):
+    def collect_worth(self, state, first, more, value=collect_value):
         """
+        Args:
+            value (callable): collect_value() or collect_yield()
+
         Returns:
-            callable: (stop, travel seconds) -> wanted species met per second
+            callable: (stop, travel seconds) -> what `value` returns
         """
-        def value(stop, travel):
+        def worth(stop, travel):
             serves = bool(first & set(stop.wants))
-            return collect_value(stop, first if serves else set(), set() if serves else more,
-                                 self.collect_chance(stop, state), travel, gains=self.collect_gains)
-        return value
+            return value(stop, first if serves else set(), set() if serves else more,
+                         self.collect_chance(stop, state), travel, gains=self.collect_gains)
+        return worth
 
     def collect_pick(self, stops, planes, state, first, more, plane, here, done=()):
         """
@@ -472,13 +498,14 @@ class KiboCollectMixin:
             stops (list[CollectStop]): Ready ones of one map
 
         Returns:
-            float: Wanted species met a second, by their worth, over the first COMPARE_SECONDS or until nothing is left
+            float: Wanted species caught a second, by their worth, over the first COMPARE_SECONDS or until nothing is
+                left
         """
         gains = {s: self.collect_gains.get(s, UNCOUNTED_WORTH) if self.collect_gains else 1. for s in first}
         chances = {stop.key: self.collect_chance(stop, state) for stop in stops}
         left = {stop.key: stop for stop in stops}
         pace = self.kibo_pace()
-        plane, here, seconds, finds = 0, None, 0., 0.
+        plane, here, seconds, caught = 0, None, 0., 0.
         while left and seconds < COMPARE_SECONDS:
             ways = {key: stop.way(plane, here, pace)[0] for key, stop in left.items()}
             rates = {key: collect_value(stop, first, more, chances[key], ways[key], gains=gains)
@@ -487,13 +514,13 @@ class KiboCollectMixin:
             if not rates[key]:
                 break
             stop = left.pop(key)
-            took = ways[key] + look_seconds(stop, first | more)
-            finds += rates[key] * took
+            brings, took = collect_yield(stop, first, more, chances[key], ways[key], gains=gains)
+            caught += brings
             seconds += took
             for s in gains.keys() & stop.wants.keys():
-                gains[s] *= (1 - chances[key]) ** stop.wants[s]
+                gains[s] *= 1 - CAUGHT_SHARE * (1 - (1 - chances[key]) ** stop.wants[s])
             plane, here = stop.plane, stop.position
-        return finds / seconds if seconds else 0.
+        return caught / seconds if seconds else 0.
 
     def collect_fastest(self, stops, planes, state, first, more):
         """
@@ -507,15 +534,17 @@ class KiboCollectMixin:
             serves = any(first & set(s.wants) for s in ready)
             rate = self.collect_rate(ready, state, first if serves else set(), set() if serves else more)
             rates[plane] = serves, rate
-        logger.info('Kibo collect, finds a minute: ' + ', '.join(
+        logger.info('Kibo collect, catches a minute: ' + ', '.join(
             f'{MapPlane.find(plane).cn} {rate * 60:.2f}' for plane, (_, rate) in rates.items() if rate))
         return tuple(sorted(planes, key=rates.get, reverse=True))
 
     def collect_plan(self, stops, planes, state, first, more):
+        brings = self.collect_worth(state, first, more, collect_yield)
         log_plan(
             lambda done, plane, here: self.collect_pick(stops, planes, state, first, more, plane, here, done),
-            self.collect_worth(state, first, more), lambda stop: self.collect_chance(stop, state),
-            self.minimap.plane, self.minimap.position, self.kibo_pace())
+            lambda stop, travel: operator.truediv(*brings(stop, travel)),
+            lambda stop: self.collect_chance(stop, state),
+            self.minimap.plane, self.minimap.position, self.kibo_pace(), unit='catches')
         state.save()
 
     def collect_stop_left(self, stop):
@@ -589,9 +618,9 @@ class KiboCollectMixin:
                 logger.info(f'Kibo collect: no stop ready{", none before tomorrow" if self.collect_closed else ""}')
                 break
             logger.hr(f'Kibo stop {stop.detail} {stop.position}', level=2)
-            self.collect_pace = 60 * collect_value(
+            self.collect_pace = 60 * operator.truediv(*collect_yield(
                 stop, first - self._farm_full, set(), self.collect_chance(stop, state),
-                stop.way(self.minimap.plane, here, self.kibo_pace())[0])
+                stop.way(self.minimap.plane, here, self.kibo_pace())[0]))
             if not self.farm_goto_spot(stop):
                 state.ready[stop.key] = time.time() + EMPTY_RETRY
                 if self.walk_given_up:

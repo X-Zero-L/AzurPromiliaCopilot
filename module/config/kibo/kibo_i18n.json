@@ -1642,15 +1642,15 @@
     "AutoLockPrecious": {
       "zh-CN": {
         "name": "自动加锁有价值的奇波",
-        "help": "给值得留的奇波点上锁，游戏的一键放生会跳过它们：异色、闪光、星彩、珍迹、金色或彩色皇冠、金色因子、三项以上 SSS；推荐属性有 SS，或两项 S 加好因子的；能给你正在用的同种奇波当潜能训练陪练、评级到 A 的。APC 从不解锁，要拿去陪练请自己解锁。"
+        "help": "给值得留的奇波点上锁，游戏的一键放生会跳过它们：异色、闪光、星彩、珍迹、金色或彩色皇冠、金色因子、三项以上 SSS；推荐属性有 SS，或两项 S 加好因子的；能给你正在用的同种奇波当潜能训练陪练、评级到 A 的。开了「奇波养成执行」的潜能训练时不锁陪练，留给它用。APC 从不解锁，上了锁的要拿去陪练请自己解锁。"
       },
       "en-US": {
         "name": "Lock Kibo Worth Keeping",
-        "help": "Locks kibo worth keeping, so the quick release of the game passes them: shiny, starlight, rare, gold or rainbow crown, gold factor, three or more SSS; an SS in a stat recommended for the species, or two S with a good factor; training partners with a grade of A or better that beats the kibo of that species you use. APC never unlocks one; unlock a partner yourself to train with it."
+        "help": "Locks kibo worth keeping, so the quick release of the game passes them: shiny, starlight, rare, gold or rainbow crown, gold factor, three or more SSS; an SS in a stat recommended for the species, or two S with a good factor; training partners with a grade of A or better that beats the kibo of that species you use. With the potential training of Kibo growth on, partners are not locked but left for it. APC never unlocks one; unlock a locked partner yourself to train with it."
       },
       "ja-JP": {
         "name": "価値のあるキボを自動でロック",
-        "help": "残す価値のあるキボをロックし、ゲームの一括お別れの対象から外します：異彩・輝く個体・星彩・珍種、金または虹の王冠、金の因子、SSS が3項目以上のもの。推奨属性に SS があるもの、または S が2項目以上で良い因子を持つもの。使用中の同じ種類のキボの潜在能力訓練でお手伝いキボにでき、評価が A 以上のもの。APC がロックを外すことはありません。お手伝いキボに使うときは、ご自身でロックを外してください。"
+        "help": "残す価値のあるキボをロックし、ゲームの一括お別れの対象から外します：異彩・輝く個体・星彩・珍種、金または虹の王冠、金の因子、SSS が3項目以上のもの。推奨属性に SS があるもの、または S が2項目以上で良い因子を持つもの。使用中の同じ種類のキボの潜在能力訓練でお手伝いキボにでき、評価が A 以上のもの。「キボ育成実行」の潜在能力訓練が ON のときは、お手伝いキボをロックせず訓練用に残します。APC がロックを外すことはありません。ロック済みのキボをお手伝いキボに使うときは、ご自身でロックを外してください。"
       }
     },
     "ReleaseMode": {

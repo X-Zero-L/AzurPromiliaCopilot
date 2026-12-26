@@ -32,7 +32,7 @@ from tasks.base.guide import read_guide
 from tasks.base.page import page_duel_center, page_training
 from tasks.base.popup import DUEL_MAP_BLANK
 from tasks.base.rescue import read_dialog
-from tasks.kibo.box_record import BoxRecord
+from tasks.kibo.box_record import RAISED_LEVEL, BoxRecord, marks_drop
 from tasks.kibo.keywords import KiboSpecies
 from tasks.kiboduel.plan import is_row_of, on_plane, tier_of
 from tasks.map.interact import WorldInteract
@@ -592,6 +592,9 @@ class KiboDuelUI(WorldInteract):
             level, card = cards[0]
             tried.add(card.name)
             logger.info(f'Duel team add a Lv.{level} kibo')
+            # A raised one is no partner of 潜能训练 anyway, and the deck gets such ones every other day
+            if level < RAISED_LEVEL:
+                marks_drop(self.config)
             self.duel_drag(card, slots[0])
             # The card settles into the slot: one empty slot less
             for _ in self.loop(timeout=3):

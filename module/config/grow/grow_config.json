@@ -881,6 +881,21 @@
         "dt": "checkbox",
         "value": false
       },
+      "Training": {
+        "task": "KiboGrow",
+        "group": "KiboGrow",
+        "arg": "Training",
+        "dt": "checkbox",
+        "value": false
+      },
+      "TrainingGrade": {
+        "task": "KiboGrow",
+        "group": "KiboGrow",
+        "arg": "TrainingGrade",
+        "dt": "select",
+        "value": "A",
+        "option": ["B", "A"]
+      },
       "Vein": {
         "task": "KiboGrow",
         "group": "KiboGrow",

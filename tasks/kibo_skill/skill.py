@@ -35,6 +35,7 @@ from tasks.combat.team import SIDE_PORTRAITS
 from tasks.dungeon.dungeon import Dungeon
 from tasks.dungeon.keywords import DailyDungeon
 from tasks.freebies.codex import CodexReward
+from tasks.kibo.box_record import marks_drop
 from tasks.kibo_skill.plan import RETRY_LIMIT, SLOTS, SkillProgress, SkillRecord, choose, goals, parse_counter
 from tasks.tool.team import (
     KIBO_CARD_CLOSE, KIBO_CELL_DX, KIBO_CELL_X0, KIBO_CELL_Y, KIBO_ICON_X, KIBO_NEXT, KIBO_PAGE_MAX, LIST_BLANK,
@@ -589,6 +590,7 @@ class KiboSkill(Dungeon, TeamSet, CodexReward, KiboCodexDetailUI):
                 return
             slots = {}
             for slot, progress in enumerate(targets, 1):
+                marks_drop(self.config, progress.species)
                 if self.skill_kibo_set(slot, at_hand[progress.species]):
                     slots[progress.species] = slot
             if not self.team_confirm():

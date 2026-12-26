@@ -282,6 +282,14 @@ class TestLargeType:
         assert (told, new) == (name, 'NEW' in text)
         assert getattr(species, spoken) == split_tag(name)[1]
 
+    @pytest.mark.parametrize('row', range(len(CAUGHT)))
+    def test_a_kibo_not_known_yet_gets_no_other_name(self, monkeypatch, row):
+        spoken, name, text = CAUGHT[row]
+        others = tuple(n for n in name_votes.every_name(spoken) if n != split_tag(name)[1])
+        monkeypatch.setattr(name_votes, 'every_name', lambda lang: others)
+        area = np.s_[row * 40:row * 40 + (34 if 'NEW' in text else 28), :355 if 'NEW' in text else 240]
+        assert name_by_picture(load('caught_names')[area], text.removesuffix('NEW'), spoken) == ''
+
     @pytest.mark.parametrize('text', ['88', '一', 'e', 'O', '飞'])
     def test_no_name_is_none(self, lang, text):
         # What a notice reads while it glows. '飞' alone tells nothing, the picture does
@@ -306,7 +314,7 @@ class TestLargeType:
         monkeypatch.setattr(catch, 'OCR_GET_PET_NAME', reader('异色蓝羽西格'))
         assert ui.handle_get_pet() and ui.caught_kibo.cn == '蓝羽西格尼'
 
-    @pytest.mark.parametrize('text, count', [('飞鳐NEW', 1), ('飞鳐', None), ('异色飞鳐NEW', None), ('88NEW', None)])
+    @pytest.mark.parametrize('text, count', [('飞鳐NEW', 1), ('飞鳐', None), ('星彩小黑小白 NEW', 1), ('88NEW', None)])
     def test_the_badge_tells_the_first_catch(self, ui, monkeypatch, text, count):
         monkeypatch.setattr(catch, 'OCR_GET_PET_NAME', reader(text))
         assert ui.handle_get_pet() and ui.caught_count == count

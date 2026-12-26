@@ -23,8 +23,8 @@ from module import notify
 from tasks.base.page import page_kibo
 from tasks.kibo.box_full import KiboBoxFull
 from tasks.kibo.box_inspector import (
-    KIBO_RELEASE_BUTTON, PET_BOX_LIMIT, KiboBoxInspector, kibo_slot_has_crown, kibo_slot_is_locked, kibo_slot_score,
-    release_open, release_open_alone)
+    KIBO_BOX_NEXT, KIBO_BOX_PREV, KIBO_RELEASE_BUTTON, PET_BOX_LIMIT, KiboBoxInspector, kibo_slot_has_crown,
+    kibo_slot_is_locked, kibo_slot_score, release_open, release_open_alone)
 from tasks.kibo.box_record import BoxKibo, BoxRecord
 from tasks.kibo.box_rules import BoxReleasePolicy, evaluate_kibo
 from tasks.kibo.keywords import KiboSpecies
@@ -32,7 +32,8 @@ from tasks.kibo.release import (
     OFF, PAGE_MOST, PREVIEW, ReleasePlan, ReleasePolicy, needed_families, protected, release_due, release_page,
     release_plan)
 from tasks.kibo.shiny import ShinyRecord
-from tasks.kibo.value import judge
+from tasks.kibo.value import PARTNER, judge
+from tasks.kibo_grow.train import training_open
 
 # A house is looked through once in this many days
 INVENTORY_DAYS = 7
@@ -72,12 +73,19 @@ def policy_of(config) -> ReleasePolicy:
         per_run=cfg.ReleasePerRun, keep_purple=cfg.KeepPurpleGenes, reward_limit=cfg.ReleaseRewardLimit)
 
 
-def worth_locking(kibo: BoxKibo, context) -> tuple:
-    """Why a kibo is locked, () if it is not worth it. Who carries it is no reason, that changes"""
+def worth_locking(kibo: BoxKibo, context, training: bool = False) -> tuple:
+    """
+    Why a kibo is locked, () if it is not worth it. Who carries it is no reason, that changes.
+
+    With `training` KiboGrow uses the training partners up, and never one with a lock: they stay open, also those whose
+    only gold factor is the one of their species. A release passes them by their verdict or that factor
+    """
+    if training:
+        kibo = kibo.found()
     record = kibo.kibo_record()
     record.is_in_team = record.is_working = False
     value = judge(record, context)
-    if value.lock:
+    if value.lock and not (training and value.verdict == PARTNER):
         return value.reasons
     decision = evaluate_kibo(record, BoxReleasePolicy())
     return decision.reasons if decision.lock else ()
@@ -90,6 +98,7 @@ def pills_set(kibo, pills: dict):
         k.used = pill in ('出战中', '编队中', '骑乘中')
         k.working = bool(pill) and not k.used
         k.rare = k.rare or pill == '特殊'
+        k.marked = int(time.time())
 
 
 class KiboBox(KiboBoxInspector):
@@ -102,6 +111,10 @@ class KiboBox(KiboBoxInspector):
         """
         score = kibo_slot_score(self.device.image, row, col)
         return BoxKibo.of_record(self.box_inspect_slot(row, col), house=house, row=row, col=col, score=score)
+
+    def box_for_training(self) -> bool:
+        """If KiboGrow uses kibo of the box up as training partners"""
+        return self.config.cross_get('KiboGrow', 'KiboGrow', 'Training', False) and training_open(self.config)
 
     def box_house_look(self, house: int, record: BoxRecord, auto_lock: bool):
         """
@@ -117,6 +130,7 @@ class KiboBox(KiboBoxInspector):
         image = self.device.image
         out, read = [], 0
         context = record.context()
+        training = self.box_for_training()
         for row, col in slots:
             score = kibo_slot_score(image, row, col)
             locked = kibo_slot_is_locked(image, row, col)
@@ -130,13 +144,13 @@ class KiboBox(KiboBoxInspector):
             else:
                 # Who carries it and who works is not to be seen here: that stays as box_marks() saw it last
                 kibo.locked = locked
-            if auto_lock and not kibo.locked and worth_locking(kibo, context):
+            if auto_lock and not kibo.locked and worth_locking(kibo, context, training):
                 if not shown:
                     # Known from an earlier run: the lock is of the kibo on the panel, so it is read first
-                    marks = kibo.used, kibo.working
+                    marks = kibo.used, kibo.working, kibo.marked
                     kibo = self.box_read(house, row, col)
-                    kibo.used, kibo.working = marks
-                reasons = worth_locking(kibo, context)
+                    kibo.used, kibo.working, kibo.marked = marks
+                reasons = worth_locking(kibo, context, training)
                 if reasons and not kibo.locked and 'panel' not in kibo.unread:
                     kibo.locked = self.box_lock_current()
                     logger.info(f'KiboBox: lock {kibo.name} at {row + 1}-{col + 1}: {kibo.locked}, {reasons}')
@@ -212,6 +226,42 @@ class KiboBox(KiboBoxInspector):
         record.filled(fill, capacity, start)
         record.save()
         return capacity - occupied
+
+    def box_free_least(self, enough: int):
+        """
+        If at least `enough` places are free, by the first house and the last ones: a new kibo goes into the first free
+        place, so the last houses fill last. Ends at the first house of them that is more than half full: then the
+        places have to be counted, see box_count(). JP 12-26: with 53 free places a count of all 20 houses took 67-80 s.
+
+        Returns:
+            int | None: So many are free or more, None if that was not seen
+
+        Pages:
+            in: page_kibo
+            out: page_kibo, the first house if the places have to be counted
+        """
+        record = BoxRecord.for_config(self.config)
+        self.box_goto_first()
+        house, free, seen = self.box_index_still(), 0, []
+        while house is not None and house not in seen:
+            seen.append(house)
+            count = len(self.box_slots_still())
+            # A house counted short looks like room
+            if not self.slots_steady or count < len(record.houses.get(house, ())) or not self.box_is(house):
+                break
+            free += PET_BOX_LIMIT - count
+            if free >= enough:
+                logger.info(f'KiboBox: {free} free places in the houses {sorted(seen)}, the others are not counted')
+                return free
+            if house != 1 and count > PET_BOX_LIMIT // 2:
+                break
+            house = self.box_turn(KIBO_BOX_PREV, house)
+        # The count starts at the first house, and goes there backwards
+        for _ in seen[1:]:
+            if house in (None, seen[0]):
+                break
+            house = self.box_turn(KIBO_BOX_NEXT, house)
+        return None
 
     def box_inventory(self, record: BoxRecord, fill: dict, houses: int, auto_lock: bool) -> set:
         """
@@ -339,7 +389,7 @@ class KiboBox(KiboBoxInspector):
             new.locked = new.locked or kibo_slot_is_locked(self.device.image, old.row, old.col)
             new.crown = new.crown or kibo_slot_has_crown(self.device.image, old.row, old.col)
             new.rare = new.rare or old.rare
-            new.used, new.working = old.used, old.working
+            new.used, new.working, new.marked = old.used, old.working, old.marked
             new.reads = old.reads + 1 if old.same_read(new) else 1
             read.append(new)
         if not self.box_is(house):
@@ -579,3 +629,6 @@ class KiboBox(KiboBoxInspector):
             known.room()
         self.ui_goto_main()
         self.config.task_delay(server_update=True)
+        if self.box_for_training():
+            # It waits for the look of today at who carries a kibo and who works
+            self.config.task_call('KiboGrow', force_call=False)

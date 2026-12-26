@@ -58,9 +58,9 @@ SHOP_FILTER_I18N = {
     'currency': ('尤尼', 'Uni', 'ユニ'),
     'home': ('家园材料（只买家园缺的：建材、月麻、食材）', 'Homestead materials (only what the homestead lacks)',
              '農園素材（農園に足りない分のみ：建材・月光麻・食材）'),
-    'training': ('潜能训练补给（危机讨伐每周限购，留给你自己做潜能训练）',
-                 'Potential training supplies (weekly at 危机讨伐, for the trainings you do yourself)',
-                 '潜在能力訓練の補給（危機討伐で週間限定・ご自身の訓練用）'),
+    'training': ('潜能训练补给（危机讨伐每周限购）',
+                 'Potential training supplies (weekly at 危机讨伐)',
+                 '潜在能力訓練の補給（危機討伐で週間限定）'),
 }
 
 # ShopEvent.First: the token GROWTH of tasks/shop/planner.py

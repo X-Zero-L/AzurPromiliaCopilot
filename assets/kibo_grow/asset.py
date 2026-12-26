@@ -69,6 +69,10 @@ ITEM_TIP = Asset(
             area=(165, 195, 216, 209), color=(67, 69, 75)
             # source='~152327_g50_coin_tip.webp'
         ),
+        Template(
+            lang='jp', area=(165, 195, 204, 209), color=(68, 69, 74)
+            # source='~jp_train_tip.webp'
+        ),
     )
 )
 # 因子突变 of a full kibo, 突变 (take the new factor)
@@ -121,6 +125,28 @@ MUTATION_RESULT = Asset(
         Template(
             area=(586, 164, 695, 192), color=(133, 139, 143)
             # source='~152134_g44_mut.webp'
+        ),
+    )
+)
+# 选择陪练奇波 (潜能训练): the dark rabbit before the title, white on the page before it and on 奇波喂食
+PARTNER_CHECK = Asset(
+    path=_path_, name='PARTNER_CHECK',
+    match=Template.match_template_luma,
+    template=lambda: (
+        Template(
+            area=(43, 24, 68, 54), color=(161, 165, 178)
+            # source='~jp_train_partner.webp'
+        ),
+    )
+)
+# 潜能训练 and its 选择陪练奇波: the question mark of the rules
+TRAIN_HELP = Asset(
+    path=_path_, name='TRAIN_HELP',
+    match=Template.match_template_luma,
+    template=lambda: (
+        Template(
+            area=(1148, 20, 1172, 54), color=(177, 209, 205)
+            # source='~jp_train_partner.webp'
         ),
     )
 )
