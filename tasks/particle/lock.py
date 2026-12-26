@@ -33,8 +33,10 @@ class ParticleLock:
 
     With one lock-on held for 8 times 30 s nobody at a camp began a fight (JP 12-26, nothing hit, the own kibo away),
     as long as its kibo do not run after her or away by themselves (ParticleCamp.wary). There lock-on does not wait for
-    the plate that is not read yet, so the look that reads them all is the one that attacks. Nothing is hit before
-    that, by her or by the own kibo.
+    the plate that is not read yet nor for a turn to a kibo aside, so the look that reads them all is the one that
+    attacks. Nothing is hit before that, by her or by the own kibo.
+
+    The 71 visits to such camps of 12-25 and 12-26, their looks given to both orders: a hit on 26 instead of 19.
     """
 
     # If nobody here begins a fight by itself, if lock-on may come first, and if it did from here, or a look right
@@ -42,9 +44,8 @@ class ParticleLock:
     _particle_lock_calm = False
     _particle_lock_first = False
     _particle_lock_used = False
-    # Lock-ons of this visit that came before every plate was read, and if the last one did
+    # Lock-ons of this visit that came before every plate was read
     _particle_locks = 0
-    _particle_lock_early = False
     # time.time() of the last lock-on of this visit, and if she stands as she did then
     _particle_lock_at = 0.
     _particle_lock_still = False
@@ -67,7 +68,7 @@ class ParticleLock:
         self._particle_lock_calm = (camp is not None and not is_elite(target) and not camp.wary
                                     and len(self.particle_lock_fights()) < LOCK_FIGHTS)
         self._particle_lock_first = self._particle_lock_calm
-        self._particle_lock_used = self._particle_lock_early = self._particle_lock_still = False
+        self._particle_lock_used = self._particle_lock_still = False
         self._particle_locks, self._particle_lock_at = 0, 0.
         self._particle_lock_before = None
         self._particle_known = ()
@@ -146,7 +147,6 @@ class ParticleLock:
         clear = self.minimap.minimap_visible(self.device.image) and self.is_particle_lock_ready()
         # Not a second time from here
         self._particle_lock_used = True
-        self._particle_lock_early = clear
         self._particle_locks += clear
         return clear
 
@@ -171,10 +171,10 @@ class ParticleLock:
 
     def field_start(self, plates, locked):
         gate = self._particle_gate
-        if (locked and self._particle_lock_early and gate is not None
+        if (locked and self._particle_lock_first and gate is not None
                 and gate.locked and gate.locked not in gate.names.values()):
             logger.info(f'Camp: {gate.nearest[0]} of no camp here is locked on, let go')
-            self._particle_lock_first = self._particle_lock_early = self._field_lock_new = False
+            self._particle_lock_first = self._field_lock_new = False
             self.particle_let_go()
             self._field_idle = True
             return False

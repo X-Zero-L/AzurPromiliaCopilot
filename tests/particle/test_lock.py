@@ -102,6 +102,13 @@ def test_the_look_that_reads_them_all_attacks(monkeypatch):
     assert camp.ui._particle_locks == 1
 
 
+def test_no_turn_before_the_lock_on(monkeypatch):
+    look = {BESIDE: OWN}
+    assert Camp(monkeypatch).looks(look)[0] == 'lock'
+    done = Camp(monkeypatch, fights=[()] * LOCK_FIGHTS).looks(look)
+    assert 'turn' in done and 'lock' not in done
+
+
 @pytest.mark.parametrize('looks', [
     [{OVER: OWN, BESIDE: UNREAD}] * 6,
     [{OVER: UNREAD}] * 6,

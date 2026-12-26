@@ -1279,7 +1279,7 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
         She turned or walked: where the plates that were not read are is not known any more
         """
         self._particle_stays = 0
-        self._particle_lock_used = self._particle_lock_early = self._particle_lock_still = False
+        self._particle_lock_used = self._particle_lock_still = False
         self._particle_lock_before = None
         self._particle_covers = tuple((None, None) for _ in self._particle_covers)
         self.particle_tracks_lost()
@@ -1358,7 +1358,8 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
         without a plate, and she walked away from the camp after it)
         """
         gate = self._particle_gate
-        if gate is None or not (gate.own or self._particle_aim) or self._particle_faces >= LOCK_FACES:
+        if gate is None or not (gate.own or self._particle_aim) or self._particle_faces >= LOCK_FACES \
+                or self._particle_lock_first:
             return False
         if not self.particle_face():
             return False
