@@ -91,7 +91,8 @@ class TestMinimapPosition:
         result = track(main.device.image, (-224.0, -616.0), radius=8)
         assert_near(result.position, (-223.8, -618.1), 0.5)
         assert abs(angle_diff(result.rotation, 185)) <= 8
-        assert abs(angle_diff(result.camera, 182)) <= 10
+        # The left edge of the cone is at 239, its right one on the path
+        assert abs(angle_diff(result.camera, 190)) <= 4
 
 
 class TestLandings:

@@ -17,7 +17,6 @@ def cones(tracker, image, fix):
         return None, None
     local = copy(tracker)
     local.CONE_RADIUS = (14, 30)
-    local.CONE_CONTRAST = 10.
     inner = local.update_camera(match)
     if inner is None:
         return None, None
@@ -28,6 +27,5 @@ def cones(tracker, image, fix):
     # 352°, the inner one 197°. The following 6.4 m implied 197°
     # including the controller's -3° cone offset.
     local.CONE_RADIUS = (31, 56)
-    local.CONE_CONTRAST = tracker.CONE_CONTRAST
     outer = local.update_camera(match)
     return inner, local.map.screen_to_bearing(outer) if outer is not None else None

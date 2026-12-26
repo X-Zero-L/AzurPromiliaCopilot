@@ -141,7 +141,6 @@ def _west_yaw(board, here, heading):
     # 05:12:26–29. Below the tablet the full cone jumped from 350° to
     # 13–19°. The two inner bands stayed at 352–357° throughout the turn.
     reader = copy(tracker)
-    reader.CONE_CONTRAST = 10.
     angles = []
     for band in ((14, 21), (22, 28)):
         reader.CONE_RADIUS = band

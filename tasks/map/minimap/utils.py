@@ -16,13 +16,18 @@ def circle_mask(radius, inner=0):
     return ((rr <= radius * radius) & (rr >= inner * inner)).astype(np.uint8)
 
 
-def polar_grid(radius):
+def polar_grid(radius, centre=(0., 0.)):
     """
+    Args:
+        radius (int):
+        centre (tuple[float, float]): Measure from here, pixels right of and below the pixel in the middle
+
     Returns:
         tuple[np.ndarray, np.ndarray]: Distance to the centre and bearing (degrees, 0 is up, clockwise)
             of each pixel of a (2 * radius + 1) square
     """
     yy, xx = np.mgrid[-radius:radius + 1, -radius:radius + 1].astype(np.float32)
+    xx, yy = xx - centre[0], yy - centre[1]
     rr = np.sqrt(xx * xx + yy * yy)
     theta = (np.degrees(np.arctan2(xx, -yy)) + 360) % 360
     return rr, theta
