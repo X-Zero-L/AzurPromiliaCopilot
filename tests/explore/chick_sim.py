@@ -256,7 +256,7 @@ def play(plan, spec, plan_time=0., screen=Screen, wrong=(), start=None, **kwargs
 
     pilot.plan = timed
     pilot.fly(ui.frames())
-    plan.ways.unblock()
+    plan.unshut()
     return len(chick.taken), chick.taken[-1][0] if chick.taken else 0., chick
 
 

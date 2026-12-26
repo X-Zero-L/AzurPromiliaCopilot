@@ -39,12 +39,15 @@ def _steady(ui, spec, *, camera=True):
 
 
 def _safe(ui):
+    """
+    An ordinary wild kibo beside the pair is no reason to leave: only the view turns, she goes a metre and nothing is
+    struck or thrown. 10101 12-26: its plate stood in every picture, the chick 56° off the camera, and the course was
+    left without one turn.
+    """
     from tasks.combat.enemy import enemy_bars
-    from tasks.explore.minigames.camps import _close_plate, _protected
 
-    image = ui.device.image
     return not (ui.is_mounted() or ui.is_flying() or ui.is_auto_fighting() or ui.is_combo()
-                or _protected(ui) or _close_plate(image) or enemy_bars(image))
+                or ui.field_special_kibo() is not None or enemy_bars(ui.device.image))
 
 
 def pulse_ms(distance):
@@ -55,8 +58,6 @@ def pulse_ms(distance):
 
 def face_chick(ui, spec, chick):
     """Bring the chick ahead of the camera, then step straight at it, reading the row twice after each."""
-    from tasks.combat.enemy import enemy_bars
-    from tasks.explore.minigames.camps import _close_plate, _protected
     from tasks.explore.minigames.chick import _tap_transform
 
     bird = spec.object_world_pos(chick)
@@ -64,9 +65,7 @@ def face_chick(ui, spec, chick):
         fix = _steady(ui, spec)
         if fix is None:
             break
-        image = ui.device.image
-        if (ui.is_mounted() or ui.is_flying() or ui.is_auto_fighting() or ui.is_combo()
-                or _protected(ui) or _close_plate(image) or enemy_bars(image)):
+        if not _safe(ui):
             return False
         distance = math.dist(fix.position, bird[:2])
         if not .6 <= distance <= REACH:

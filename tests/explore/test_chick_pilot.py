@@ -434,6 +434,57 @@ def test_what_holds_her_is_ahead_of_where_she_is(plan):
     assert blocked == [points[0]]
 
 
+def test_a_yard_she_can_only_leave_past_the_place_that_shut_her_in_opens_again():
+    # 20011 in the simulator: up, "no way" for every landing was near it, down, held again, until the round ended
+    # Walls all round and a door of 2 m on foot only
+    field = course(wall=lambda x, z: (np.hypot(x, z) > 1.4) & (np.hypot(x, z) < 2.4) & ~((abs(x) < 1.) & (z > 0)))
+    rows, columns = np.indices((field.rows, field.columns))
+    x, z = -20 + (columns + .5) * CELL, 20 - (rows + .5) * CELL
+    field.ceilings[(abs(x) < 1.) & (z > 1.) & (z < 2.6), 0] = 2.
+    plan = Planner(field, SEEDS)
+    plan.first((0., 0.))
+    plan.shut((0., 0.), 0., 1.5)
+    up = plan.start((0., 0.), 7., flying=True)
+    way = plan.search(up)
+    assert way is None or not way.steps
+    # The pilot asks for that when a plan finds no way
+    plan.unshut()
+    assert not plan.search(up).left and not plan.ways.changed
+    # What she missed stays shut
+    plan.missed((0., 0.))
+    plan.unshut()
+    assert plan.lost.any() and not plan.trap.any()
+    assert not plan.first((0., 0.)).left and not plan.lost.any()
+
+
+@pytest.mark.parametrize('wall, tries, shut', (
+    # Between two walls there is no side to try, beside a fall there is none either but she is not shut in
+    (lambda x, z: (abs(x) > .5) & (abs(x) < 2) & (abs(z) < 5), 1, True), (None, 3, True), ('fall', 1, False)))
+def test_walls_on_both_sides_hold_her_as_well_as_a_try(plan, wall, tries, shut):
+    if wall == 'fall':
+        field = course()
+        field.floors[abs(np.indices((160, 160))[1] - 79.5) > 2, 0] = -5.
+        course_plan = Planner(field, SEEDS)
+    else:
+        course_plan = Planner(course(wall=wall), SEEDS)
+    track, told = Track(took=.3), []
+    pilot = Pilot(SimpleNamespace(joystick=track), SPEC, course_plan, None, None, clock=lambda: track.now)
+
+    def look():
+        track.now += .3
+        pilot.motion.fix((0., 1.5), track.now - .1)
+
+    pilot.look = look
+    pilot._loose = lambda angle, shut=False: told.append(shut)
+    pilot.motion.fix((0., 1.5), 0.)
+    pilot.took = .3
+    assert not pilot.follow([(0., 3., 0., 0., 0.), (0., 15., 0., 0., 0.)])
+    assert told == [shut]
+    assert any(angle not in (None, 0) for _, angle in track.log) is (tries == 3)
+    # No way leads there any more
+    assert bool(course_plan.trap.any()) is shut
+
+
 def test_pushes_are_kept_for_as_long_as_they_are_needed():
     # Several in one look round corners close together
     motion = Motion()
