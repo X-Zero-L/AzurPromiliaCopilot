@@ -48,7 +48,9 @@ def _ui(monkeypatch, labels=(), plates=(), special=None, corridor=True, species=
     ui.clear, ui.ago = clear, 0.
     # Lock-on waits for every plate here, tests/particle/test_lock.py is about the camps where it does not
     ui._particle_lock_fights = [[]] * LOCK_FIGHTS
-    ui.__dict__['minimap'] = SimpleNamespace(plane=100000, position=(10., 20.))
+    # The view stands still at a lock-on
+    ui.__dict__['minimap'] = SimpleNamespace(plane=100000, position=(10., 20.),
+                                             update=lambda image, rotation: SimpleNamespace(camera=90.))
     monkeypatch.setattr(ParticleFarm, 'special_seen_since',
                         lambda self: farm.time.time() - self.ago if self.clear else 0.)
     return ui
@@ -916,6 +918,7 @@ def test_a_line_of_every_visit(monkeypatch):
     assert ', none, ' in line and line.endswith(
         "s, 3 attacks to start it, 0 turns, nothing special near: False (0 from the mount), "
         "0 attacks by a plate read a look before, 0 turns to a plate behind something, "
+        "0 lock-ons before every plate was read, "
         "0 pauses in the fight, 0 of them by a second reading, 0 passed, "
         "last looks {'hit': 3} in 1.5s, "
         "looks {'its own': 4}")
