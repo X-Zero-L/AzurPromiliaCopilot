@@ -41,6 +41,7 @@ from assets.kibo.box.asset import (
     RELEASE_PAGE_REWARD,
 )
 from module.base.button import ClickButton, get_button
+from module.base.frames import save_frame
 from module.base.lang import game_lang
 from module.base.words import has_any_word, has_word, new_kanji, variants
 from module.config.config_file import ConfigFile
@@ -128,9 +129,10 @@ KIBO_RELEASE_CONFIRM = ClickButton((960, 664, 1160, 684), name='KIBO_RELEASE_CON
 # on CN only, so then ('cn',) first
 RELEASE_LANGS = ()
 RELEASE_PAGE_OK = ClickButton((960, 628, 1120, 650), name='RELEASE_PAGE_OK')
-# The kibo on the left of 放生确认 stand in rows of four, each with a dark bar under it, its score in the bar
+# The kibo on the left of 放生确认 stand in rows of four, each with a dark bar under it, its score in the bar. These are
+# the middles of the bars. A page has PAGE_MOST at most, the last row is empty
 RELEASE_PAGE_X = (154, 274, 395, 515)
-RELEASE_PAGE_Y = (165, 612)
+RELEASE_PAGE_Y = (256, 376, 497, 617)
 # The question when the day's rewards are used up, from the tables, never seen live, and the part that tells it
 RELEASE_REWARD_QUESTION = '今日奇波放生额外奖励已达上限，确认要放生吗？'
 RELEASE_REWARD_USED = ('额外奖励已达上限', 'お別れ追加報酬が上限に達し')
@@ -706,8 +708,16 @@ def kibo_score_bars(image: np.ndarray, columns, rows: tuple[int, int], end: int)
 
 
 def release_page_kibo(image: np.ndarray) -> list[tuple[int, int]]:
-    """Where the kibo on the page 放生确认 are, by the bar with the score under each"""
-    return kibo_score_bars(image, RELEASE_PAGE_X, RELEASE_PAGE_Y, end=28)
+    """
+    Where the kibo on the page 放生确认 are, by the bar with the score under each: every place that is not bare paper,
+    whatever lies on it. 78 to 86 % of a bar is darker than the paper, none of an empty place (15 pages, one of JP).
+
+    A dark strip anywhere in the column was taken for a bar before. The back of a 迅狼 is one: on 12-26 ten kibo were
+    eleven, and the page was cancelled.
+    """
+    return sorted(
+        (x, y) for x in RELEASE_PAGE_X for y in RELEASE_PAGE_Y
+        if (image[y - 5:y + 6, x - 12:x + 35].max(axis=2) < 200).mean() > 0.05)
 
 
 def release_page_scores(image: np.ndarray) -> list[int]:
@@ -1198,6 +1208,7 @@ class KiboBoxInspector(UI):
                         scores.append(score)
                         picked[house].add((row, col))
                         if not self.box_release_shows(row, col, rec, score):
+                            self._box_release_keep('selected')
                             self.release_state = 'differs'
                             return {}
                     elif self.release_question:
@@ -1206,16 +1217,24 @@ class KiboBoxInspector(UI):
             count = kibo_read_release_count(self.device.image)
             if not scores or count != len(scores):
                 logger.warning(f'KiboBox: release count {count}, selected {len(scores)}, cancelling')
+                self._box_release_keep('count')
                 self.release_state = '' if count == len(scores) else 'differs'
                 return {}
             if dry_run:
                 logger.info(f'KiboBox: dry run, {len(scores)} kibo could go')
                 return {}
             state = self.box_release_confirm(scores, respect=respect)
+            if state != 'released':
+                self._box_release_keep(state)
         finally:
             self.box_release_close()
         self.release_state = state
         return self._box_release_gone(before, picked) if self.release_tapped else {}
+
+    def _box_release_keep(self, why: str):
+        """The picture a release was given up on, masked: after 取消 nobody can tell what was on it"""
+        file = save_frame(self.device.image, 'bug', f'release_{why or "none"}')
+        logger.warning(f'放生：没有照计划放生，当时的画面存到 {file}')
 
     def _box_release_gone(self, before: dict, picked: dict) -> dict[int, set[tuple[int, int]]]:
         """

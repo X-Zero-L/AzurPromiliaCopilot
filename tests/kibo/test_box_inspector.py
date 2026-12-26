@@ -19,6 +19,7 @@ from tasks.kibo.box_inspector import (
     KIBO_LOCK_BUTTON,
     KIBO_RELEASE_BUTTON,
     KIBO_RELEASE_CONFIRM,
+    RELEASE_PAGE_X,
     UNKNOWN_PILL,
     KiboBoxInspector,
     box_occupied_slots,
@@ -35,6 +36,7 @@ from tasks.kibo.box_inspector import (
     kibo_parse_stat_grade,
     kibo_read_inspector,
     kibo_read_release_count,
+    kibo_score_bars,
     kibo_slot_button,
     kibo_slot_center,
     kibo_slot_has_crown,
@@ -48,6 +50,7 @@ from tasks.kibo.box_inspector import (
     kibo_species_named,
     kibo_stat_grade,
     release_only_rewards,
+    release_page_kibo,
     release_page_rewards,
     release_page_scores,
 )
@@ -205,9 +208,12 @@ class BoxSim(SimDevice):
         # The letters of the panel are not to be seen
         self.faded = False
         self.reads = []
+        # Names of the pictures of releases that were given up
+        self.kept = []
         self._img = np.full((720, 1280, 3), 180, dtype=np.uint8)
         super().__init__(clock)
         base = 'tasks.kibo.box_inspector.'
+        monkeypatch.setattr(base + 'save_frame', lambda img, folder, name: self.kept.append(name) or name)
         monkeypatch.setattr(base + 'kibo_read_release_count',
                             lambda img, ocr_fn=None: len(self.picked) if self.release and not self.dialog else None)
         monkeypatch.setattr(base + 'kibo_slot_release_status', lambda img, r, c: self.pills.get((r, c), ''))
@@ -471,7 +477,7 @@ class TestRelease:
         main = box(self.ROW, slow=slow)
         main.releases = True
         assert self.release(main, [(0, 0), (0, 1)]) == 2
-        assert list(main.device.kibo) == [(0, 2)]
+        assert list(main.device.kibo) == [(0, 2)] and not main.device.kept
 
     @pytest.mark.parametrize('scores', [[], [1000], [1000, 1002], [1000, 1000, 1001]])
     def test_a_page_that_differs(self, box, scores, monkeypatch):
@@ -480,7 +486,7 @@ class TestRelease:
         lines = []
         monkeypatch.setattr('tasks.kibo.box_inspector.logger.warning', lines.append)
         assert self.release(main, [(0, 0), (0, 1)]) == 0 and main.release_state == 'differs'
-        assert '不符' in lines[-1]
+        assert '不符' in lines[-2] and 'release_differs' in lines[-1] and main.device.kept == ['release_differs']
 
     @pytest.mark.parametrize('before', [0, 1, 2])
     def test_one_more_is_selected(self, box, before):
@@ -673,6 +679,27 @@ class TestReleasePage:
     def test_scores_and_rewards(self, frame, scores, rewards):
         page = image_load(collection(f'kibo/{frame}.webp'))
         assert release_page_scores(page) == scores and release_page_rewards(page) == rewards
+
+    def test_a_dark_kibo_is_no_second_bar(self):
+        """12-26 19:11, a 迅狼 among ten kibo was two of them. Here the hat of a 秋日守望者, from a box, same size"""
+        page = image_load(collection('kibo/release_page_limit.webp')).copy()
+        ten = release_page_kibo(page)
+        assert len(ten) == 10 and kibo_score_bars(page, RELEASE_PAGE_X, (165, 612), end=28)
+        page[281:390, 350:443] = image_load(collection('kibo/jp_release_selected.webp'))[60:169, 289:382]
+        assert len(kibo_score_bars(page, RELEASE_PAGE_X, (165, 612), end=28)) == 11
+        assert release_page_kibo(page) == ten
+        assert release_page_scores(page) == [3099, 3507, 3862, 4021, 4099, 4764, 4814, 4935, 5414, 6620]
+
+    def test_a_place_that_is_not_read_counts(self):
+        page = image_load(collection('kibo/release_page_limit.webp')).copy()
+        scores = release_page_scores(page)
+        # A bar without its number: a kibo all the same
+        page[368:385, 383:430] = 70
+        read = release_page_scores(page)
+        assert len(read) == 10 and [s for s in read if s not in scores] == read[:1] and read[0] < 100
+        # Something on a place of the last row
+        page[610:624, 150:180] = 120
+        assert len(release_page_scores(page)) == 11
 
     @image('kibo/release_reward.webp')
     def test_what_came_back_is_closed(self, main: UI):
