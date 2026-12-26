@@ -349,6 +349,11 @@ class TestDungeonHud:
         assert main.is_story_dungeon() and main.is_story_hud() and not main.is_in_main()
         main.device.screenshot = lambda: main.device.image
         assert main.story_tracker().target == QuestTarget.find(10202103)
+        # A run to look for an enemy asks the map of no world there, also with the plane of the one outside
+        main.minimap.plane, runs = 100000, []
+        main.joystick_hold = lambda **kwargs: runs.append(kwargs)
+        main.field_search_walk(0, -1, 2.5)
+        assert [run['duration'] for run in runs] == [2.5]
 
     @image('base/world_day.webp')
     def test_world(self, main: StoryQuest):

@@ -1,6 +1,7 @@
 """
 What the Planner reads on the screen: the planned characters on 角色 (level, HP, kibo, 星赐, 装备, 灵子).
 """
+import unicodedata
 from dataclasses import replace
 from functools import lru_cache
 
@@ -37,7 +38,9 @@ from assets.planner.asset import (
     REPLACE_UNEQUIP,
 )
 from module.base.button import ClickButton, get_button
+from module.base.lang import game_lang
 from module.base.server_day import server_day
+from module.ocr.keyword import normalize
 from module.ocr.ocr import Ocr, to_halfwidth
 from module.ui.draggable_list import DragList
 from tasks.combat.keywords import CharacterKit
@@ -57,13 +60,30 @@ UNREAD_STOP = 3
 # Server days with a look through the whole roster without a character, until the account is taken not to have it. It
 # stays in the plan until then, and select boxes stay closed for it: opened for those after it they cannot be closed
 ABSENT_DAYS = 3
+# Kana in small size, read as those in full size
+SMALL_KANA = str.maketrans('ァィゥェォッャュョヮぁぃぅぇぉっゃゅょゎ', 'アイウエオツヤユヨワあいうえおつやゆよわ')
+
+
+def fold_name(text) -> str:
+    """
+    A name as the OCR reads it at the size of a card: プ is read as ブ and テ as デ, ィ as イ (JP live 12-26: リリィ,
+    メイプル, テララ, ペイペイ). The names of all characters stay different.
+    """
+    text = unicodedata.normalize('NFD', normalize(text))
+    return ''.join(c for c in text if c not in '\u3099\u309a').translate(SMALL_KANA)
+
+
+def kit_name(kit) -> str:
+    """The name of a character as the game of this process shows it, folded"""
+    return fold_name(getattr(kit, game_lang()) or '')
 
 
 def match_non_avatar_kit(text: str):
     """
     Match `OCR_CHAR_NAME` text on `page_character` (`详情`) to a non-protagonist `CharacterKit`,
     tolerating single-character H.264/CloudWeb OCR slips on 3+ character names (e.g. '涂山小王' -> '涂山小玉',
-    '西芙莉推' -> '西芙莉雅') so gacha characters are never misclassified as `星临者` (`AVATAR`).
+    '西芙莉推' -> '西芙莉雅') so gacha characters are never misclassified as `星临者` (`AVATAR`). Slips are compared
+    with the names in the language of the game.
     """
     cleaned = to_halfwidth(text or '').strip()
     if not cleaned:
@@ -73,19 +93,14 @@ def match_non_avatar_kit(text: str):
     kit = CharacterKit.find_or_none(cleaned)
     if kit is not None:
         return None if kit.cn == AVATAR else kit
-    if len(cleaned) >= 3:
-        best = None
-        for cand in CharacterKit.all():
-            if cand.cn == AVATAR or len(cand.cn) != len(cleaned):
-                continue
-            diffs = sum(1 for a, b in zip(cleaned, cand.cn) if a != b)
-            if diffs == 1:
-                if best is not None and best.id != cand.id:
-                    return None
-                best = cand
-        if best is not None:
-            return best
-    return None
+    read = fold_name(cleaned)
+    slips = {}
+    for cand in CharacterKit.all():
+        name = kit_name(cand)
+        if cand.cn != AVATAR and read and len(name) == len(read):
+            slips.setdefault(sum(a != b for a, b in zip(read, name)), []).append(cand)
+    found = slips.get(0) or (slips.get(1) if len(read) >= 3 else None) or []
+    return found[0] if len(found) == 1 else None
 
 
 class OcrCharacterName(Ocr):
@@ -111,9 +126,10 @@ class OcrCharacterName(Ocr):
         """
         self.has_text = bool(result)
         kit = match_non_avatar_kit(result)
-        self.like_kit = kit is None and any(
-            2 * sum(a == b for a, b in zip(result, k.cn)) >= len(k.cn) for k in CharacterKit.all()
-            if k.cn != AVATAR and len(k.cn) == len(result))
+        read = fold_name(result)
+        self.like_kit = kit is None and bool(read) and any(
+            2 * sum(a == b for a, b in zip(read, kit_name(k))) >= len(read) for k in CharacterKit.all()
+            if k.cn != AVATAR and len(kit_name(k)) == len(read))
         return kit
 
 

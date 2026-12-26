@@ -15,6 +15,7 @@ from tasks.explore.minigames.camp_labels import CONFIRMED, EMPTY, UNKNOWN, Readi
 from tasks.explore.minigames.data import minigame_spec, minigame_specs
 from tasks.kibo.keywords import KiboSpecies
 from tasks.kibo.plate import KiboPlate
+from tasks.map.resource.const import CAMERA_FOCAL
 from tasks.map.world.world import DONE, FAILED, SKIP
 
 # PL20288 12-15 08:50: 布鲁达 Lv.66 and 蓝羽西格尼 Lv.68, the second a close 35 px tag at (732, 198)
@@ -484,6 +485,39 @@ def test_pl20316_a_chest_row_at_this_chest_opens_it_whatever_the_fix_says(monkey
     taken = rows and dist <= camp_defeat.ROW_FROM
     assert result == (DONE if taken else None)
     assert ui.interact_until_gone.called == bool(taken)
+
+
+def test_pl10307_she_turns_to_the_guard_also_when_the_map_lost_her(monkeypatch):
+    # JP 12-26 18:25: 13 s of reading, no fix on the picture after it, no turn, the lock-on took nothing, the guard at
+    # the left edge
+    guard = Reading(CONFIRMED, ((500084, 48, 137, 383, 24),))
+    camp = _camp(monkeypatch, pl=10307, readings=[guard], chest=lambda bouts: OPEN if bouts else SEALED)
+    ui = camp[0]
+    fix, looks = ui.minimap.update(), []
+    ui.joystick.camera = 200.
+
+    def update(*args, **kwargs):
+        looks.append(1)
+        return SimpleNamespace(**{**vars(fix), 'camera': None})
+
+    ui.minimap.update = update
+    assert _run(*camp) == DONE and looks
+    ui.camera_set.assert_not_called()
+    turn = ui.joystick.camera_turn.call_args.args[0]
+    assert turn == pytest.approx(math.degrees(math.atan((137 + 36 - 640) / CAMERA_FOCAL)))
+    assert ui._mg_settle.call_args_list[-2].args == (camp_defeat.TURN_SECONDS,)
+    ui.field_fight.assert_called_once()
+
+
+def test_far_guards_are_closed_in_on_also_when_the_map_lost_her(monkeypatch):
+    far = Reading(CONFIRMED, ((500186, 66, 900, 300, 19),))
+    close = Reading(CONFIRMED, ((500186, 66, 600, 300, 30),))
+    ui, spec, roster, reward, guard = _camp(monkeypatch, readings=[close])
+    ui.minimap.update = lambda *args, **kwargs: SimpleNamespace(camera=None)
+    ui.joystick.camera = 350.
+    assert camp_defeat._close_in(ui, spec, None, None, far) is close
+    assert ui.joystick.camera == 350.
+    assert ui.joystick.hold.call_args.args[0] == pytest.approx(camp_defeat.tag_bearing(350., (900, 300, 19)))
 
 
 def test_pl20297_a_small_tag_is_walked_to_and_reacquired_when_lost(monkeypatch):

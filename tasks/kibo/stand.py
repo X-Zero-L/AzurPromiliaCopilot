@@ -12,6 +12,7 @@ from typing import NamedTuple
 from tasks.kibo.keywords import KiboSource
 from tasks.kibo.keywords.pack import PACKS
 from tasks.kibo.target import camp_fights
+from tasks.map.resource.const import CAMERA_BACK
 from tasks.map.route.walk import STEEP, WATER
 
 # Star-link locks and hits from this far as well as from close by (logs of December: 11 of 15 tries at 12 to 16 m had a
@@ -31,7 +32,7 @@ SIGHT_STEP = 2.
 # Metres of a step back from a fight, 0.8 s at a run
 STEP_METRES = 5.
 # Metres from her back to the camera
-CAMERA_BOOM = 5.
+CAMERA_BOOM = CAMERA_BACK
 # Degrees up to a plate the level view still shows well: its picture ends at 17
 LEVEL_UP = 10.
 

@@ -427,7 +427,7 @@ def _unsure(ui):
 def test_more_looks_from_the_same_place_before_she_moves(monkeypatch):
     ui, done = _look_on(monkeypatch)
     plates = [KiboPlate((640, 300), 1.)]
-    ui._field_kibo_at, ui._particle_unsure = 100., (farm.UnsurePlate(640, 300, 1, 100.),)
+    ui._field_kibo_at, ui._particle_unsure = 100., (farm.UnsurePlate(640, 300, 1, 100., size=1.),)
     ui.field_tap = lambda button: done.append('let go')
     ui.is_field_locked_on = lambda: True
     # The lock-on stays as it is, on or off, until she moves
@@ -448,14 +448,15 @@ def test_more_looks_from_the_same_place_before_she_moves(monkeypatch):
 def test_where_a_plate_that_was_not_read_is_after_a_turn_or_a_walk(monkeypatch):
     def after(x, size):
         ui, done = _look_on(monkeypatch)
-        ui._particle_unsure = tuple(farm.UnsurePlate(place, 300, 1, 100., reads=1) for place in (640, 1043))
+        ui._particle_unsure = tuple(farm.UnsurePlate(place, 300, 1, 100., size=size, reads=1) for place in (640, 1043))
         ui.particle_go(x, size)
         assert all(plate.reads == (plate.x is not None) for plate in ui._particle_unsure)
         return _unsure(ui), done
-    # Turned to it from here, the others are as much farther to the left
-    assert after(1043, 3.) == ([(237, 300), (640, 300)], [('turn', 33)])
+    # Turned to it from here: it was near the camera behind her and is in front of her now, lower in the picture. So was
+    # the other one, and is a little aside now
+    assert after(1043, 3.) == ([(744, 326), (640, 338)], [('turn', 138)])
     # Up to it: that one is ahead of her, at a height that is not known. What was read of it before counts (12-24 20:15)
-    assert after(1043, 1.) == ([(None, None), (640, None)], [('turn', 33), ('walk', 0, 1.4)])
+    assert after(1043, 1.) == ([(None, None), (640, None)], [('turn', 52), ('walk', 0, 1.4)])
     assert after(640, 1.)[0] == [(640, None), (None, None)]
     assert after(700, 1.)[0] == [(None, None)] * 2
     ui, _ = _look_on(monkeypatch)
@@ -718,9 +719,11 @@ def _look_on(monkeypatch):
 @pytest.mark.parametrize('target, steps', [
     # (seconds ago, x, size)
     ((1, 640, 1.), [('walk', 0, 1.4)]),
-    # The camera is 60 degrees high
-    ((1, 1100, 1.), [('turn', 36), ('walk', 0, 1.4)]),
-    ((1, 180, 1.6), [('turn', -36), ('walk', 0, .8)]),
+    # The camera is behind her: the nearer it stands the farther she has to turn (test_view.py)
+    ((1, 1100, 1.), [('turn', 57), ('walk', 0, 1.4)]),
+    ((1, 900, 1.), [('turn', 37), ('walk', 0, 1.4)]),
+    ((1, 180, 1.6), [('turn', -87), ('walk', 0, .8)]),
+    ((1, 1192, 3.), [('turn', 136)]),
     # Right before her
     ((1, 660, 2.8), []),
     ((farm.SEEN_SECONDS + 1, 640, 1.), [('turn', 120)]),
@@ -731,8 +734,8 @@ def test_to_what_was_seen(monkeypatch, target, steps):
     ui._particle_target = 100. - ago, x, size
     assert ui.field_look_on()
     assert done == steps
-    # Not after a turn to something she saw
-    assert ui._field_turned is (steps == [('turn', 120)])
+    # Not after a small turn to something she saw
+    assert ui._field_turned is any(step == 'turn' and abs(degree) > 45 for step, degree, *_ in steps)
 
 
 def test_no_more_turns_where_nothing_is(monkeypatch):
@@ -909,7 +912,8 @@ def test_a_line_of_every_visit(monkeypatch):
     line = camp.lines['ParticleVisit']
     assert ', none, ' in line and line.endswith(
         "s, 3 attacks to start it, 0 turns, nothing special near: False (0 from the mount), "
-        "0 attacks by a plate read a look before, 0 pauses in the fight, 0 of them by a second reading, 0 passed, "
+        "0 attacks by a plate read a look before, 0 turns to a plate behind something, "
+        "0 pauses in the fight, 0 of them by a second reading, 0 passed, "
         "last looks {'hit': 3} in 1.5s, "
         "looks {'its own': 4}")
 
@@ -996,7 +1000,7 @@ def test_a_plate_that_flickers_does_not_let_go_of_the_lock(monkeypatch):
 def test_its_own_kibo_is_turned_to_while_nothing_may_be_attacked(monkeypatch):
     ui, done = _look_on(monkeypatch)
     ui._field_own, ui._particle_target = True, (100., 1043, 1.5)
-    assert ui.field_look_on() and done == [('turn', 33), ('walk', 0, .8)]
+    assert ui.field_look_on() and done == [('turn', 78), ('walk', 0, .8)]
     monkeypatch.setattr(farm, 'lock_star', lambda image: STAR)
     ui._particle_target = 100., 1043, 1.5
     assert ui.field_look_on() and len(done) == 2
@@ -1006,10 +1010,10 @@ def test_a_kibo_of_the_camp_aside_is_faced_before_the_lock_on(monkeypatch):
     camp = _Camp(monkeypatch, {BESIDE: READ_OWN}, None)
     with camp.ui.particle_gate(CAMP):
         camp.looks(1)
-        assert camp.done == ['turn 23', 'walk 1.4'] and not camp.ui._field_lock_new
+        assert camp.done == ['turn 37', 'walk 1.4'] and not camp.ui._field_lock_new
         camp.looks(2)
     # Not for ever, and nothing is hit before the look after the lock-on
-    assert camp.done.count('turn 23') == farm.LOCK_FACES and 'lock' in camp.done and 'attack' not in camp.done
+    assert camp.done.count('turn 37') == farm.LOCK_FACES and 'lock' in camp.done and 'attack' not in camp.done
 
 
 def test_a_kibo_that_is_not_sure_is_not_faced_before_the_lock_on(monkeypatch):
@@ -1069,12 +1073,12 @@ NOT_READ, HIDDEN_WORD = (0, '一金隆', 'text'), (0, '火花雀', 'place')
 
 @pytest.mark.parametrize('seen, star, first, why', [
     # 12-25 03:00, 小黑小白: 43 s beside one that was read on 7 looks of 7, locked on was another one behind a wall
-    ({(496, 133): READ_OWN}, (804, 218), ['lock', 'turn -13', 'walk 1.4', 'attack'], 'its own, another one locked on'),
+    ({(496, 133): READ_OWN}, (804, 218), ['lock', 'turn -22', 'walk 1.4', 'attack'], 'its own, another one locked on'),
     # Others that are not read, or something may stand before the name: 14 of 38 visits
     ({OVER: READ_OWN, BESIDE: NOT_READ}, STAR, ['attack'], 'its own'),
     ({OVER: READ_OWN, BESIDE: HIDDEN_WORD}, STAR, ['attack'], 'its own'),
     # A bystander is locked on
-    ({OVER: READ_OTHER, BESIDE: READ_OWN}, STAR, ['lock', 'turn 23', 'walk 1.4', 'attack'],
+    ({OVER: READ_OTHER, BESIDE: READ_OWN}, STAR, ['lock', 'turn 37', 'walk 1.4', 'attack'],
      'its own, another one locked on')])
 def test_its_own_kibo_is_attacked_wherever_the_star_is(monkeypatch, seen, star, first, why):
     camp = _Camp(monkeypatch, seen, star, clear=True)
@@ -1088,6 +1092,14 @@ def test_its_own_kibo_is_attacked_wherever_the_star_is(monkeypatch, seen, star, 
         with camp.ui.particle_gate(CAMP):
             camp.looks(4)
         assert 'attack' not in camp.done
+
+
+def test_a_look_after_a_turn_to_another_side(monkeypatch):
+    camp = _Camp(monkeypatch, {OVER: READ_OTHER, (1100, 300): READ_OWN}, STAR, clear=True)
+    with camp.ui.particle_gate(CAMP):
+        camp.looks(2)
+        assert camp.done == ['lock', 'turn 57', 'walk 1.4'] and camp.ui._field_turned
+        assert not camp.ui._particle_attacks
 
 
 def test_a_special_kibo_comes_while_she_turns_to_its_own_one(monkeypatch):
@@ -1170,6 +1182,86 @@ def test_what_is_locked_on_without_a_plate_is_written_down(monkeypatch, seen):
 
 
 HIDDEN, WORD, COLOUR = (0, '火花省', 'text'), (0, '火花雀', 'word'), (0, '', 'colour')
+
+
+# Below a button of the menu, at the portraits of the squad, and where the first is after its turn
+MENU, SQUAD, OPEN = (892, 70), (1160, 230), (580, 130)
+UNREAD = (0, '', 'icon')
+
+
+def _covered(monkeypatch, *looks, star=None):
+    """
+    Looks of field_fight() at a camp, each {place: reading} of plates of size 1.5
+
+    Returns:
+        tuple[ParticleFarm, list[str]]: What was done, a '|' after each look
+    """
+    seen = {}
+    camp = _Camp(monkeypatch, seen, star)
+    ui, now = camp.ui, [100.]
+    monkeypatch.setattr(farm, 'time', SimpleNamespace(time=lambda: now[0], strftime=lambda form: ''))
+    monkeypatch.setattr(field, 'time', farm.time)
+    ui.is_field_locked_on = lambda: star is not None
+    ui.particle_turn = lambda degree: (camp.done.append(f'turn {degree:.0f}'), ui.particle_moved())
+    with ui.particle_gate(CAMP):
+        locked = star is not None
+        ui._field_starting = True
+        for look in looks:
+            now[0] += 1
+            seen.clear()
+            seen.update(look)
+            ui.raw = [KiboPlate(icon, 1., 1.5, level=True) for icon in look]
+            ui.device.image = np.zeros((720, 1280, 3), np.uint8)
+            near = ui.field_kibo_plates()
+            if near:
+                ui._field_kibo_at = now[0]
+            locked = ui.field_start(near, locked)
+            camp.done.append('|')
+    return ui, camp.done
+
+
+def test_a_plate_behind_a_button_is_turned_to_at_once(monkeypatch):
+    ui, done = _covered(monkeypatch, {MENU: UNREAD}, {OPEN: READ_OWN}, {OPEN: READ_OWN}, {OPEN: READ_OWN})
+    assert done[:2] == ['turn 76', '|'] and ui._particle_cover_turns == 1
+    # It is known where it is after that: read there twice it holds nothing back
+    assert done[2:5] == ['|', 'lock', '|'] and not ui._particle_covers and not ui._particle_unsure
+    # What it was is known now, so what fights there may be hit
+    assert not ui._field_turned
+    ui, _ = _covered(monkeypatch, {MENU: UNREAD}, {})
+    assert ui._field_turned
+    # The view stays on what is locked on
+    assert _covered(monkeypatch, {MENU: UNREAD}, star=STAR)[1] == ['lock', 'turn 76', '|']
+
+
+@pytest.mark.parametrize('looks, turns', [
+    # Behind something again after its turn, or not read there: as before, looks from the same place
+    ([{MENU: UNREAD}, {(620, 160): UNREAD}, {(620, 160): UNREAD}], 1),
+    ([{SQUAD: UNREAD}, {OPEN: UNREAD}, {MENU: UNREAD}], 1),
+    # Gone after its turn: the one that shows elsewhere may be it
+    ([{MENU: UNREAD}, {SQUAD: UNREAD}, {SQUAD: UNREAD}], 1),
+    # Another one, while it is there itself, or read
+    ([{MENU: UNREAD}, {OPEN: UNREAD, SQUAD: UNREAD}], 2),
+    ([{MENU: UNREAD}, {OPEN: READ_OWN, SQUAD: UNREAD}], 2),
+    # Not without an end
+    ([{MENU: UNREAD}, {OPEN: READ_OWN, SQUAD: UNREAD}, {(580, 238): READ_OWN, SQUAD: UNREAD}] * 2, farm.COVER_TURNS),
+    # Nothing is in front of it
+    ([{OVER: UNREAD}] * 3, 0), ([{MENU: READ_OWN}] * 2, 0),
+])
+def test_one_turn_for_each_plate_behind_something(monkeypatch, looks, turns):
+    assert _covered(monkeypatch, *looks)[0]._particle_cover_turns == turns
+
+
+def test_the_plate_beside_it_does_not_answer_for_it(monkeypatch):
+    # Behind the one that is read after the turn, it is not gone. Here the camp's own kibo stand, no other plate counts
+    ui, done = _covered(monkeypatch, {MENU: UNREAD, (1010, 300): READ_OWN}, *[{OPEN: READ_OWN}] * 3)
+    assert [plate.crowd for plate in ui._particle_unsure] == [2] and 'attack' not in done and 'lock' not in done
+
+
+def test_a_plate_of_unknown_size_is_not_found_again(monkeypatch):
+    monkeypatch.setattr(farm, 'plate_scale', lambda image, plate: 0)
+    ui, _ = _covered(monkeypatch, {SQUAD: UNREAD}, {OPEN: READ_OWN}, {OPEN: READ_OWN})
+    # It holds the fight back for its time
+    assert ui._particle_unsure and ui._particle_covers == ((None, None),)
 
 
 def _stays(monkeypatch, looks, between=None, corridor=True):

@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 import cv2
@@ -50,7 +51,7 @@ from tasks.map.world.world import World
 from tasks.combat.keywords import CharacterKit
 from tasks.kibo.box_record import marks_drop
 from tasks.planner.model import AVATAR
-from tasks.planner.scan import match_non_avatar_kit
+from tasks.planner.scan import fold_name, kit_name, match_non_avatar_kit
 from tasks.tool import team_picker
 from tasks.tool.team_guide import Owned, explain, guide_assign, guide_targets
 from tasks.tool.team_kibo import kibo_assign, prefer_kibo
@@ -438,37 +439,59 @@ def parse_names(text: str) -> List[str]:
     return [n.strip() for n in str(text or '').replace('，', ',').replace('、', ',').split(',') if n.strip()]
 
 
-def resolve_card_names(texts: Sequence[str]) -> List[str]:
+def is_slip(read: str, name: str) -> bool:
+    """If a folded text is the name with one wrong letter, or without its double one (ノノ is read as ノ)"""
+    if len(read) == len(name):
+        return sum(a != b for a, b in zip(read, name)) <= 1
+    return re.sub(r'(.)\1', r'\1', name) == read
+
+
+def name_likeness(text: str, taken=()) -> float:
     """
-    The character of each card text: exact, then one wrong character (the video stream turns 夏儿 into 复儿),
-    then the one text of no character is the player's own avatar.
+    Returns:
+        float: How much the text is like the name of a character that is not taken, 0 to 1. 1 for a single letter: a
+            piece of a name, all of them have two at least
+    """
+    read = fold_name(text)
+    if len(read) < 2:
+        return 1.
+    return max((SequenceMatcher(None, read, kit_name(kit), autojunk=False).ratio() for kit in CharacterKit.all()
+                if kit.cn != AVATAR and kit.cn not in taken), default=0.)
+
+
+def resolve_card_names(texts: Sequence[str], known: Sequence[str] = ()) -> List[str]:
+    """
+    The character of each card text: exact, then a slip (the video stream turns 夏儿 into 复儿), then the one text of
+    no character is the player's own avatar.
+
+    Args:
+        texts:
+        known: the names of cards that were read before, '' for the others
 
     Returns:
         list[str]: a kit name for each text, AVATAR for the avatar, '' for nothing
     """
-    names = [''] * len(texts)
-    taken = set()
+    names = [*known, *[''] * (len(texts) - len(known))]
+    taken = {name for name in names if name}
     for i, text in enumerate(texts):
-        kit = match_non_avatar_kit(text)
+        kit = match_non_avatar_kit(text) if not names[i] else None
         if kit is not None and kit.cn not in taken:
             names[i] = kit.cn
             taken.add(kit.cn)
     for i, text in enumerate(texts):
-        text = (text or '').strip()
-        if names[i] or not text:
+        read = fold_name(text or '')
+        if names[i] or not read:
             continue
-        best = []
-        for kit in CharacterKit.all():
-            if kit.cn == AVATAR or kit.cn in taken or len(kit.cn) != len(text):
-                continue
-            if sum(1 for a, b in zip(text, kit.cn) if a != b) <= 1:
-                best.append(kit.cn)
+        best = {kit.cn for kit in CharacterKit.all()
+                if kit.cn != AVATAR and kit.cn not in taken and is_slip(read, kit_name(kit))}
         if len(best) == 1:
-            names[i] = best[0]
-            taken.add(best[0])
+            names[i] = best.pop()
+            taken.add(names[i])
     rest = [i for i, text in enumerate(texts) if not names[i] and (text or '').strip()]
-    # The avatar's card carries the player's nickname, often latin letters
-    rest.sort(key=lambda i: 0 if any(ch.isascii() and ch.isalpha() for ch in texts[i]) else 1)
+    # The avatar's card carries the player's nickname, the others are misread: リリィ was the avatar for one letter read
+    # as a latin one (JP live 12-26). So the text least like a character, then latin letters, then the longest
+    rest.sort(key=lambda i: (round(name_likeness(texts[i], taken), 2),
+                             not any(ch.isascii() and ch.isalpha() for ch in texts[i]), -len(texts[i])))
     if rest:
         names[rest[0]] = AVATAR
     return names
@@ -486,6 +509,8 @@ class TeamSet(World):
     # Taps on 编队 of the menu that may go unanswered before giving up: the game refuses it in a fight and inside a
     # running challenge
     TEAM_OPEN_TRIES = 3
+    # Cards of the open editor that were read as a character, (row, col) -> name. They keep their places
+    _team_named: Dict[Tuple[int, int], str] = {}
 
     def team_land(self) -> bool:
         """
@@ -617,12 +642,12 @@ class TeamSet(World):
                 if not self.team_cell_has_card(r, c):
                     continue
                 text = OCR_TEAM_CELLS[r][c].ocr_single_line(self.device.image)
-                if not text.strip():
+                if not text.strip() and not (names and (r, c) in self._team_named):
                     continue
                 cells.append((r, c))
                 texts.append(text)
         if names:
-            known = resolve_card_names(texts)
+            known = resolve_card_names(texts, self.team_named(cells, texts))
             unknown = [text for text, name in zip(texts, known) if name in ('', AVATAR)]
             if len(unknown) == 1:
                 learn_name(unknown[0])
@@ -633,6 +658,26 @@ class TeamSet(World):
             digits = ''.join(ch for ch in text if ch.isdigit())
             cards.append(Card(r, c, '', level=int(digits) if digits else 0))
         return cards
+
+    def team_named(self, cells: Sequence[Tuple[int, int]], texts: Sequence[str]) -> List[str]:
+        """
+        What the cards were read as since the editor opened, with this read: a card that is chosen is darker and may be
+        read then only, or not any more.
+
+        Returns:
+            list[str]: The character of each card, '' for one that was not read as any
+        """
+        read = {}
+        for cell, text in zip(cells, texts):
+            kit = match_non_avatar_kit(text)
+            if kit is not None and kit.cn not in read.values():
+                read[cell] = kit.cn
+        named = {cell: name for cell, name in self._team_named.items() if name not in read.values()}
+        if any(self._team_named.get(cell, name) != name for cell, name in read.items()):
+            # Other cards than before
+            named = {}
+        self._team_named = {**named, **read}
+        return [self._team_named.get(cell, '') for cell in cells]
 
     def team_badge_read(self, card: Card) -> int:
         """
@@ -677,6 +722,7 @@ class TeamSet(World):
             in: page_team
             out: 快捷编队
         """
+        self._team_named = {}
         for _ in self.loop(timeout=20):
             if self.appear(QUICK_TEAM_CHECK):
                 return True
@@ -825,12 +871,14 @@ class TeamSet(World):
     # Changing
     def team_fill(self, names: Sequence[str], max_rounds: int = 8) -> bool:
         """
-        Put `names` in slots 1..3: tap a slot, tap the card of the wanted character, until the badges agree.
+        Put `names` in slots 1..3: tap a slot, tap the card of the wanted character, until the badges agree. A card
+        that was tapped and has the badge of its slot is in there, also if its name is not read any more: a second tap
+        would take it out.
 
         Pages:
             in: 快捷编队
         """
-        tries = {}
+        tries, tapped = {}, {}
         for round_ in range(max_rounds):
             self.device.screenshot()
             cards = self.team_cards_read(names=True)
@@ -840,6 +888,11 @@ class TeamSet(World):
             for card in cards:
                 card.slot = self.team_badge_read(card)
             in_slot = {c.slot: c for c in cards if c.slot}
+            named = {(c.row, c.col) for c in cards}
+            for i, card in tapped.items():
+                if i not in in_slot and (card.row, card.col) not in named and self.team_badge_read(card) == i:
+                    logger.info(f'Slot {i}: {names[i - 1]} has its number, the name is not read')
+                    in_slot[i] = by_name[names[i - 1]] = card
             wrong = [i for i, want in enumerate(names, 1)
                      if in_slot.get(i) is None or in_slot[i] is not by_name.get(want)]
             if not wrong:
@@ -858,6 +911,7 @@ class TeamSet(World):
                                           name=f'TEAM_SLOT_{i}'))
             self.team_settle(0.8)
             self.device.click(by_name[want].button)
+            tapped[i] = by_name[want]
             self.team_settle(0.8)
         return False
 

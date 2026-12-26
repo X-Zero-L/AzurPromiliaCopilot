@@ -85,9 +85,6 @@ NAME_WIDE = 3.
 # of them within .6. With a hidden tag before it 5.9 and more to the right (201 plates, 6 species), and 2.4 on a plate
 # without the icon that has a light where that would be. And px from one glyph to the next, 6.2 to 9.2 on those plates
 NAME_OFF_GLYPHS = (-3.6, 1.)
-# To the right the same beside a proven icon: 6 more of 43 plates refused for the place at 12-25 19:23, and none of 201
-# of a special kibo, with its word covered by hand 5.5 and more
-NAME_OFF_GLYPHS_ICON = 2.
 NAME_PITCH = (6., 9.2)
 # Languages with recorded plates of both words that can stand before a name, 异色 and 星彩: covered by hand, none of
 # them passed (test_name_glyphs.py)
@@ -358,10 +355,8 @@ def _is_name_in_place(image, plate, box, text, name, middle, sure):
     if found is None:
         return False
     off, pitch = found
-    right = NAME_OFF_ICON if not sure else \
-        NAME_OFF_GLYPHS_ICON if middle == NAME_MIDDLE[True] else NAME_OFF_GLYPHS[1]
     inside = (_clean(text) == _clean(name)
-              and NAME_OFF_GLYPHS[0] <= off <= right
+              and NAME_OFF_GLYPHS[0] <= off <= (NAME_OFF_GLYPHS[1] if sure else NAME_OFF_ICON)
               and NAME_PITCH[0] <= pitch <= NAME_PITCH[1])
     proven = game_lang() in NAME_GLYPHS_PROVEN
     logger.info(f'Plate {name}: read as {text}, its glyphs {off:+.1f} off the middle, {pitch:.1f} apart, '

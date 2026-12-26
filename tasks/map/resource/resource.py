@@ -21,7 +21,7 @@ from alasio.ext import env
 from alasio.ext.cache import cached_property
 
 from module.base.imread import imread
-from tasks.map.resource.const import CAMERA_BACK, CAMERA_FOCAL
+from tasks.map.resource.const import CAMERA_BACK, CAMERA_FOCAL, CAMERA_LEAST
 
 MAP_FOLDER = 'assets/map'
 
@@ -223,6 +223,63 @@ def view_angle(x, metres=0., focal=CAMERA_FOCAL):
     if metres:
         angle += math.asin(min(max(CAMERA_BACK * math.sin(angle) / max(metres, CAMERA_BACK), -1.), 1.))
     return math.degrees(angle)
+
+
+def view_spot(x, metres):
+    """
+    Where something in the picture is around the character. The camera stands CAMERA_BACK metres behind her: what is big
+    at the side of the picture is beside or behind her.
+
+    Args:
+        x (float): On the screen, 1280 wide
+        metres (float): How far it is from the camera, as the size of something on the screen tells. If it is known how
+            far it is from her, as the number of a marker tells, that is view_angle()
+
+    Returns:
+        tuple[float, float]: Metres to the right of her and ahead of her, in the view as it is
+    """
+    angle = math.atan2(x - 640, CAMERA_FOCAL)
+    return metres * math.sin(angle), metres * math.cos(angle) - CAMERA_BACK
+
+
+def view_shown(spot, degree=0.):
+    """
+    Args:
+        spot (tuple[float, float]): Metres to the right of her and ahead of her, view_spot()
+        degree (float): The view is turned by from there, positive is clockwise. The camera goes round her
+
+    Returns:
+        tuple[float, float] | None: x on the screen then and metres from the plane of the camera, None if it is beside
+            or behind the camera
+    """
+    right, ahead = spot
+    turn = math.radians(degree)
+    depth = right * math.sin(turn) + ahead * math.cos(turn) + CAMERA_BACK
+    if depth < CAMERA_LEAST:
+        return None
+    return 640 + CAMERA_FOCAL * (right * math.cos(turn) - ahead * math.sin(turn)) / depth, depth
+
+
+def view_turn(x, metres, to=640):
+    """
+    The turn of the view (Joystick.camera_turn) that brings something from one place of the screen to another. The angle
+    between them on the screen is not enough: of 17 turns by that to a kibo less than 5 m from the camera (12-24 to
+    12-26) two brought it within 100 px of the middle. On 22 turns of a film this has the place after it within 44 px in
+    the middle, one was more than 100 off. With a wall behind her the camera is nearer, and the turn too far.
+
+    Args:
+        x (float): On the screen
+        metres (float): How far it is from the camera
+        to (float): Where it is to be on the screen
+
+    Returns:
+        float: Degrees, -180 to 180, positive is clockwise
+    """
+    right, ahead = view_spot(x, metres)
+    aside = math.atan2(to - 640, CAMERA_FOCAL)
+    # What stands beside her is never far from the middle of the picture
+    more = math.asin(min(max(CAMERA_BACK * math.sin(aside) / max(math.hypot(right, ahead), .01), -1.), 1.))
+    return angle_diff(math.degrees(math.atan2(right, ahead) - aside - more), 0.)
 
 
 def angle_diff(a, b):

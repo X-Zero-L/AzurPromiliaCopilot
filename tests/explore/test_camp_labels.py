@@ -1,4 +1,6 @@
 """Level and name tags beside a guarded chest, read twice against the roster."""
+import math
+
 import numpy as np
 import pytest
 
@@ -8,6 +10,8 @@ from tasks.explore.minigames import camp_roster as roster
 from tasks.explore.minigames.camp_labels import (
     CONFIRMED, DUPLICATE, EMPTY, PENDING, UNKNOWN, CampLabels, Label, name_of, roster_names, species_names,
     unlabelled_plates)
+from tasks.explore.minigames.camp_defeat import LOOK_STEP
+from tasks.map.resource.const import CAMERA_FOCAL
 from tasks.kibo.plate import KiboPlate
 from tasks.explore.minigames.data import minigame_spec, minigame_specs
 
@@ -41,14 +45,17 @@ def _moved(pair, dx):
 
 def test_blocks_are_named_constants_within_the_pixel_limit():
     for x1, y1, x2, y2 in (labels.FIELD_UPPER, labels.FIELD_LOWER, labels.FIELD_LEFT):
-        assert 0 < (x2 - x1) * (y2 - y1) <= labels.MAX_OCR_PIXELS == 420000
+        assert 0 < (x2 - x1) * (y2 - y1) <= labels.MAX_OCR_PIXELS == 420000 and x2 - x1 <= 960
     assert labels.OCR_CAMP_LABELS_UPPER.area == labels.FIELD_UPPER
     assert labels.OCR_CAMP_LABELS_LOWER.area == labels.FIELD_LOWER
     assert labels.OCR_CAMP_LABELS_LEFT.area == labels.FIELD_LEFT
     # The left block stays under the quest tracker (y <= 350) and above the mount / walk buttons (y >= 530).
     assert labels.FIELD_LEFT[1] >= 355 and labels.FIELD_LEFT[3] <= 520
-    # Neither covers the minimap or the buttons at the lower right.
-    assert labels.FIELD_UPPER[0] >= 245 and labels.FIELD_LOWER[1] >= 205 and labels.FIELD_LOWER[2] <= 800
+    # None covers the minimap. The lower one reaches a tag between the buttons, at (1086, 488)-(1141, 508) on JP
+    # 12-26 18:22, and between two looks no more than a sixth of the ground beside her stays unseen.
+    assert labels.FIELD_UPPER[0] >= 245 and labels.FIELD_LOWER[1] >= 205 and labels.FIELD_LOWER[2] >= 1141
+    left, right = (math.degrees(math.atan((x - 640) / CAMERA_FOCAL)) for x in labels.FIELD_LOWER[::2])
+    assert LOOK_STEP - (right - left) < LOOK_STEP / 6
 
 
 def test_level_is_paired_with_the_name_right_under_it_and_the_tracker_is_no_label(camp):

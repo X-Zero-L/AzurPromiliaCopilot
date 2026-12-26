@@ -40,8 +40,9 @@ from tasks.explore.minigames.camp_catch import (
 from tasks.explore.minigames.camp_labels import CONFIRMED, EMPTY, CampLabels
 from tasks.explore.minigames.camp_roster import camp_roster
 from tasks.explore.minigames.data import minigame_spec
+from tasks.map.control.camera_drag import TURN_SECONDS
 from tasks.map.resource.const import CAMERA_FOCAL
-from tasks.map.resource.resource import bearing
+from tasks.map.resource.resource import angle_diff, bearing
 from tasks.map.route.objects import load_objects
 from tasks.map.world.world import DONE, FAILED, SKIP
 
@@ -346,10 +347,7 @@ def _defeat(ui, spec, roster, reward, guard, deadline, gate, corridor):
             continue
         if reading.status != CONFIRMED:
             continue
-        fix = ui.minimap.update(ui.device.image, rotation=False)
-        target = max(reading.guards, key=lambda tag: tag[4])
-        if fix.camera is not None:
-            ui.camera_set(tag_bearing(fix.camera, target[2:]), threshold=10, trials=2)
+        _face(ui, max(reading.guards, key=lambda tag: tag[4])[2:])
         logger.info(f'T12 pl={spec.id}: guards {[tag[:2] for tag in reading.guards]}, provoked bout {provoked}/{BOUTS}')
         outcome = _bout(ui, spec, bouts, provoke=True, deadline=deadline)
         if outcome is not None:
@@ -382,6 +380,21 @@ def _search_point(ui, spec, guard, dx, dz):
     return point[0], point[1], y
 
 
+def _face(ui, tag):
+    """
+    Turn the view to a guard before a bout: the lock-on takes what stands in front of her. JP 12-26 18:25 PL10307: the
+    tags took 13 s to read on a busy host, the map had to find her anew for one picture, nobody turned, and the lock-on
+    took nothing with the guard 4 m off at the left edge. The turn needs no map, only the picture the tag was read on.
+    """
+    fix = ui.minimap.update(ui.device.image, rotation=False)
+    if fix.camera is not None:
+        ui.camera_set(tag_bearing(fix.camera, tag), threshold=10, trials=2)
+        return
+    turn = angle_diff(tag_bearing(0., tag), 0.)
+    if abs(turn) > 10. and ui.joystick.camera_turn(turn):
+        ui._mg_settle(TURN_SECONDS)
+
+
 def _close_in(ui, spec, reader, corridor, reading):
     """
     PL20288 12-15 13:54-13:55: two provoked bouts at a 布鲁达 and the 蓝羽西格尼 under 14-20 px tags, out of reach:
@@ -399,13 +412,13 @@ def _close_in(ui, spec, reader, corridor, reading):
         if target[4] >= PROVOKE_TAG:
             break
         fix = ui.minimap.update(ui.device.image, rotation=False)
-        if fix.camera is None:
-            break
-        heading = tag_bearing(fix.camera, target[2:])
+        # Where the map lost her, the direction is taken from the picture alone (_face)
+        camera = ui.joystick.camera if fix.camera is None else fix.camera
+        heading = tag_bearing(camera, target[2:])
         small = target[4] < SMALL_TAG
         logger.info(f'T12 pl={spec.id}: closing in on {target[:2]} at {heading:.0f}°, tag {target[4]} px '
                     f'({step}{", walking" if small else ""})')
-        ui.joystick.camera = fix.camera
+        ui.joystick.camera = camera
         with ui.joystick:
             ui.joystick.hold(heading, SMALL_PULSE if small else CLOSE_PULSE, run=not small)
         reading = read_guards(ui, reader, timeout=CLOSE_READ, corridor=corridor)

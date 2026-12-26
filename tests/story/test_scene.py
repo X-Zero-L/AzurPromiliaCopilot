@@ -403,6 +403,34 @@ class TestCallers:
         if scenes == 'auto':
             assert len(main.device.clicks) == 3 and clock.now - start >= 3 * (4 + story.PLAY_LINE)
 
+    @pytest.mark.parametrize('scenes', ['skip', 'auto'])
+    def test_walk_set_back_by_scenes_without_buttons(self, clock, scenes):
+        # As goto() asks: the check stops the walk, which begins with new time. After some times the scene is played
+        # without a stop, and its seconds are the walk's
+        main = quest(StoryQuest, Scene(clock, lines=0), scenes=scenes)
+        main.is_dialogue = lambda: False
+        main.ui_additional = lambda: False
+        main.is_decision = lambda: False
+        (check, handler), = [pair for pair in main.world_interrupts() if pair[0] == main.is_walk_scene]
+        stops, scenes_over = 0, 0
+        for _ in range(story.PLAY_SCENES + 2):
+            main.device.lines, main.device.since = 2, clock.now
+            main.device.screenshot()
+            while not main.is_in_main():
+                if check():
+                    stops += 1
+                    assert handler()
+                else:
+                    assert not main.nav_uncover(), 'no new time'
+                    main.device.screenshot()
+            assert not check(), 'the world is back'
+            scenes_over += 1
+        assert scenes_over == story.PLAY_SCENES + 2 and stops == story.PLAY_SCENES
+        # A new try has its own
+        main.story_step_do = lambda st: None
+        main.story_step(state(32200801))
+        assert not main._walk_scenes
+
     def test_buttons_come_late(self, clock):
         # Faded in without its buttons, then the scene that is played: one scene, not two (JP live 12-26)
         main = quest(StoryQuest, Scene(clock, lines=2))

@@ -913,7 +913,7 @@ class TestTeam:
         """快捷编队: the slot and the card of the member are tapped in turn, the slot never shows her"""
         from tasks.tool import team as module
         main = make(module.TeamSet, clock, 'TeamSet')
-        card = SimpleNamespace(name='岚岚', button=one('TEAM_CARD'), slot=0)
+        card = SimpleNamespace(name='岚岚', button=one('TEAM_CARD'), slot=0, row=0, col=0)
         monkeypatch.setattr(main, 'team_cards_read', lambda names: [card])
         monkeypatch.setattr(main, 'team_badge_read', lambda card: 0)
         monkeypatch.setattr(main, 'team_settle', lambda second: None)
