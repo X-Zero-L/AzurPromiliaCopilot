@@ -99,6 +99,16 @@ def test_only_an_attacker_read_there_just_before_lends_its_name(monkeypatch):
     assert look(1.8, (530, 300)) == [SPECIAL]
 
 
+def test_nothing_is_lent_to_a_plate_with_something_above_it(monkeypatch, word):
+    # It may be a 闪光 kibo of the attackers' own species that came to where one of them was
+    ui, reader, look = _reader(monkeypatch, ['柔风鹰'] * 3)
+    assert look(0., (500, 300)) == [ATTACKER]
+    word[0] = 'word'
+    assert look(.3, (510, 300)) == [UNKNOWN]
+    word[0] = ''
+    assert look(.6, (515, 300)) == [ATTACKER]
+
+
 def test_a_plain_name_below_the_word_special(monkeypatch, word):
     ui, reader, look = _reader(monkeypatch, ['柔风鹰', '柔风鹰', '小岩蹄', '小岩蹄', '小岩蹄', '小岩'])
     word[0] = 'word'
