@@ -1459,6 +1459,10 @@ class StoryQuest(FieldWorldGuard, StoryCraft, GameTime, QuestJournal, FieldComba
         return self.is_story_dungeon() and (
             boss_hp_ratio(self.device.image) is not None or bool(enemy_bars(self.device.image)))
 
+    def field_name_needed(self):
+        # The quest goes on only with this fight, and its bosses are given by the quest: no wild ones
+        return False
+
     def story_fight(self, state, provoke=False):
         """
         A fight of the quest. A boss of a story dungeon is fought as WorldFight fights its bosses: to the end instead

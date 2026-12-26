@@ -42,6 +42,11 @@ BOSS_HP_WIDTH = BOSS_HP_BAR[2] - BOSS_HP_BAR[0] + 1
 # have 0.39 and more (all but 5 over 0.6), other screens up to 0.17
 BOSS_OUTLINE_STEP = 22
 BOSS_OUTLINE_SHARE = 0.35
+# Columns at its two ends, and how much of an end shows its outline at least. The plate over the head of an elite close
+# up, 190 to 300 px wide, has as much of it in the middle (Lv.35 ELITE of enemy_golem.webp, moved up by 4 px: 0.41), and
+# nothing at the ends. Of 507 bars an effect hides one end now and then, and next to never both
+BOSS_ENDS = ((0, 40), (360, 400))
+BOSS_END_SHARE = 0.2
 # Lightest a column of the empty part gets, over a white sky
 BOSS_TRACK_LIGHT = 200
 # Widest the card mark covers, and the white rest a big hit leaves behind the fill for a moment
@@ -83,6 +88,8 @@ BOSS_CARDS = tuple(
 # Letters of a name: kanji / hanzi and kana (without the middle dot), 々 and the long vowel mark
 _CJK_RE = re.compile(r'[^\u4e00-\u9fff\u3041-\u3096\u30a1-\u30fa\u30fc\u3005]')
 
+_PLATE_RE = re.compile(r'\bL[VY]\W*[0-9OIL]|E[LI1]\W?[LI1]TE', re.IGNORECASE)
+
 
 @dataclass(frozen=True)
 class BossBar:
@@ -119,13 +126,42 @@ def _boss_bar_offset(image):
     The empty part of the bar is see-through and only 30 % darker than what is behind it, so nothing about its colour
     says that a bar is there. Its light outline does: the row outside stands out from the row inside on any background.
     """
-    light = image[40:62, 440:840].max(axis=2).astype(np.int16)
     for dy in (0, 1):
-        top = (light[3 + dy] - light[5 + dy] >= BOSS_OUTLINE_STEP).mean()
-        bottom = (light[18 + dy] - light[15 + dy] >= BOSS_OUTLINE_STEP).mean()
-        if min(top, bottom) >= BOSS_OUTLINE_SHARE:
+        if min(line.mean() for line in _boss_bar_outline(image, dy)) >= BOSS_OUTLINE_SHARE:
             return dy
     return None
+
+
+def _boss_bar_outline(image, dy):
+    """
+    Returns:
+        tuple[np.ndarray, np.ndarray]: Columns 440 to 839 in which the outline above and below the bar shows
+    """
+    light = image[40:62, 440:840].max(axis=2).astype(np.int16)
+    return (light[3 + dy] - light[5 + dy] >= BOSS_OUTLINE_STEP,
+            light[18 + dy] - light[15 + dy] >= BOSS_OUTLINE_STEP)
+
+
+def boss_bar_ends(image):
+    """
+    Args:
+        image (np.ndarray | None): 1280x720 RGB screenshot
+
+    Returns:
+        int | None: Ends of the boss bar that show, 0 to 2. Without both of them it may be the plate over the head of an
+            elite, see BossNames. None if there is nothing like a bar
+    """
+    if not _is_boss_screen(image):
+        return None
+    dy = _boss_bar_offset(image)
+    if dy is None:
+        return None
+    lines = _boss_bar_outline(image, dy)
+    return sum(bool(max(line[x1:x2].mean() for line in lines) >= BOSS_END_SHARE) for x1, x2 in BOSS_ENDS)
+
+
+def _is_boss_screen(image):
+    return image is not None and len(image.shape) >= 3 and image.shape[0] >= 75 and image.shape[1] >= 860
 
 
 def _boss_bar_lives(image, dy):
@@ -156,13 +192,13 @@ def boss_bar(image):
         image (np.ndarray | None): 1280x720 RGB screenshot
 
     Returns:
-        BossBar | None: None if there is no such bar
+        BossBar | None: None if there is no such bar, or neither of its ends shows: a plate over a head has no HP to be
+            read here
     """
-    if image is None or len(image.shape) < 3 or image.shape[0] < 75 or image.shape[1] < 860:
+    ends = boss_bar_ends(image)
+    if not ends:
         return None
     dy = _boss_bar_offset(image)
-    if dy is None:
-        return None
     lives = _boss_bar_lives(image, dy)
     x1, _, x2, _ = BOSS_HP_BAR
     middle = image[49 + dy:53 + dy, x1:x2 + 1].astype(np.int16)
@@ -173,7 +209,8 @@ def boss_bar(image):
     track = np.median(middle.max(axis=2), axis=0) <= BOSS_TRACK_LIGHT
     xs = np.where(fill)[0]
     if not len(xs):
-        return BossBar(0. if track.mean() >= 0.8 else None, lives)
+        # With one end only it may be a plate too, that is not empty
+        return BossBar(0. if ends == 2 and track.mean() >= 0.8 else None, lives)
     end = int(xs[-1])
     gaps = np.diff(xs, prepend=-1) - 1
     # The card mark at the catch HP is one gap of up to 22 columns, the cracks of a shield are many
@@ -243,6 +280,15 @@ def is_boss_name(text):
         bool: If a text read off the screen has letters of a name in it, and is not a level alone
     """
     return bool(_cjk_only(text))
+
+
+def is_plate_text(text):
+    """
+    Returns:
+        bool: If it is what stands on the plate over the head of an elite, `Lv.63 ELITE`, also misread as `LV.63EI.ITE`
+            (live 12-24). A boss bar has its level left of it and the name here
+    """
+    return not is_boss_name(text) and bool(_PLATE_RE.search(text or ''))
 
 
 def boss_name_says_special(text):

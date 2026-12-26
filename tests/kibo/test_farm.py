@@ -380,10 +380,12 @@ class TestKiboFarmLoop:
         assert main.kibo_no_card
         assert main.stock.count(1000004) == 5
 
-    def test_shiny_boss_blocks_spot_and_does_not_retry(self, tmp_path):
+    @pytest.mark.parametrize('outcome', [
+        BossCatchOutcome(status='shiny', shiny_name='异色森彩灵蝶'), BossCatchOutcome(status='unproven')])
+    def test_shiny_boss_blocks_spot_and_does_not_retry(self, tmp_path, outcome):
         main = StubFarmKibo(
             tmp_path,
-            outcomes=[BossCatchOutcome(status='shiny', shiny_name='异色森彩灵蝶')],
+            outcomes=[outcome],
         )
         caught = main.kibo_farm(
             '森彩灵蝶',

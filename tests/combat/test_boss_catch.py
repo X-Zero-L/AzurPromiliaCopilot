@@ -410,7 +410,8 @@ class TestFieldCatchHpAndShinyGuard:
         hp_70 = make_boss_hp_frame(0.70)
         hp_50 = make_boss_hp_frame(0.50)   # Inside Stage 2: (0.30, 0.60]
         hp_27 = make_boss_hp_frame(0.27)   # <= catch_hp 0.30
-        seq = [hp_70] * 3 + [hp_50] * 2 + [hp_27] * 3
+        # Its name is read twice, 0.6 s apart, before the first strike
+        seq = [hp_70] * 8 + [hp_50] * 2 + [hp_27] * 3
         idx = [0]
         throttles = []
 
