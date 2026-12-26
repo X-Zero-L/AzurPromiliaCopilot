@@ -20,7 +20,8 @@ MAX_OCR_PIXELS = 420000
 FIELD_UPPER = (245, 40, 1100, 290)
 # The lower one goes on under the buttons: a turn of 84 degrees between two looks left a third of the ground beside her
 # unseen when it ended at 800, JP 12-26 18:22 PL10307: a guard 3 m off, its tag at (1086, 488), was passed for 2 minutes
-FIELD_LOWER = (150, 250, 1160, 600)
+# No wider than 960 px: the text detector makes a wider picture smaller, and a far tag is 11 px high as it is
+FIELD_LOWER = (190, 250, 1150, 600)
 # Left of the lower block, under the quest tracker and above the mount and walk buttons. PL20307 12-15 10:22:51: a
 # 棕木鹿 beside the character had its 30 px Lv.57 tag at (62, 375)-(160, 430), outside both blocks
 FIELD_LEFT = (0, 355, 250, 520)

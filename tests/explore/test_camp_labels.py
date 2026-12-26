@@ -45,7 +45,7 @@ def _moved(pair, dx):
 
 def test_blocks_are_named_constants_within_the_pixel_limit():
     for x1, y1, x2, y2 in (labels.FIELD_UPPER, labels.FIELD_LOWER, labels.FIELD_LEFT):
-        assert 0 < (x2 - x1) * (y2 - y1) <= labels.MAX_OCR_PIXELS == 420000
+        assert 0 < (x2 - x1) * (y2 - y1) <= labels.MAX_OCR_PIXELS == 420000 and x2 - x1 <= 960
     assert labels.OCR_CAMP_LABELS_UPPER.area == labels.FIELD_UPPER
     assert labels.OCR_CAMP_LABELS_LOWER.area == labels.FIELD_LOWER
     assert labels.OCR_CAMP_LABELS_LEFT.area == labels.FIELD_LEFT
