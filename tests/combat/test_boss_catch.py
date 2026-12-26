@@ -1,4 +1,5 @@
 import os
+import time
 from types import SimpleNamespace
 
 import numpy as np
@@ -410,7 +411,9 @@ class TestFieldCatchHpAndShinyGuard:
         hp_70 = make_boss_hp_frame(0.70)
         hp_50 = make_boss_hp_frame(0.50)   # Inside Stage 2: (0.30, 0.60]
         hp_27 = make_boss_hp_frame(0.27)   # <= catch_hp 0.30
-        # Its name is read twice, 0.6 s apart, before the first strike
+        # Its name is read twice, 0.6 s apart, before the first strike. A look takes 0.2 s here: by the real clock, that
+        # the fixture of this file leaves as it is, the second reading came on look 56
+        monkeypatch.setattr(time, 'time', lambda: 1_800_000_000. + clock.now * 0.2)
         seq = [hp_70] * 8 + [hp_50] * 2 + [hp_27] * 3
         idx = [0]
         throttles = []
