@@ -729,6 +729,24 @@ def test_after_a_lift_under_a_roof_she_goes_to_the_take_off_first(plan, metres, 
     assert math.dist(done[-1][1], (1.2, 0.)) < AT or blocks
 
 
+def test_a_height_that_does_not_fit_again_and_again_is_looked_for_anew(plan):
+    clock, done = [5.], []
+    pilot = _pilot(plan, clock)
+    pilot.feet.search = lambda place: done.append(place)
+    pilot._loose = lambda angle, **kwargs: done.append(angle)
+    # Three times at one place, and not on the way past it
+    for x in (0., 1., 3., .5, 0., .5):
+        pilot.motion.place = (x, 0.)
+        clock[0] += 2.
+        assert not done
+        pilot._doubt(90.)
+    assert done == [(.5, 0.), 90.]
+    # A minute later it is a new matter
+    clock[0] += 61.
+    pilot._doubt(90.)
+    assert len(done) == 2
+
+
 def test_a_course_without_its_floors_is_not_played(monkeypatch, tmp_path):
     monkeypatch.setattr(chick_field, 'FOLDER', tmp_path)
     chick_field.field.cache_clear()

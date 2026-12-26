@@ -249,6 +249,8 @@ class Pilot:
         self.tries = [0] * len(planner.seeds)
         # Plans without a way to anything while a seed was left
         self.blocked = [0] * len(planner.seeds)
+        # Where and when her feet were not at the height of the way
+        self.odd = []
         # Where she took off and came up against something
         self.bumped = []
         # Where and when something was in her way
@@ -533,6 +535,7 @@ class Pilot:
             near = points[max(n - 1, 0):n + 2]
             if self._elsewhere(min(p[3] for p in near), max(p[4] for p in near)):
                 self.stop()
+                self._doubt(bearing(self.motion.place, points[n][:2]))
                 return False
 
     def _elsewhere(self, low, high):
@@ -545,6 +548,18 @@ class Pilot:
             return False
         logger.info(f'T05 pl={self.spec.id}: feet {self.height:.1f} at {self.motion.place}, not {low:.1f}..{high:.1f}')
         return True
+
+    def _doubt(self, angle):
+        """
+        Her feet are not at the height of the way. Where that comes back at one place the height is wrong, not the way:
+        something held her against a step, and as long as she does not move no picture tells her floor (10101 in the
+        simulator, 1.8 m taken to be 6.2: the same way 58 times). All floors count again, and she goes elsewhere.
+        """
+        now, place = self.clock(), self.motion.place
+        self.odd = [*(o for o in self.odd if now - o[1] < 60 and math.dist(o[0], place) < 1.5), (place, now)]
+        if len(self.odd) > 2:
+            self.feet.search(place)
+            self._loose(angle)
 
     def _ahead(self, here, points, n, m):
         """The next corner from where she stands, of some"""
