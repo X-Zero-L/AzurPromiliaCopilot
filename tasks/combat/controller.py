@@ -38,6 +38,7 @@ from assets.combat.objective.asset import FIGHT_JOINT
 from module.base.button import get_button
 from module.device.control import TouchBuilder, is_touch_down
 from module.ocr.ocr import Digit, Ocr
+from tasks.combat.fury import FuryLog
 from tasks.combat.identity import TeamLearner, skill_icons
 from tasks.combat.profile import CharacterProfile, character_profile
 from tasks.combat.rotation import (
@@ -503,6 +504,7 @@ class CombatController:
     _control_reads = None
     _control_record = None
     _control_record_ocr = False
+    _control_fury = None
     _control_file = None
     _control_writer = None
     _control_clock = None
@@ -806,6 +808,7 @@ class CombatController:
         self._control_hp_locked = False
         self._control_hp_lock_cooldown = 0.0
         self._control_last_action = ''
+        self._control_fury = FuryLog()
         if self.control_rotation is not None:
             if self._control_rotation_runner is None or self._control_rotation_runner.profile != self.control_rotation:
                 self.set_rotation(self.control_rotation)
@@ -1028,6 +1031,8 @@ class CombatController:
             member = self._control_members[self._control_slot]
             member.left = now
             member.bench_at = now
+        if self._control_fury is not None:
+            self._control_fury.end()
         try:
             self.control_release()
         finally:
@@ -1695,6 +1700,10 @@ class CombatController:
         # at 18 % finished by the counter cut-in, the catch lost)
         attack = NO_WIND_UP if approach or throttle else self._control_wind_up(now)
         boss_hp = None if approach else self.control_boss_hp()
+        if self._control_fury is not None and (boss_hp is not None or self._control_fury.begun):
+            names = getattr(self, '_field_boss_names', ())
+            self._control_fury.look(self.device.image, now, hp=hp, slot=self._control_slot,
+                                    name=names[-1] if names else '', since=now - record.start)
         hit_active = bool(combo or self._control_last_action in OFFENSIVE_ACTIONS)
         hp_locked = self._control_update_hp_lock(boss_hp, hit_active, now, adds_present=len(bars) >= 2)
         boss_broken = (not approach) and (not hp_locked) and self.control_boss_broken(boss_hp=boss_hp)

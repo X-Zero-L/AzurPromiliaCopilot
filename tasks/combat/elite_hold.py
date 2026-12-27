@@ -141,7 +141,10 @@ class EliteHold:
         Returns:
             str: '', 'wait', 'out' or 'leave'
         """
-        near = self.task.field_elite_near(self.boss)
+        lost = self.task.field_here() is None
+        # Where her place is not known, `near` is any elite of the map: no name has to be the one of that. Nor is she
+        # looked for any more once a name was read
+        near = self.boss if lost and self.names.confirmed else self.task.field_elite_near(self.boss)
         if self._is_named(near, now):
             return ''
         unread = self._plate_look()
@@ -182,7 +185,7 @@ class EliteHold:
         logger.warning(f'{who}：名字还不知道，可能是异色/特殊奇波，不打，先离开它的地盘（{why[0]}） / '
                        f'Its name is not known, nothing is hit, out of its battle field ({why[1]})')
         if near is not None:
-            self.known = near
+            self.known = near if not lost or near is self.boss else None
         elif self.names.is_plate or self.elite:
             self.away = True
             # Not read at all: whatever comes after her now may be that one

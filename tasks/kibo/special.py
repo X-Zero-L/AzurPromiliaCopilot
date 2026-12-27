@@ -1060,18 +1060,30 @@ class SpecialWatch(SpecialRideLog):
             return not sight.left
         return self.SPECIAL_WATCH and not self._special_hits and not self.nav_flying and self.is_special_once()
 
+    def is_special_once_near(self):
+        """
+        Returns:
+            bool: The same as is_special_once(), and nothing is forgotten by asking
+        """
+        once = self.special_once
+        return (once is not None and once.plane == self.minimap.plane and self._special_once_away() <= ONCE_METRES
+                and time.time() - self._special_once_at < ONCE_SECONDS)
+
+    def _special_once_away(self):
+        once, here = self.special_once, self.minimap.position
+        return math.dist(once.here, here) if None not in (once.here, here) else 0.
+
     def is_special_once(self):
         """
         Returns:
-            bool: If a sign seen for one look only waits for another look, near here
+            bool: If a sign seen for one look only waits for another look, near here. One whose time is over, or that is
+                too far away, is forgotten
         """
-        once, here = self.special_once, self.minimap.position
-        if once is None:
+        if self.special_once is None:
             return False
-        away = math.dist(once.here, here) if None not in (once.here, here) else 0.
-        seconds = time.time() - self._special_once_at
-        if once.plane == self.minimap.plane and away <= ONCE_METRES and seconds < ONCE_SECONDS:
+        if self.is_special_once_near():
             return True
+        away, seconds = self._special_once_away(), time.time() - self._special_once_at
         logger.warning(f'Special kibo seen on one look only: not looked at again, {away:.0f} m away on '
                        f'{self.minimap.plane} after {seconds:.0f} s')
         self.special_once = None

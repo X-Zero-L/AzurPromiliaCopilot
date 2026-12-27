@@ -17,6 +17,8 @@ ELITE = next(boss for boss in WorldBoss.instances.values() if boss.cn == '猎燃
 # A camp and a rescue with an elite among those who attack
 CAMP, RESCUE = minigame_spec(20286), minigame_spec(20399)
 plate = test_field.TestKiboFight.plate
+# Pictures that were kept
+shots = []
 
 
 class Guarded(FieldWorldGuard, FieldCombat):
@@ -27,7 +29,8 @@ class Guarded(FieldWorldGuard, FieldCombat):
 def world(clock, monkeypatch):
     # Half a second for a look: each one reads a whole picture
     monkeypatch.setattr(time, 'time', lambda: 1_800_000_000. + clock.now * .5)
-    monkeypatch.setattr(combat_field, 'mask_and_save_boss_screenshot', lambda *a, **k: '')
+    shots.clear()
+    monkeypatch.setattr(combat_field, 'mask_and_save_boss_screenshot', lambda image, prefix: shots.append(prefix))
     monkeypatch.setattr(FieldCombat, '_notify_shiny_boss', lambda *a, **k: None)
 
     def make(screen, at=ELITE.position, plane=ELITE.plane_id, name='猎燃狂鲨', out=True):
@@ -104,6 +107,26 @@ def test_its_bar_comes_late(world):
                  name=lambda image: names.append(len(hits(main))) or '猎燃狂鲨')
     main.field_fight(timeout=15, boss=ELITE, provoke=True)
     assert not main.outs and names[:2] == [0, 0] and hits(main)
+
+
+def test_a_name_where_her_place_is_not_known(world):
+    # Any elite of the map may be the one, no name has to be that of the first of them
+    main = world(frame('combat/field_elite'), at=None)
+    main.is_combo = lambda: True
+    assert main.field_fight(timeout=12) == 'timeout' and not main.outs and hits(main)
+
+
+def test_out_of_a_place_that_is_not_known(world):
+    # Found on the way out, far from all of them: nobody asks for the name of the first one of the map any more
+    main = world(frame('combat/manual_wave'), at=None)
+
+    def leave(boss):
+        main.outs.append((boss, time.time(), len(main.inputs)))
+        main.minimap.position = 0., 9999.
+        return True
+
+    main.field_elite_out = leave
+    assert main.field_fight(timeout=12) == 'timeout' and len(main.outs) == 1 and hits(main, main.outs[0][2])
 
 
 @pytest.mark.parametrize('name, result', (('星彩猎燃狂鲨', 'shiny'), ('', 'unproven')))
@@ -225,7 +248,8 @@ def test_a_place_that_is_not_known(world):
     found = []
     main.minimap.update = lambda image, rotation: found.append(1)
     assert main.field_elite_near() is not None and main.field_elite_near() is not None and len(found) == 1
-    main._elite_searched = 0.
+    # What it found is confirmed on the next picture, not 2 s later
+    main.minimap.pending = 0., 9999.
     main.minimap.update = lambda image, rotation: setattr(main.minimap, 'position', (0., 9999.))
     assert main.field_elite_near() is None
     main.minimap.position = None
@@ -290,6 +314,7 @@ class TestPlate:
     def test_not_proven(self, world, case):
         main, result, first = self.fight(world, **case)
         assert result == 'unproven' and main.inputs[-1] == ('teleport',) and len(main.outs) == 1
+        assert shots == ['elite_out', 'elite_leave']
         # From the first look at the plate on, she fought the others before
         assert not hits(main, first)
 
@@ -349,8 +374,14 @@ class TestPlate:
         now = time.time()
         main._special_clear = None if scan is None else (now + scan, 1, (0., 0.))
         main._special_sign_at = now + 1 if sign else 0.
-        main.is_special_once = lambda: once
+        main.special_once = SimpleNamespace(plane=1, here=(0., 0.)) if once else None
+        main._special_once_at = now
         assert main.field_marker_clear() == clear
+        if once:
+            # Its time is over: no sign any more, and asking does not forget it
+            main._special_once_at = now - 301
+            assert main.field_marker_clear() and main.special_once is not None
+            assert not main.is_special_once() and main.special_once is None
 
 
 class TestWayOut:

@@ -1282,6 +1282,8 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
                         # That is no boss out of reach
                         boss_no_hit.clear()
                         gap_lock_at = 0.
+                        if order != 'wait':
+                            mask_and_save_boss_screenshot(self.device.image, prefix=f'elite_{order}')
                         if auto or order != 'wait':
                             # A push of the stick takes over from native auto battle for about 30 s, also while she
                             # looks for the way and opens the map
@@ -1616,8 +1618,9 @@ class FieldWorldGuard:
 
     def field_elite_near(self, boss=None):
         if (self.minimap.plane and self.minimap.position is None and hasattr(self.minimap, 'update')
-                and time.time() - self._elite_searched >= ELITE_SEARCH_SECONDS):
-            # Half a second for the whole map
+                and (getattr(self.minimap, 'pending', None) is not None
+                     or time.time() - self._elite_searched >= ELITE_SEARCH_SECONDS)):
+            # Half a second for the whole map. What it found counts once the next picture confirms it, that is quick
             self._elite_searched = time.time()
             self.minimap.update(self.device.image, rotation=False)
         plane, here = self.minimap.plane, self.minimap.position
@@ -1777,7 +1780,7 @@ class FieldWorldGuard:
         return self.is_special_clear() and not self.field_marker_sign(self._special_clear[0])
 
     def field_marker_sign(self, since):
-        return bool(self._special_hits) or self._special_sign_at > since or self.is_special_once()
+        return bool(self._special_hits) or self._special_sign_at > since or self.is_special_once_near()
 
     def field_clear(self):
         return self.special_clear_scan()
