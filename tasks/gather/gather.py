@@ -464,7 +464,9 @@ class Gather(World, GatherInteract):
         teleports = self.world_teleports_load()
         deadline = TurnLimit(self.config, self.config.Gather.TimeLimit * 60).start()
         if home:
-            self.gather_home(trips, home, record, deadline.part(TRIP_SECONDS))
+            # At most half of the time the player set, the rest is for what he chose
+            self.gather_home(trips, home, record,
+                             deadline.part(min(TRIP_SECONDS, self.config.Gather.TimeLimit * 30)))
         planes = [MapPlane.find(name).id for name in self.config.Gather.Planes]
         planes = [plane for plane in planes if plane in GATHER_PLANES]
         guide = home_coin_guide(self.config)
@@ -499,4 +501,5 @@ class Gather(World, GatherInteract):
         if not turn_stopped(self.config):
             trips.general_done()
             trips.answered()
-        self.config.task_delay(server_update=True)
+        # As in run_home_trip()
+        turn_delay(self.config, more=not trips.is_general_done)

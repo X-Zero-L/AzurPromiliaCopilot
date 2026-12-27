@@ -145,6 +145,14 @@ def test_the_general_trip_once_a_day(main, config):
     assert main.trips == [('', VALLEY)]
 
 
+@pytest.mark.parametrize('minutes, seconds', [(5, 150), (10, 300), (20, 600), (30, 600)])
+def test_a_short_time_limit_is_shared(main, config, minutes, seconds):
+    config.needs[COTTON] = 115
+    config.Gather.TimeLimit = minutes
+    main.run()
+    assert main.trips == [('云棉', FRIS), ('', VALLEY)] and Limit.seconds == seconds
+
+
 def test_switched_off(main, config):
     config.settings['HomeNeeds'] = 'off'
     config.needs[COTTON] = 115
@@ -228,6 +236,11 @@ def test_over_the_reset(main, config):
     main.run()
     # Not only tomorrow: the general trip of the day that began meanwhile
     assert main.trips == [('云棉', FRIS)] and config.delays == ['target']
+    # And that one over the next reset: the same
+    main.run()
+    assert main.trips[-1] == ('', VALLEY) and config.delays[-1] == 'target'
+    assert not HomeTrips(config).is_general_done
+    main.gather_targets = inner
     main.run()
     assert main.trips[-1] == ('', VALLEY) and config.delays[-1] == 'server_update'
-    assert not HomeTrips(config).is_general_done
+    assert HomeTrips(config).is_general_done
