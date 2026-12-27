@@ -104,3 +104,50 @@ def best_matches(scene, templates, limit):
             at = at_y * columns + at_x
             best[at] = np.maximum(best[at], likeness)
     return result
+
+
+@lru_cache(maxsize=64)
+def _half(data, shape):
+    template = np.frombuffer(data, np.uint8).reshape(shape)
+    return cv2.resize(template, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)
+
+
+# Pixels of the half picture around the best place of a spot that go with it, and so many more of the whole one
+HALF_SPOT = 3
+HALF_MARGIN = 3
+
+
+def half_first_matches(scene, templates, limit, half):
+    """
+    best_matches() for a template that is still itself at half the size: a quarter of the places of a quarter of the
+    pixels are looked at first, then what is around the likely ones in full.
+
+    Args:
+        scene (np.ndarray): Grey, uint8
+        templates (list[np.ndarray]): Grey, uint8, all of one size
+        limit (float): Similarity that matters
+        half (float): Similarity a place needs at half the size. To be measured for each template: less than any place
+            over `limit` has
+
+    Returns:
+        np.ndarray: As of best_matches()
+    """
+    high, wide = templates[0].shape[:2]
+    result = np.full((max(scene.shape[0] - high + 1, 0), max(scene.shape[1] - wide + 1, 0)), -1, np.float32)
+    small = cv2.resize(scene, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)
+    found = best_matches(small, [_half(t.tobytes(), t.shape) for t in templates], limit=half)
+    while found.size:
+        _, similarity, _, (x, y) = cv2.minMaxLoc(found)
+        if similarity < half:
+            break
+        found[max(y - HALF_SPOT, 0):y + HALF_SPOT + 1, max(x - HALF_SPOT, 0):x + HALF_SPOT + 1] = -1
+        reach = 2 * HALF_SPOT + HALF_MARGIN
+        left, top = max(2 * x - reach, 0), max(2 * y - reach, 0)
+        window = scene[top:2 * y + reach + high, left:2 * x + reach + wide]
+        if window.shape[0] < high or window.shape[1] < wide:
+            continue
+        near = np.max([cv2.matchTemplate(window, t, cv2.TM_CCOEFF_NORMED) for t in templates], axis=0)
+        near[~np.isfinite(near)] = -1
+        part = result[top:top + near.shape[0], left:left + near.shape[1]]
+        np.maximum(part, near, out=part)
+    return result
