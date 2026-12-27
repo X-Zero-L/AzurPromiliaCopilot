@@ -24,7 +24,7 @@ def test_contact_aborts_even_on_a_valid_first_move(shore, monkeypatch, bad):
         scene.pos = AFTER
         if bad == 'bar':
             # A 23x2 red bar with eight white pixels above a dark border.
-            frame = ui.device.image
+            frame = ui.device.image = ui.device.image.copy()
             frame[383:413, 698:758] = 45
             frame[404:406, 711:734] = (195, 91, 91)
             frame[391:393, 712:716] = 228

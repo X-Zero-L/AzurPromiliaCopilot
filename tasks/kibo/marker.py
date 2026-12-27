@@ -31,6 +31,7 @@ from alasio.ext import env
 from alasio.logger import logger
 
 from module.base.imread import imread
+from module.base.once import once_a_picture
 from module.ocr.ocr import Digit
 from tasks.map.control.state import is_riding
 from tasks.map.resource.const import MINIMAP_CENTER, MINIMAP_CENTER_OFFSET, MINIMAP_RADIUS
@@ -285,6 +286,7 @@ def _markers(image, icon, first, similarity):
     return found
 
 
+@once_a_picture
 def special_markers(image):
     """
     Args:
@@ -299,6 +301,7 @@ def special_markers(image):
     return found
 
 
+@once_a_picture
 def rare_markers(image):
     """
     Args:
@@ -430,6 +433,7 @@ def _on_arrow(image):
     return score, (x0 + dx + .5, y0 + dy + .5)
 
 
+@once_a_picture
 def minimap_special(image, near=False):
     """
     The figure on the minimap, for a kibo whose marker on the screen is hidden or missed. On the mount it is looked for

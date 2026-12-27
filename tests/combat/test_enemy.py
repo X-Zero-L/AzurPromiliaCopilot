@@ -61,6 +61,7 @@ class TestEnemyBars:
         assert enemy_bars(img, near=True) == [(x, y, w, h)]
         assert enemy_bars(img) == ([] if near else [(x, y, w, h)])
         # Of one that shows by less than 20 px nothing can be told
+        img = img.copy()
         img[:, 340:] = 40
         assert x >= 330 or enemy_bars(img, near=True) == []
 
