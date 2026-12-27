@@ -3,6 +3,8 @@ from typing import NamedTuple
 import cv2
 import numpy as np
 
+from module.base.once import once_a_picture
+
 # Bars float over the enemies' heads, never this low on the screen: below is the character and the HUD
 ENEMY_BAR_BOTTOM = 540
 # HUD areas that are never an enemy bar: objectives and 1P row, side portraits, the skill cluster,
@@ -27,6 +29,7 @@ class EnemyBar(NamedTuple):
         return self.x + self.w // 2, self.y + self.h // 2
 
 
+@once_a_picture
 def enemy_bars(image, near=False):
     """
     HP bars over enemies: a horizontal red fill in a dark frame with the white "Lv.35" above it. Bars float

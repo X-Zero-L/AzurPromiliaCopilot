@@ -18,6 +18,7 @@ import cv2
 import numpy as np
 from alasio.logger import logger
 
+from module.base.once import once_a_picture
 from module.ocr.ocr import Ocr
 
 WORD = 'SPECIAL'
@@ -269,6 +270,7 @@ def track_special(image, plate):
     return replace(plate, point=min(points, key=lambda p: math.dist(p, plate.point))) if points else None
 
 
+@once_a_picture
 def special_plates(image, star=False):
     """
     Args:
