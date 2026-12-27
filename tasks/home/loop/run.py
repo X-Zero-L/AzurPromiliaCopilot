@@ -709,9 +709,14 @@ class HomeLoopRun(HomeLoopNotes):
         return not self.loop_leads() or self.loop_state.surplus_day != server_day()
 
     def sell_guide_goods(self, guide=True, surplus=False, goods=None):
-        total = super().sell_guide_goods(guide=guide, surplus=surplus, goods=goods)
-        if surplus and self.sale_list_read and self.loop_state is not None:
-            self.loop_state.surplus_day = server_day()
+        # The plan counts the goods where it reads them: all of them on the first visit of a game day
+        whole = bool(goods) and self.loop_state is not None and self.loop_state.sale_day != server_day()
+        total = super().sell_guide_goods(guide=guide, surplus=surplus, goods=goods, whole=whole)
+        if self.sale_list_read and self.loop_state is not None:
+            if surplus:
+                self.loop_state.surplus_day = server_day()
+            if whole:
+                self.loop_state.sale_day = server_day()
         return total
 
     def loop_sale_goods(self):

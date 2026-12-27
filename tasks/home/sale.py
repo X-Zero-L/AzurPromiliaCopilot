@@ -448,15 +448,17 @@ class HomeSale(HomeUI):
             stock (list[SaleOffer]): sale_stock()
         """
 
-    def sell_guide_goods(self, guide=True, surplus=False, goods=None):
+    def sell_guide_goods(self, guide=True, surplus=False, goods=None, whole=False):
         """
-        The list is read until each good that may go was seen or its place is passed.
+        The list is read until each good that may go was seen or its place is passed. Goods that go marked up only end
+        with the first card at its base price: 12-26 and 12-27 up to 15 views were read after the last sale.
 
         Args:
             guide (bool): Sell the guide's boosted gold dishes and handicrafts
             surplus (bool): Sell the goods only for sale (耀目 crops), Home.SellSurplus
-            goods (dict | None): More of them, as sale_goods() gives them. The list is not sorted by mark-up for them:
-                marked up or not, they come before the raw goods
+            goods (dict | None): More of them, as sale_goods() gives them. The list is not sorted by mark-up if one of
+                them may go at its base price: marked up or not, they come before the raw goods
+            whole (bool): Read on to the place of the last one of `goods` also if none is marked up, to count them
 
         Returns:
             int: Coins of the verified sales. `sale_list_read` tells if nothing is left to look for: the list was read
@@ -465,12 +467,15 @@ class HomeSale(HomeUI):
         self.sale_list_read = False
         if not self.sale_open():
             return 0
-        sorted_by_boost = bool(goods)
-        views, stacks = (LOOP_SALE_VIEWS, LOOP_SALE_STACKS) if goods else (GUIDE_SALE_VIEWS, GUIDE_SALE_STACKS)
+        given = bool(goods)
+        views, stacks = (LOOP_SALE_VIEWS, LOOP_SALE_STACKS) if given else (GUIDE_SALE_VIEWS, GUIDE_SALE_STACKS)
         goods = {**sale_goods(guide=guide, surplus=surplus), **(goods or {})}
+        # Taken for sorted: a good that goes at its base price would come after every marked-up one
+        sorted_by_boost = given and (whole or any(base_ok for _, base_ok in goods.values()))
         order = sale_order()
         # name -> (at the base price too, its place): the last place it may stand at
-        unread = {price.cn: (base_ok, order.get(sale_name(price.cn), 999)) for price, base_ok in goods.values()}
+        unread = {price.cn: (base_ok or whole, order.get(sale_name(price.cn), 999))
+                  for price, base_ok in goods.values()}
         keep = order_goods(known_player_level(getattr(self, 'config', None), default=0))
         sold = 0
         total = 0

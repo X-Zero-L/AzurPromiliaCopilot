@@ -227,6 +227,29 @@ class TestSale:
         monkeypatch.setattr(run, 'server_day', lambda: '2099-01-01')
         assert make().loop_surplus_due()
 
+    def test_all_goods_are_counted_once_a_day(self, make, monkeypatch):
+        asked = []
+
+        def sell(self, whole=False, **kwargs):
+            asked.append(whole)
+            self.sale_list_read = self.read
+            return 0
+
+        monkeypatch.setattr(Hands, 'sell_guide_goods', sell, raising=False)
+        monkeypatch.setattr(Hands, 'read', False, raising=False)
+        main = make()
+        # The first visit was cut short, the second read the list
+        main.sell_guide_goods(guide=False, goods={'x': None})
+        main.read = True
+        main.sell_guide_goods(guide=False, goods={'x': None})
+        main.sell_guide_goods(guide=False, goods={'x': None})
+        assert asked == [True, True, False]
+        main.loop_state.save()
+        assert make().loop_state.sale_day == run.server_day()
+        # Without the goods of the loop there is nothing to count for it
+        make('off').sell_guide_goods(guide=True)
+        assert asked[-1] is False
+
     def test_dishes(self, make):
         # the gold dishes of every star, with the guide mode or without; the food of the player stays
         main = make()

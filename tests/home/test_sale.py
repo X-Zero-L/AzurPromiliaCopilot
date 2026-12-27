@@ -604,8 +604,25 @@ class TestWalk:
         page = SalePage(monkeypatch, self.LIST, sorted_=sorted_)
         if sorted_:
             page.sort()
-        assert page.main.sell_guide_goods(guide=False, goods=goods_of(灵角摆饰=False)) == 0
+        assert page.main.sell_guide_goods(guide=False, goods=goods_of(灵角摆饰=not sorted_)) == 0
         assert page.main.sale_list_read and page.top == drags
+
+    @pytest.mark.parametrize('sorted_', [False, True])
+    def test_marked_up_only(self, monkeypatch, sorted_):
+        # 12-27 07:24: both marked-up stacks were sold, then 13 more views to the last handicraft at its base price
+        goods = goods_of(普通暖洋洋炖菜=False, 森镜木鼓=False, 轻羽冠=False, 古力炉=False, 灵角摆饰=False)
+        tops = []
+        for whole in (False, True):
+            page = SalePage(monkeypatch, [(name, up and name in ('普通金麦面粉', '轻羽冠')) for name, up in self.LIST],
+                            sorted_=sorted_)
+            if sorted_:
+                page.sort()
+            page.main.sell_guide_goods(guide=False, goods=goods, whole=whole)
+            assert page.sold == [('轻羽冠', 281)] and page.main.sale_list_read
+            tops.append(page.top)
+            # All of them are counted when that is wanted
+            assert ({'普通暖洋洋炖菜', '森镜木鼓', '古力炉'} <= set(page.seen)) is whole
+        assert tops[0] < tops[1]
 
     def test_base_price_behind_the_marked_up(self, monkeypatch):
         # the game was left with the sort on: the good that goes at any price is behind every marked-up one
