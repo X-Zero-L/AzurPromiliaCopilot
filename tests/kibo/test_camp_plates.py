@@ -5,16 +5,20 @@ kept on 12-24. Of its eleven plates the reading before took two, this one nine.
 import math
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
+from alasio.base.image.color import rgb2luma
 from alasio.base.image.imfile import image_load
 
+from assets.combat.lock.asset import LOCK_STAR
+from module.base.button import get_button
 from tasks.explore.minigames.challenge_plates import PlateGate
 from tasks.kibo import shiny
 from tasks.kibo.keywords import KiboSpecies
 from tasks.kibo.plate import KiboPlate, guard_plates, plate_over
 from tasks.kibo.shiny import plate_reading
-from tasks.map.control.lockon import lock_star
+from tasks.map.control.lockon import LOCK_STAR_HALF, lock_star
 
 COLLECTION = Path(__file__).parents[2] / 'collection' / 'kibo'
 GURULU, BLACK_WHITE, CHICKEN = 500213, 500557, 500298
@@ -136,3 +140,15 @@ def test_how_well_a_name_has_to_fit(monkeypatch, fits, taken):
         '松野鹿', -.5, np.array([fits.get(line, -25.) for line in lines])))
     species, *_ = plate_reading(image, plate, PlateGate(None, species=[], label='test').known)
     assert bool(species) == taken
+
+
+def test_the_star_at_half_the_size(image):
+    """It is looked for at half the size first: every star has to be well over the limit there"""
+    button = get_button(LOCK_STAR)
+    small = cv2.resize(rgb2luma(image), None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)
+    found = np.max([cv2.matchTemplate(small, cv2.resize(t.image_luma, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA),
+                                      cv2.TM_CCOEFF_NORMED) for t in button.templates], axis=0)
+    half = button.templates[0].image_luma.shape[0] // 2
+    for _, (x, y), _, _ in STARS:
+        x, y = (x - half) // 2, (y - half) // 2
+        assert found[y - 3:y + 4, x - 3:x + 4].max() >= LOCK_STAR_HALF + .05

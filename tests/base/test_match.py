@@ -12,7 +12,7 @@ from alasio.base.image.color import rgb2luma
 from assets.kibo.plate.asset import KIBO_PLATE_ICON, KIBO_PLATE_LEVEL
 from module.base import match
 from module.base.button import get_button
-from module.base.match import best_matches
+from module.base.match import best_matches, half_first_matches
 from tasks.kibo.plate import LEVEL_COARSE, LEVEL_PRE, LEVEL_SCALES, _half_templates, _zoomed
 
 COLLECTION = Path(__file__).parents[2] / 'collection'
@@ -106,3 +106,30 @@ def test_nothing_to_see():
 
 def test_the_icon_has_one_size():
     assert len({t.image_luma.shape for t in get_button(KIBO_PLATE_ICON).templates}) == 1
+
+
+def rounded(shape, seed):
+    """Something with edges and faces, as a drawn sign has: it is still itself at half the size"""
+    noise = np.random.default_rng(seed).integers(0, 256, shape, np.uint8)
+    drawn = cv2.GaussianBlur(noise, (0, 0), 2)
+    return cv2.normalize(drawn, None, 0, 255, cv2.NORM_MINMAX)
+
+
+def test_half_the_size_first():
+    """The same places over the limit with the same likeness, also at the rims, at odd places and side by side"""
+    scene = cv2.normalize(rounded((151, 203), 7), None, 60, 160, cv2.NORM_MINMAX)
+    sign, other = rounded((24, 24), 8), rounded((24, 24), 9)
+    places = [(0, 0), (179, 0), (0, 127), (179, 127), (61, 40), (86, 41), (100, 91)]
+    for i, (x, y) in enumerate(places):
+        scene[y:y + 24, x:x + 24] = (sign, other)[i % 2]
+    expected, result = searched(scene, [sign, other]), half_first_matches(scene, [sign, other], limit=.8, half=.6)
+    assert result.shape == expected.shape and result.dtype == np.float32
+    hot = expected >= .8
+    assert hot.sum() >= len(places) and np.abs(result - expected)[hot].max() < 1e-4
+    assert not (result >= .8)[~hot].any()
+
+
+def test_half_the_size_has_nothing():
+    sign = rounded((24, 24), 8)
+    assert (half_first_matches(np.full((60, 80), 90, np.uint8), [sign], limit=.8, half=.6) == -1).all()
+    assert half_first_matches(np.zeros((10, 80), np.uint8), [sign], limit=.8, half=.6).size == 0

@@ -12,6 +12,8 @@ from alasio.base.image.color import rgb2luma
 
 from assets.combat.lock.asset import LOCK_STAR
 from module.base.button import ClickButton, get_button
+from module.base.match import half_first_matches
+from module.base.once import once_a_picture
 
 FIGHT_LOCKON = ClickButton((819, 519, 843, 543), name='FIGHT_LOCKON')
 # Share of gold inside the button: 0.50 to 0.68 locked on
@@ -31,6 +33,9 @@ LOCK_STAR_AREA = (60, 40, 1220, 680)
 LOCK_STAR_RED = 15
 LOCK_STAR_GLOW = (7., 12.)
 LOCK_STAR_OUT = (19., 23.)
+# Similarity at half the size: at least 0.68 on the 3404 places like the star, on 1248 pictures of 12-20 to 12-27 that
+# are locked on
+LOCK_STAR_HALF = 0.62
 
 
 def _rings():
@@ -74,6 +79,7 @@ def is_lockon_active(image):
     return bool(np.median(light[LOCKON_EDGE_MASK]) < LOCKON_RIM * np.median(light[LOCKON_DISC_MASK]))
 
 
+@once_a_picture
 def lock_star(image):
     """
     Where the thing is that is locked on: it wears a star. The button only tells that something is.
@@ -89,8 +95,8 @@ def lock_star(image):
     button = get_button(LOCK_STAR)
     x1, y1, x2, y2 = LOCK_STAR_AREA
     luma = rgb2luma(np.ascontiguousarray(image[y1:y2, x1:x2]))
-    found = np.max([cv2.matchTemplate(luma, t.image_luma, cv2.TM_CCOEFF_NORMED) for t in button.templates], axis=0)
-    found[~np.isfinite(found)] = -1
+    found = half_first_matches(luma, [t.image_luma for t in button.templates],
+                               limit=button.templates[0].similarity, half=LOCK_STAR_HALF)
     half = button.templates[0].image_luma.shape[0] // 2
     size = int(LOCK_STAR_OUT[1]) + 1
     rows, columns = np.mgrid[-size:size + 1, -size:size + 1]
