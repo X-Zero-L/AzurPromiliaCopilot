@@ -438,6 +438,27 @@ class TestFieldCatchHpAndShinyGuard:
         assert False in throttles and True in throttles
         assert not main._control_held
 
+    def test_no_hit_on_a_weakened_boss_before_its_bar_is_read(self, clock, monkeypatch):
+        # The next fight after star-link mode did not open: its bar is hidden on the first looks and the combo still
+        # counts. Below the mark one hit may kill it
+        from tasks.combat import field as cf
+        monkeypatch.setattr(time, 'time', lambda: 1_800_000_000. + clock.now * 0.2)
+        monkeypatch.setattr(cf, 'boss_name_ocr', lambda im: '森彩灵蝶')
+        hidden, looks = make_boss_hp_frame(0.27), [0]
+        x1, y1, x2, y2 = BOSS_HP_BAR
+        hidden[y1 - 30:y2 + 31, x1 - 40:x2 + 41] = 90
+        assert cf.boss_bar(hidden) is None
+
+        def next_frame():
+            looks[0] += 1
+            return hidden if looks[0] <= 25 else make_boss_hp_frame(0.27)
+
+        main = field(clock, next_frame)
+        main.is_combo = lambda: looks[0] <= 25
+        res = main.field_fight(timeout=30, provoke=True, catch_hp=0.3, boss=WorldBoss.find('WorldBoss_1001004'))
+        assert res == 'catch_ready' and looks[0] > 25
+        assert not main.inputs
+
     @pytest.mark.parametrize('name', ['异色森彩灵蝶', '星彩森彩灵蝶', '珍迹森彩灵蝶'])
     def test_shiny_boss_aborts_with_zero_attacks(self, clock, tmp_path, monkeypatch, name):
         from tasks.combat import boss_catch as bc

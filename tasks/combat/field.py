@@ -667,7 +667,7 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
         Straight back, else the way next to it that has no water, cliff or rock.
 
         Args:
-            sure (bool): False to step back as well where the ground is not known
+            sure (bool): Only where the place, the view and the ground are read. False to step back anyway
 
         Returns:
             bool: If she moved, False if there is no such way
@@ -675,6 +675,15 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
         from tasks.kibo.stand import is_step_free
         minimap = getattr(self, 'minimap', None)
         here = minimap.position if minimap is not None else None
+        if sure and here is not None:
+            # The lock-on turned the view since the walk there, and back is back from the view
+            fix = minimap.update(self.device.image, rotation=False)
+            here = fix.position if fix.camera is not None else None
+            if here is not None:
+                self.joystick.camera = fix.camera
+        if sure and here is None:
+            logger.info('No step back, the place or the view is not read')
+            return False
         walk = self.nav_walk() if here is not None and hasattr(self, 'nav_walk') else None
         for turn in SHUT_STEP_TURNS if walk is not None or not sure else ():
             if walk is None or is_step_free(walk, here, (self.joystick.camera + turn) % 360):

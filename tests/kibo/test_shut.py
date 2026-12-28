@@ -7,10 +7,12 @@ import cv2
 import pytest
 
 from module.config.config import Config
-from tasks.combat.field import SHUT_STEP_RUN
+from tasks.combat.field import SHUT_STEP_RUN, SHUT_STEP_TURNS
 from tasks.kibo.catch import KiboCatchUI
 from tasks.kibo.kibo import KiboCatch
 from tasks.kibo.shut import FIGHT, KEEP_FRAMES, RIDING, UNSEEN, StarlinkShut
+from tasks.kibo.stand import is_step_free
+from tasks.map.minimap.minimap import MinimapResult
 
 
 def frame(name):
@@ -238,10 +240,33 @@ def test_the_step_is_back_from_the_kibo(main):
     assert not main.starlink_shut_step(sure=True) and len(holds) == 1
 
 
-def test_the_step_on_the_real_ground(main):
-    # The tracker, the joystick and the walk grid as they are, where 羊面悍狼 was fought on 12-28
-    holds = []
+def test_the_step_on_the_real_ground(main, monkeypatch):
+    # The tracker, the joystick and the walk grid as they are. The view is the one on the minimap, 20 degrees, not that
+    # of the walk there, and all ways that are tried go by it
+    holds, asked = [], []
+    main.joystick_hold = lambda dx, dy, duration: holds.append(duration)
+    monkeypatch.setattr('tasks.kibo.stand.is_step_free', lambda walk, here, bearing: asked.append(
+        (bearing - 20.2) % 360) or is_step_free(walk, here, bearing))
+    picture = cv2.cvtColor(cv2.imread('collection/map/minimap/cone_flip_12054_before.webp'), cv2.COLOR_BGR2RGB)
+    main.device.image = picture
+    main.minimap.set_plane(100000, position=(-4.7, -515.11), radius=20.)
+    main.joystick.camera = 173.
+    assert main.starlink_shut_step(sure=True) and holds == [SHUT_STEP_RUN]
+    assert abs(main.joystick.camera - 20.2) <= 5
+    assert all(min(abs(way - turn) for turn in SHUT_STEP_TURNS) <= 5 for way in asked) and asked
+
+
+def test_no_step_at_a_boss_without_the_view(main, monkeypatch):
+    # The place is read and the view is not: back may be anywhere. The log tells it from ground that is not free
+    holds, lines = [], []
+    monkeypatch.setattr('tasks.combat.field.logger.info', lines.append)
     main.joystick_hold = lambda dx, dy, duration: holds.append(duration)
     main.minimap.set_plane(101000)
     main.minimap.position, main.joystick.camera = (656.1, 871.8), 173.
+    monkeypatch.setattr(main.minimap, 'update', lambda image, rotation=True: MinimapResult(position=(656.1, 871.8)))
+    assert not main.starlink_shut_step(sure=True) and not holds
+    assert lines[-1:] == ['No step back, the place or the view is not read']
+    # The same place with its view
+    monkeypatch.setattr(main.minimap, 'update',
+                        lambda image, rotation=True: MinimapResult(position=(656.1, 871.8), camera=173.))
     assert main.starlink_shut_step(sure=True) and holds == [SHUT_STEP_RUN]
