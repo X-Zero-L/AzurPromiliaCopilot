@@ -3168,6 +3168,17 @@ class SpecialKiboCatch(EliteWeaken):
         if self._rare_share and rare_plates(self.device.image):
             self._rare_share, self._rare_before = 0., 1.
 
+    def rare_late(self):
+        """
+        Returns:
+            bool: If the picture is seconds late. Nothing is hit by it, and it says nothing about its HP either: the
+                next low rate looks again
+        """
+        if not self.is_picture_late():
+            return False
+        logger.info('[RareWeaken] the picture is late, no hit now')
+        return True
+
     def rare_weaken(self):
         """
         A few single hits, each one measured: no skill, no ultimate, no kibo. Once they are over, by a strong one, a
@@ -3178,10 +3189,12 @@ class SpecialKiboCatch(EliteWeaken):
             out: page_main
         """
         for _ in range(RARE_HITS):
-            if self.is_picture_late():
-                logger.info('[RareWeaken] the picture is late, no hit now')
+            if self.rare_late():
                 return
-            if self._rare_hits >= RARE_HITS_MAX or not self.rare_alone():
+            alone = self._rare_hits < RARE_HITS_MAX and self.rare_alone()
+            if self.rare_late():
+                return
+            if not alone:
                 logger.info('[RareWeaken] no more hits, cards only')
                 self._rare_hits_over = True
                 return
@@ -3189,16 +3202,22 @@ class SpecialKiboCatch(EliteWeaken):
                 self.field_tap(FIGHT_LOCKON)
             if self._rare_share:
                 # Read again: what landed late belongs to the hit before
-                if self.rare_too_low(self.rare_settled(0)):
+                share = self.rare_settled(0)
+                if not share and self.rare_late():
+                    return
+                if self.rare_too_low(share):
                     self._rare_hits_over = True
                     return
                 self._rare_before = self._rare_share
-            if self.is_picture_late():
-                logger.info('[RareWeaken] the picture is late, no hit now')
+            if self.rare_late():
                 return
             self.field_attack(taps=1)
             self._rare_hits += 1
             after = self.rare_settled(RARE_HIT_SECONDS)
+            if not after and self.rare_late():
+                # Not measured: rare_alone() asks for its bar from here on, and its HP is read before the next hit
+                self._rare_share = self._rare_share or self._rare_before
+                return
             if not after and not self._rare_share and self._special_at is not None and self.rare_alone():
                 # It still has its name: the hit did not reach it
                 self.goto(Waypoint(self._special_at, threshold=RARE_HIT_METRES, timeout=8))

@@ -991,8 +991,10 @@ class KiboCollectMixin:
             # picture was seconds late
             unknown = result in ('special', 'bar', 'unnamed', 'hidden') or result == 'none' and (
                 self.aim_late or self.kibo_unsure())
+            # It is there, and was not aimed at in time: no miss of a card
+            late = result == 'missed' and self.aim_late
             self.collect_again.pop(stop.key, None)
-            again = 0 if near_only else self.collect_uncounted(stop, state, result)
+            again = 0 if near_only or late else self.collect_uncounted(stop, state, result)
             if again:
                 pass
             elif result == 'hidden' and not near_only:
@@ -1006,7 +1008,7 @@ class KiboCollectMixin:
             if not near_only and not unknown:
                 state.learn(stop, result != 'none', refill=stop.reborn_seconds)
             missed = state.missed.get(stop.key, 0)
-            if not unknown and not again:
+            if not unknown and not again and not late:
                 missed = missed + 1 if result == 'missed' else 0
             if result == 'strong' or result in KIBO_OVER and not again:
                 # The team may have grown by tomorrow, or another one stands there
@@ -1029,7 +1031,7 @@ class KiboCollectMixin:
                 barred.add(stop.key)
                 state.wait_kibo(stop, now + (MISSED_RETRY if soon else EMPTY_RETRY))
             else:
-                state.wait_kibo(stop, now + (MISSED_RETRY if missed == 1 else EMPTY_RETRY))
+                state.wait_kibo(stop, now + (MISSED_RETRY if missed == 1 or late else EMPTY_RETRY))
             if near_only:
                 state.walk_given_up(stop)
             if result == 'strong':

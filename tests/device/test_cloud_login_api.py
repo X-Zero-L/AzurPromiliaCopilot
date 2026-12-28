@@ -124,6 +124,68 @@ class TestCloudLoginApi:
         assert tried == ['/bin/bad', '/bin/good']
         assert res['state'] == 'ready'
 
+    def test_the_page_is_told_that_the_browser_starts_again(self, tmp_path, monkeypatch):
+        """While start() still runs, and without waiting for it"""
+        import threading
+
+        from alasio.ext import env
+        from alasio.ext.path import PathStr
+        from module.device import cloud_login as cl_mod
+
+        monkeypatch.setattr(env, 'PROJECT_ROOT', PathStr(str(tmp_path)))
+        monkeypatch.setattr(cl_mod, 'resolve_browser_candidates', lambda _: ['/bin/chrome'])
+        monkeypatch.setattr(cl_mod, 'candidate_browsers', lambda: ['/bin/chrome'])
+        steps = {name: (threading.Event(), threading.Event()) for name in ('first', 'again')}
+
+        class Browser:
+            def __init__(self, on_again, **kwargs):
+                self.on_again = on_again
+
+            def hold(self, name):
+                there, go = steps[name]
+                there.set()
+                assert go.wait(20)
+
+            def start(self, timeout):
+                self.hold('first')
+                self.on_again()
+                self.hold('again')
+                raise TimeoutError('Timed out waiting for Chromium CDP')
+
+        monkeypatch.setattr(cl_mod, 'ChromiumProcess', Browser)
+        mgr, errors = CloudLoginManager(), []
+
+        def login():
+            try:
+                mgr.start_login('demo')
+            except TimeoutError as e:
+                errors.append(e)
+
+        def ask(call):
+            """What it answers within 5 s"""
+            answer = []
+            thread = threading.Thread(target=lambda: answer.append(call()), daemon=True)
+            thread.start()
+            thread.join(5)
+            assert answer, 'it waits for the browser'
+            return answer[0]
+
+        thread = threading.Thread(target=login, daemon=True)
+        thread.start()
+        try:
+            for name, (there, go) in steps.items():
+                assert there.wait(20)
+                session = ask(lambda: mgr.get_status('demo'))['session']
+                assert (session['state'], session['launch']) == ('starting', name)
+                assert ask(mgr.get_session('demo').capture_jpeg) is None
+                go.set()
+        finally:
+            for _, go in steps.values():
+                go.set()
+            thread.join(20)
+        session = mgr.get_status('demo')['session']
+        assert errors and (session['state'], session['launch']) == ('error', '')
+
     def test_verify_closes_existing_login_session_first(self, tmp_path, monkeypatch):
         from alasio.ext import env
         from module.device import cloud_login as cl_mod

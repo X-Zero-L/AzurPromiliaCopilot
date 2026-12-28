@@ -189,8 +189,9 @@ class TestLaunch:
 
     def test_one_that_hangs_is_launched_once_more(self, monkeypatch, profile):
         proc, calls = self.start(monkeypatch, profile, [TimeoutError('Timed out waiting for Chromium CDP')])
+        proc.on_again = lambda: calls.append('told')
         assert proc.start() == 'ws://ok'
-        assert calls == ['cleanup', 'launch', 'cleanup', 'launch']
+        assert calls == ['cleanup', 'launch', 'told', 'cleanup', 'launch']
         # Not for ever
         proc, calls = self.start(monkeypatch, profile, [TimeoutError('Timed out waiting for Chromium CDP')] * 2)
         with pytest.raises(TimeoutError):

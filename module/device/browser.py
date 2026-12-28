@@ -863,9 +863,12 @@ class ChromiumProcess:
         height: int = 720,
         app_url: str = 'about:blank',
         role: str = 'game',
+        on_again=None,
     ):
         # 'game', or 'login' for a login window, which a starting game may take over
         self.role = role
+        # Called without arguments when start() closes the browser to launch it a second time
+        self.on_again = on_again
         self.browser_path = os.path.normpath(browser_path)
         self.profile_dir = os.path.normpath(os.path.abspath(profile_dir))
         self.headless = headless
@@ -974,6 +977,8 @@ class ChromiumProcess:
                 raise
             # Another browser got hold of the profile since the cleanup, or was still about to end
             logger.warning('The browser profile is locked, clean up and launch again')
+        if self.on_again is not None:
+            self.on_again()
         cleanup_profile_processes(self.profile_dir)
         return self._launch(timeout)
 

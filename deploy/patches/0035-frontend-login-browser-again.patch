@@ -1,0 +1,110 @@
+Login page: say that the browser starts, and that it is started again
+
+A browser that hangs is closed after 25 s and launched a second time. The
+request of the login button ends only then, and the page showed nothing of the
+session until it did.
+
+The page asks for the state while the request runs. The session has `launch`
+("first" or "again") while its browser starts: the card shows a text for it, and
+neither the picture nor the inputs before there is a page to use them on.
+
+diff --git a/frontend/src/i18n/Device.json b/frontend/src/i18n/Device.json
+index 483d811..4883e2f 100644
+--- a/frontend/src/i18n/Device.json
++++ b/frontend/src/i18n/Device.json
+@@ -202,6 +202,20 @@
+     "zh-TW": "雲遊戲即時互動畫面",
+     "es-ES": "Vista interactiva de acceso"
+   },
++  "BrowserLaunching": {
++    "en-US": "Starting the browser...",
++    "zh-CN": "正在启动浏览器……",
++    "ja-JP": "ブラウザを起動しています…",
++    "zh-TW": "正在啟動瀏覽器……",
++    "es-ES": "Iniciando el navegador..."
++  },
++  "BrowserLaunchingAgain": {
++    "en-US": "The browser did not respond. It was closed and is starting again, this can take up to half a minute.",
++    "zh-CN": "浏览器没有反应，已关闭并正在重新启动，最多需要半分钟。",
++    "ja-JP": "ブラウザが応答しなかったため、閉じて再起動しています。最大で 30 秒ほどかかります。",
++    "zh-TW": "瀏覽器沒有回應，已關閉並正在重新啟動，最多需要半分鐘。",
++    "es-ES": "El navegador no respondió. Se cerró y se está iniciando de nuevo, puede tardar hasta medio minuto."
++  },
+   "LiveViewHint": {
+     "en-US": "Click or drag directly on the screen below (e.g. password login, policy checkboxes, or slider verification). Once login completes, credentials are saved automatically.",
+     "zh-CN": "可直接点击或拖动下方实时画面（切换密码登录、勾选协议、拖动安全滑块等）。登录成功后会自动持久化保存凭证并关闭临时浏览器。",
+diff --git a/frontend/src/routes/(private)/config/[config_name]/device/+page.svelte b/frontend/src/routes/(private)/config/[config_name]/device/+page.svelte
+index 89d9b0d..80a5dd4 100644
+--- a/frontend/src/routes/(private)/config/[config_name]/device/+page.svelte
++++ b/frontend/src/routes/(private)/config/[config_name]/device/+page.svelte
+@@ -25,6 +25,8 @@
+     state: "idle" | "starting" | "ready" | "logged_in" | "error" | "closed";
+     headless: boolean;
+     message: string;
++    // While the browser starts: "first", or "again" after one that hung was closed
++    launch?: "" | "first" | "again";
+     viewport?: { width: number; height: number };
+     meta?: CloudMeta;
+   };
+@@ -68,6 +70,13 @@
+ 
+   const session = $derived(statusData?.session ?? null);
+   const sessionActive = $derived(session?.state === "starting" || session?.state === "ready");
++  const launchText = $derived(
++    session?.launch === "again"
++      ? t.Device.BrowserLaunchingAgain()
++      : session?.launch
++        ? t.Device.BrowserLaunching()
++        : "",
++  );
+   const isLoggedIn = $derived(Boolean(statusData?.meta?.logged_in));
+   const isCloudPlatform = $derived(statusData?.platform === "cloud_web");
+   const detectedBrowser = $derived(statusData?.browsers?.[0] || statusData?.meta?.browser_path || "");
+@@ -140,7 +149,7 @@
+   }
+ 
+   async function fetchScreenFrame() {
+-    if (screenBusy || !sessionActive || !session?.headless) return;
++    if (screenBusy || !sessionActive || !session?.headless || launchText) return;
+     const cfg = config_name;
+     screenBusy = true;
+     try {
+@@ -218,6 +227,10 @@
+ 
+   async function startLogin(headless: boolean) {
+     actionBusy = true;
++    // The request ends with the start of the browser. The timer of an active session takes over from here
++    const watch = setInterval(() => {
++      if (!sessionActive) fetchStatus(true);
++    }, 1500);
+     try {
+       await apiJson("/login/start", {
+         method: "POST",
+@@ -230,6 +243,7 @@
+     } catch (e: any) {
+       toast.error(e?.message || "Failed to start Cloud Login");
+     } finally {
++      clearInterval(watch);
+       actionBusy = false;
+     }
+   }
+@@ -530,16 +544,16 @@
+           <div>
+             <CardTitle>{t.Device.LiveViewTitle()}</CardTitle>
+             <CardDescription class="mt-1">
+-              {session?.headless ? t.Device.LiveViewHint() : t.Device.WindowLoginActiveHint()}
++              {launchText || (session?.headless ? t.Device.LiveViewHint() : t.Device.WindowLoginActiveHint())}
+             </CardDescription>
+           </div>
+-          {#if session?.message}
++          {#if session?.message && !launchText}
+             <Badge variant="outline">{session.message}</Badge>
+           {/if}
+         </div>
+       </CardHeader>
+ 
+-      {#if session?.headless}
++      {#if session?.headless && !launchText}
+         <CardContent class="flex flex-col gap-3">
+           <div class="flex flex-col gap-2 rounded-md border bg-muted/30 p-3">
+             <span class="text-xs font-medium text-muted-foreground">{t.Device.QuickSmsTitle()}</span>

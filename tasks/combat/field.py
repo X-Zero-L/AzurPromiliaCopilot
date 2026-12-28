@@ -1549,6 +1549,13 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
                 # Nothing fights yet: wait a moment, then look around, an outward spiral like the commission walk. A
                 # creature that does not fight is never attacked to start one, except enemies the caller knows of
                 # (provoke)
+                if provoke and self.is_picture_late():
+                    # A special kibo may stand there by now, so no first hit. A fight that goes on is not held up by it:
+                    # the attack is taps, and with no finger down the connection is made anew after a second
+                    pauses.why = 'picture late'
+                    self.device.stuck_record_clear()
+                    engage.reset()
+                    continue
                 look_on = provoke and self.FIELD_LOOKS
                 if not engage.reached() and not (look_on and self._field_idle):
                     if provoke and not boss_unknown:

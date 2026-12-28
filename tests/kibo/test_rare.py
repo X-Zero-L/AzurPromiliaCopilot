@@ -885,3 +885,31 @@ class TestWeaken:
         main.goto = lambda *args: None
         main.rare_weaken()
         assert main.taps == 1
+
+    @pytest.mark.parametrize('where', ['alone', 'again', 'after'])
+    def test_one_late_look_does_not_end_the_hits(self, clock, monkeypatch, where):
+        """While it is looked who is near, when its HP is read again, and after a hit"""
+        monkeypatch.setattr(special_catch, 'bar_share', lambda image, bar: bar)
+        main = Hitter(Config('template'), (.06, .06, .06))
+        main.tick = lambda: clock.tick(.1)
+        late, settled, alone = [False], main.rare_settled, main.rare_alone
+        main.is_picture_late = lambda: late[0]
+        main.goto = lambda *args: None
+
+        def rare_settled(seconds):
+            late[0] = main.taps == 1 and (seconds > 0) == (where == 'after') and where != 'alone'
+            return settled(seconds)
+
+        def rare_alone():
+            late[0] = main.taps == 1 and where == 'alone'
+            return alone() and not late[0]
+        main.rare_settled, main.rare_alone = rare_settled, rare_alone
+        main.rare_weaken()
+        assert main.taps == 1 and not main._rare_hits_over
+        # In time again: weakened as if nothing had been, a hit is measured by the HP from before it
+        late[0] = False
+        main.rare_settled, main.rare_alone = settled, alone
+        for _ in range(20):
+            if not main._rare_hits_over:
+                main.rare_weaken()
+        assert (main.taps, main.hp) == (4, pytest.approx(.28)) and main._rare_strongest == pytest.approx(.18)

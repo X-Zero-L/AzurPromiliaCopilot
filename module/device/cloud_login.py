@@ -63,6 +63,9 @@ class CloudLoginSession:
         self._started_at = 0.0
         self._state = 'idle'  # idle | starting | ready | logged_in | error | closed
         self._message = ''
+        # '', or while the browser starts 'first' or 'again': the page has a text for each. start() holds the lock for
+        # up to a minute then, so this is read without it
+        self.launch = ''
         self._meta: dict = read_session_meta(config_name)
 
     @property
@@ -79,6 +82,7 @@ class CloudLoginSession:
         with self._lock:
             self._state = 'starting'
             self._message = 'Launching browser...'
+            self.launch = 'first'
             self._started_at = time.time()
             try:
                 browser = ChromiumProcess(
@@ -88,6 +92,7 @@ class CloudLoginSession:
                     width=LOGIN_VIEWPORT[0],
                     height=LOGIN_VIEWPORT[1],
                     role='login',
+                    on_again=self._launch_again,
                 )
                 ws_url = browser.start(timeout=25.0)
                 cdp = CDPClient(ws_url, connect_timeout=10.0)
@@ -123,8 +128,14 @@ class CloudLoginSession:
                 self._message = str(e)
                 self._close_locked()
                 raise
+            finally:
+                self.launch = ''
 
         return self.snapshot()
+
+    def _launch_again(self) -> None:
+        self._message = 'The browser does not answer, starting it again...'
+        self.launch = 'again'
 
     def _on_fetch_paused(self, params: dict) -> None:
         cdp = self._cdp
@@ -265,6 +276,8 @@ class CloudLoginSession:
             return self.snapshot_locked()
 
     def capture_jpeg(self, quality: int = 80) -> bytes | None:
+        if self.launch:
+            return None
         with self._lock:
             cdp = self._cdp
             if cdp is None or not cdp.is_connected or self._state != 'ready':
@@ -578,6 +591,7 @@ class CloudLoginSession:
             'state': self._state,
             'headless': self.headless,
             'message': self._message,
+            'launch': self.launch,
             'viewport': {'width': LOGIN_VIEWPORT[0], 'height': LOGIN_VIEWPORT[1]},
             'meta': self._meta,
         }
@@ -641,9 +655,13 @@ class CloudLoginManager:
         browsers = candidate_browsers()
         with self._lock:
             sess = self._sessions.get(config_name)
-        session_info = sess.poll_login(auto_open_dialog=sess.headless) if sess and sess.is_active else (
-            sess.snapshot() if sess else None
-        )
+        if getattr(sess, 'launch', ''):
+            # snapshot() would wait until the browser is there
+            session_info = sess.snapshot_locked()
+        else:
+            session_info = sess.poll_login(auto_open_dialog=sess.headless) if sess and sess.is_active else (
+                sess.snapshot() if sess else None
+            )
         # Re-read meta if poll_login just updated it
         meta = read_session_meta(config_name)
         try:

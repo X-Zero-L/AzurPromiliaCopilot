@@ -682,6 +682,19 @@ class TestKiboFight:
         assert looks
         assert any(kind in ('attack', 'hold-attack') for kind, *_ in main.inputs) is own
 
+    def test_a_late_picture_does_not_hold_up_a_fight(self, clock):
+        """She is hit meanwhile. The connection is made anew by the screenshot, between two taps"""
+        runs = []
+        for late in (False, True):
+            frames = iter([frame('combat/field_elite')] * 12)
+            main = field(clock, lambda frames=frames: next(frames, frame('combat/field_after')))
+            main.is_picture_late = lambda late=late: late
+            assert main.field_fight(timeout=120) == 'win'
+            runs.append([kind for kind, *_ in main.inputs])
+        # One more or less: the second one starts at another part of a second
+        hits = [run.count('attack') for run in runs]
+        assert hits[0] > 3 and abs(hits[0] - hits[1]) <= 1, runs
+
     def test_no_turn_where_the_task_does_not_ask_for_it(self, clock):
         frames = iter([frame('combat/field_elite')] * 6)
         main = field(clock, lambda: next(frames, frame('combat/field_after')))
@@ -948,6 +961,21 @@ class TestProvoke:
         main.field_fight(timeout=1, provoke=True)
         assert ('tap', 'FIGHT_LOCKON') in main.inputs
         assert all(kind != 'attack' for kind, *_ in main.inputs)
+
+    @pytest.mark.parametrize('late', [0, 20, 10 ** 6])
+    def test_no_first_hit_by_a_late_picture(self, clock, late):
+        """Somebody else may stand there by now. Nor is the place given up as empty by it"""
+        main, looks, starts = field(clock, no_kibo()), [], []
+
+        def look():
+            looks.append(1)
+            return no_kibo()
+        main.device.frame = look
+        main.is_picture_late = lambda: 0 < late >= len(looks)
+        main.field_start = lambda plates, locked: starts.append(len(looks)) or True
+        result = main.field_fight(timeout=20, provoke=True)
+        assert min(starts, default=None) == (None if late > 1000 else late and late + 1)
+        assert result == ('timeout' if late > 1000 else 'none')
 
     @pytest.mark.parametrize('gone', [1, 2, 3])
     def test_kibo_out_of_the_picture(self, clock, gone):
