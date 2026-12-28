@@ -991,8 +991,9 @@ class KiboCollectMixin:
             # picture was seconds late
             unknown = result in ('special', 'bar', 'unnamed', 'hidden') or result == 'none' and (
                 self.aim_late or self.kibo_unsure())
-            # It is there, and was not aimed at in time: no miss of a card
-            late = result == 'missed' and self.aim_late
+            # It is there, and was not aimed at in time. Cards that missed count, and so does a kibo that beat her:
+            # MISSED_VISITS keeps the cards from being thrown away
+            late = result == 'missed' and self.aim_late and not self._collect_thrown and not self.knocked_out
             self.collect_again.pop(stop.key, None)
             again = 0 if near_only or late else self.collect_uncounted(stop, state, result)
             if again:

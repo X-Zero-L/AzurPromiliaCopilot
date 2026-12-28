@@ -977,6 +977,15 @@ class TestProvoke:
         assert min(starts, default=None) == (None if late > 1000 else late and late + 1)
         assert result == ('timeout' if late > 1000 else 'none')
 
+    @pytest.mark.parametrize('late', [False, True])
+    def test_late_on_the_last_looks_before_the_hit(self, clock, late):
+        main, now = field(clock, no_kibo()), []
+        main.is_picture_late = lambda: bool(now) and late
+        main.field_start_held = lambda: now.append(1) or ''
+        main._field_own, main._field_lock_new = True, False
+        assert main.field_start([], True)
+        assert now and main.inputs == ([] if late else [('attack', 3)])
+
     @pytest.mark.parametrize('gone', [1, 2, 3])
     def test_kibo_out_of_the_picture(self, clock, gone):
         # Live 12-23: 木兜兜 on five looks, none on the sixth, three attack presses

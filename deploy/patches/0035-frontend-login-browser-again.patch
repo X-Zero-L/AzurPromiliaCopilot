@@ -24,11 +24,11 @@ index 483d811..4883e2f 100644
 +    "es-ES": "Iniciando el navegador..."
 +  },
 +  "BrowserLaunchingAgain": {
-+    "en-US": "The browser did not respond. It was closed and is starting again, this can take up to half a minute.",
-+    "zh-CN": "浏览器没有反应，已关闭并正在重新启动，最多需要半分钟。",
-+    "ja-JP": "ブラウザが応答しなかったため、閉じて再起動しています。最大で 30 秒ほどかかります。",
-+    "zh-TW": "瀏覽器沒有回應，已關閉並正在重新啟動，最多需要半分鐘。",
-+    "es-ES": "El navegador no respondió. Se cerró y se está iniciando de nuevo, puede tardar hasta medio minuto."
++    "en-US": "The browser did not start properly. It was closed and is starting again, this can take up to half a minute.",
++    "zh-CN": "浏览器没有正常启动，已关闭并正在重新启动，最多需要半分钟。",
++    "ja-JP": "ブラウザが正常に起動しなかったため、閉じて再起動しています。最大で 30 秒ほどかかります。",
++    "zh-TW": "瀏覽器沒有正常啟動，已關閉並正在重新啟動，最多需要半分鐘。",
++    "es-ES": "El navegador no se inició correctamente. Se cerró y se está iniciando de nuevo, puede tardar hasta medio minuto."
 +  },
    "LiveViewHint": {
      "en-US": "Click or drag directly on the screen below (e.g. password login, policy checkboxes, or slider verification). Once login completes, credentials are saved automatically.",
@@ -41,7 +41,7 @@ index 89d9b0d..80a5dd4 100644
      state: "idle" | "starting" | "ready" | "logged_in" | "error" | "closed";
      headless: boolean;
      message: string;
-+    // While the browser starts: "first", or "again" after one that hung was closed
++    // While the browser starts: "first", or "again" after one was closed that did not come up
 +    launch?: "" | "first" | "again";
      viewport?: { width: number; height: number };
      meta?: CloudMeta;

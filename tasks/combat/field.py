@@ -363,7 +363,9 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
         if not locked:
             self.field_lock_on()
             return True
-        if self._field_own and not self._field_elite_place and not self.field_start_held():
+        # field_start_held() took new pictures
+        if self._field_own and not self._field_elite_place and not self.field_start_held() \
+                and not self.is_picture_late():
             self._field_turned = False
             self.field_attack()
         return True

@@ -504,26 +504,29 @@ class TestRun:
         run.kibo_collect({SMALL, HEAVY})
         assert bool(state.learned) == (not late)
 
-    @pytest.mark.parametrize('late', [True, False])
-    def test_seen_and_aimed_at_too_late(self, tmp_path, stops, late, monkeypatch):
+    @pytest.mark.parametrize('late, thrown, knocked, counts', [
+        (True, [], 0, False), (False, [], 0, True),
+        # A card that missed counts whatever ended the last aim, and so does a kibo that beat her
+        (True, ['missed'], 0, True), (True, [], 1, True)])
+    def test_seen_and_aimed_at_too_late(self, tmp_path, stops, late, thrown, knocked, counts, monkeypatch):
         """It is there, but no card missed it: no visit less today, and back soon"""
         import tasks.kibo.collect as collect
         run, state = _Run(tmp_path, {}), FarmState()
         run.kibo_collect_state = lambda: state
         run.kibo_unsure = lambda: False
         state.missed = {s.key: collect.MISSED_VISITS - 1 for s in stops}
-        monkeypatch.setattr(run, 'collect_uncounted', lambda *args: pytest.fail('nothing to count') if late else 0)
+        monkeypatch.setattr(run, 'collect_uncounted', lambda *args: 0 if counts else pytest.fail('nothing to count'))
 
         def visit(stop, **kwargs):
-            run.aim_late = late
+            run.aim_late, run._collect_thrown, run.knocked_out = late, thrown, knocked
             return 'missed'
         run.collect_visit = visit
         now = time.time()
         run.kibo_collect({SMALL, HEAVY})
         for s in stops:
-            assert state.missed[s.key] == collect.MISSED_VISITS - late
+            assert state.missed[s.key] == collect.MISSED_VISITS - (not counts)
             assert state.ready[s.key] - now == pytest.approx(
-                collect.MISSED_RETRY if late else collect.EMPTY_RETRY, abs=60)
+                collect.EMPTY_RETRY if counts else collect.MISSED_RETRY, abs=60)
             # The camp is not empty
             assert state.learned[s.key]
 

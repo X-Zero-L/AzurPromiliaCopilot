@@ -913,3 +913,37 @@ class TestWeaken:
             if not main._rare_hits_over:
                 main.rare_weaken()
         assert (main.taps, main.hp) == (4, pytest.approx(.28)) and main._rare_strongest == pytest.approx(.18)
+
+    def test_in_time_again_when_the_seconds_are_over(self, clock, monkeypatch):
+        """The screenshot connects anew after the first late look: 10 s, and a picture in time"""
+        monkeypatch.setattr(special_catch, 'bar_share', lambda image, bar: bar)
+
+        class Seconds(Hitter):
+            """Loops that end by the clock, as the real ones do"""
+
+            def loop(self, timeout=1, **kwargs):
+                end = clock.now + timeout
+                while clock.now < end:
+                    self.tick()
+                    if self.coming:
+                        self.hp -= self.coming.pop(0)
+                    yield
+
+        main = Seconds(Config('template'), (.06, .06, .06))
+        late, looks = [False], []
+
+        def tick():
+            clock.tick(.1)
+            if main.taps == 1 and len(looks) < 2:
+                looks.append(1)
+                late[0] = len(looks) == 1
+                clock.tick(.1 if late[0] else 10)
+        main.tick = tick
+        main.is_picture_late = lambda: late[0]
+        main.goto = lambda *args: None
+        main.rare_weaken()
+        assert main.taps == 1 and not main._rare_hits_over and not main.is_picture_late()
+        for _ in range(20):
+            if not main._rare_hits_over:
+                main.rare_weaken()
+        assert main.taps == 4 and main._rare_strongest == pytest.approx(.18)

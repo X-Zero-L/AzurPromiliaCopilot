@@ -79,10 +79,16 @@ class CloudLoginSession:
         )
 
     def start(self) -> dict:
+        self.launch = 'first'
+        try:
+            return self._start()
+        finally:
+            self.launch = ''
+
+    def _start(self) -> dict:
         with self._lock:
             self._state = 'starting'
             self._message = 'Launching browser...'
-            self.launch = 'first'
             self._started_at = time.time()
             try:
                 browser = ChromiumProcess(
@@ -128,13 +134,12 @@ class CloudLoginSession:
                 self._message = str(e)
                 self._close_locked()
                 raise
-            finally:
-                self.launch = ''
+            self.launch = ''
 
         return self.snapshot()
 
     def _launch_again(self) -> None:
-        self._message = 'The browser does not answer, starting it again...'
+        self._message = 'The browser did not start properly, starting it again...'
         self.launch = 'again'
 
     def _on_fetch_paused(self, params: dict) -> None:

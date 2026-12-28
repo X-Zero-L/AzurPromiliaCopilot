@@ -629,6 +629,9 @@ class SpecialKiboCatch(EliteWeaken):
     _rare_hits = 0
     # The share before the last hit, and the most one hit took
     _rare_before = 1.
+    # If a picture was seconds late in the last rare_alone() or rare_settled(). The screenshot that connects anew takes
+    # up to 10 s and is in time again, their seconds are over by then
+    _rare_looked_late = False
     _rare_strongest = 0.
 
     """
@@ -3106,6 +3109,7 @@ class SpecialKiboCatch(EliteWeaken):
         ahead, plain = False, 0
         watched = Timer(RARE_ALONE_SECONDS).start()
         for _ in self.loop(timeout=RARE_PLATE_SECONDS, skip_first=False):
+            self._rare_looked_late |= self.is_picture_late()
             image = self.device.image
             if self.special_near() or enemy_bars(image):
                 return False
@@ -3147,9 +3151,10 @@ class SpecialKiboCatch(EliteWeaken):
         share, seen = 0., Timer(seconds).start()
         still = Timer(RARE_SETTLE_SECONDS, count=2)
         for _ in self.loop(timeout=RARE_SETTLE_LIMIT):
-            bar = self.rare_bar()
+            bar, late = self.rare_bar(), self.is_picture_late()
+            self._rare_looked_late |= late
             # Late pictures agree on the HP from before the hit
-            now = bar_share(self.device.image, bar) if bar is not None and not self.is_picture_late() else 0.
+            now = bar_share(self.device.image, bar) if bar is not None and not late else 0.
             if not now or abs(now - share) > 0.01:
                 share = now
                 still.reset()
@@ -3157,6 +3162,7 @@ class SpecialKiboCatch(EliteWeaken):
                     return 0.
                 continue
             if seen.reached() and still.reached():
+                self._rare_looked_late = False
                 return share
         return 0.
 
@@ -3171,10 +3177,10 @@ class SpecialKiboCatch(EliteWeaken):
     def rare_late(self):
         """
         Returns:
-            bool: If the picture is seconds late. Nothing is hit by it, and it says nothing about its HP either: the
-                next low rate looks again
+            bool: If the picture is seconds late, or was in the looks right before. Nothing is hit by it, and it says
+                nothing about its HP either: the next low rate looks again
         """
-        if not self.is_picture_late():
+        if not self.is_picture_late() and not self._rare_looked_late:
             return False
         logger.info('[RareWeaken] the picture is late, no hit now')
         return True
@@ -3189,6 +3195,7 @@ class SpecialKiboCatch(EliteWeaken):
             out: page_main
         """
         for _ in range(RARE_HITS):
+            self._rare_looked_late = False
             if self.rare_late():
                 return
             alone = self._rare_hits < RARE_HITS_MAX and self.rare_alone()
