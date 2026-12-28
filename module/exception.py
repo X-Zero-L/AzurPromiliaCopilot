@@ -83,6 +83,14 @@ class CloudChannelError(GameNotRunningError):
     pass
 
 
+class CloudUpdateError(GameNotRunningError):
+    """
+    The game on the cloud machines is an old one. Each session downloads its update, and the game does not log in after
+    the restart for it: a matter of the platform, tried again much later
+    """
+    pass
+
+
 class EmulatorStartError(EmulatorNotRunningError):
     """
     APC can not open the emulator of the config: tried again later like any device that does not answer, the player may
@@ -215,6 +223,7 @@ __all__ = [
     'BrowserInUseError',
     'ChestKeptError',
     'CloudChannelError',
+    'CloudUpdateError',
     'EmulatorNotRunningError',
     'EmulatorStartError',
     'FieldCombatBlockedError',

@@ -14,8 +14,8 @@ from alasio.ext.path import PathStr
 
 from module import pause
 from module.exception import (
-    BrowserInUseError, CloudChannelError, GameMaintenanceError, GameNotRunningError, GameStuckError, GameUpdateError,
-    RequestHumanTakeover, ScriptError, TaskStop, session_terminated)
+    BrowserInUseError, CloudChannelError, CloudUpdateError, GameMaintenanceError, GameNotRunningError, GameStuckError,
+    GameUpdateError, RequestHumanTakeover, ScriptError, TaskStop, session_terminated)
 from module.main import IDLE_RETRY, Scheduler, _RestartCalled
 from module.pause import PauseRecord
 
@@ -495,6 +495,8 @@ class TestRestart:
         ([GameMaintenanceError('维护'), GameUpdateError('')], 55, None),
         ([GameStuckError(''), GameNotRunningError('')], 35, 12),
         ([CloudChannelError('')], 10, 12),
+        # Until the platform has the new game, an hour and more between two tries
+        ([CloudUpdateError('')], 8, None),
     ])
     def test_alternating_reasons(self, scheduler, errors, starts, give_up):
         count, hours = self.outage(scheduler, errors, hours=30 if give_up else 24)

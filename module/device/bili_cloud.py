@@ -99,6 +99,7 @@ HAIMA_ACT_GET_DEVICE_ID = 104
 HAIMA_ACT_GET_CONFIGURE = 108
 HAIMA_ACT_STOP_SERVICE = 202
 HAIMA_ACT_GET_CLOUD_SERVICE_V2 = 211
+HAIMA_ACT_RELAUNCH_GAME = 312
 
 # Haima Access WS message envelope types (`com.haima.hmcp.beans.Message`)
 HAIMA_MSG_TYPE_PAY = 1
@@ -140,6 +141,21 @@ CLOUD_SSO_HEALTHY_TIMEOUT = 5.0
 # one, the game has to start first)
 CLOUD_SSO_NO_BIND_TIMEOUT = 35.0
 CLOUD_SSO_TOTAL_TIMEOUT = 45.0
+# The game restarted inside its machine, for an update it downloaded (issue #96, 12-29: in both sessions the restarted
+# game bound once and did not log in, like a dead machine). It took 22 s to bind again. A machine that logs in took ten
+# minutes to find, so it gets more time than a new one. In the official app the restarted game logs in (the player,
+# 12-29), what makes the difference is not known
+CLOUD_RESTART_BIND_TIMEOUT = 60.0
+CLOUD_RESTART_ANSWER_TIMEOUT = 5.0
+# Then two repairs, both are calls of the platform's own SDK (its public Android SDK 6.15). First the login channel is
+# connected again with the same address: the game may repeat its init (once a second, five times), then 开始旅程 is
+# tapped once to make it ask. After that the platform is asked to start the game again in its machine
+CLOUD_RESTART_SETTLE = 3.0
+CLOUD_RESTART_TITLE_TIMEOUT = 90.0
+CLOUD_RESTART_TAP_TIMEOUT = 10.0
+# If a game logs in seems to be decided at its start: 4 of 40 did on the evening of 12-28. A start takes half a minute,
+# another machine that logs in ten
+CLOUD_RESTART_RELAUNCHES = 3
 # Between two machines. The platform still saves the last session then, code 2007 of a start that comes too early costs
 # HAIMA_ARCHIVE_RETRY_INTERVAL
 CLOUD_SSO_NEXT_PAUSE = 2.0
@@ -1423,6 +1439,18 @@ class HaimaSaasClient:
         )
         return dec
 
+    def relaunch_game(self) -> dict:
+        """
+        Start the game again in the machine of this session
+
+        Returns:
+            dict: Its `code` is 0 if the platform does so
+        """
+        if not self.cid or not self.server_key:
+            return {}
+        _, dec = self.post(HAIMA_ACT_RELAUNCH_GAME, {'cid': self.cid, 'envType': 'Formal'}, use_server_key=True)
+        return dec
+
 
 def _select_haima_resolution(cfg: dict, quality: str = 'raw', fps: int = 30) -> tuple[str, int, int]:
     """Choose `(resolution_id, bit_rate, frame_rate)` from Haima `resolutionInfo` list."""
@@ -1738,6 +1766,23 @@ class BilibiliCloudDevice(StuckAndClickMixin, DeviceBase):
         }
 
     def _reset_cloud_sso_state(self) -> None:
+        self._reset_cloud_channel()
+        self._stream_live_ts = 0.0
+        # The addresses of the login channel, with the signature of the session in them: never in a log
+        self._access_urls: list[str] = []
+        # For the log only, see _cloud_sso_facts()
+        self._access_server = ''
+        self._archive_waits = 0
+        # See channel_restarted(), 0 while there is nothing to wait for
+        self._restart_ts = 0.0
+        # The last repair: '', 'reconnect' or 'relaunch'
+        self._restart_repair = ''
+        self._restart_repair_ts = 0.0
+        self._restart_relaunches = 0
+        self._restart_tap_ts = 0.0
+
+    def _reset_cloud_channel(self) -> None:
+        """What one start of the game did on the login channel"""
         self._cloud_aes_key = ''
         self._cloud_login_sent = False
         self._rsa_key_mid = ''
@@ -1750,12 +1795,10 @@ class BilibiliCloudDevice(StuckAndClickMixin, DeviceBase):
         self._cloud_sdk_first_init_ts = 0.0
         self._cloud_login_ts = 0.0
         self._cloud_confirm_ts = 0.0
-        self._stream_live_ts = 0.0
         self._cloud_sso_confirmed = False
-        # For the log only, see _cloud_sso_facts()
-        self._access_server = ''
         self._rsa_ack_from = ''
-        self._archive_waits = 0
+        # Messages answered already. A game that starts again may count its messages from the beginning
+        self._seen_app_mids: set[tuple[str, str]] = set()
 
     def _sleep_interruptible(self, seconds: float) -> None:
         deadline = time.monotonic() + max(0.0, seconds)
@@ -1807,7 +1850,8 @@ class BilibiliCloudDevice(StuckAndClickMixin, DeviceBase):
         return ', '.join((
             f'server={self._access_server or "-"}',
             f'binds={self._cloud_sdk_bind_count}',
-            f'picture>bind={took(self._stream_live_ts, self._cloud_sdk_first_bind_ts)}',
+            f'{"restart" if self._restart_ts else "picture"}>bind='
+            f'{took(self._restart_ts or self._stream_live_ts, self._cloud_sdk_first_bind_ts)}',
             f'bind>bind2={took(self._cloud_sdk_first_bind_ts, self._cloud_sdk_second_bind_ts)}',
             f'bind>init={took(self._cloud_sdk_first_bind_ts, self._cloud_sdk_first_init_ts)}',
             f'init>token={took(self._cloud_sdk_first_init_ts, self._cloud_login_ts)}',
@@ -1839,6 +1883,143 @@ class BilibiliCloudDevice(StuckAndClickMixin, DeviceBase):
             if reason:
                 return False, reason
             time.sleep(0.1)
+
+    def channel_restarted(self) -> None:
+        """
+        The game restarts inside the machine: it logs in once more, whatever the last start of it did
+        """
+        self._reset_cloud_channel()
+        self._restart_repair = ''
+        self._restart_relaunches = 0
+        self._restart_repair_ts = self._restart_tap_ts = 0.0
+        self._restart_ts = time.monotonic()
+        logger.info('The game restarts in the same cloud machine, wait until it logs in again')
+
+    def channel_restart_state(self) -> str:
+        """
+        If the game logged in after channel_restarted(). A game without an answer is repaired here.
+
+        Returns:
+            str: 'ready' if there is nothing to wait for, 'wait' if nothing may be pressed, 'tap' if 开始旅程 is to be
+                tapped once, see channel_start_tapped()
+
+        Raises:
+            GameNotRunningError: If it does not log in
+        """
+        if not self._restart_ts:
+            return 'ready'
+        if self._cloud_sso_confirmed:
+            logger.info(f'The restarted game logs in, {self._restart_facts()}')
+            self._restart_ts = 0.0
+            return 'ready'
+        if self._terminated_reason:
+            # Raised by the next screenshot
+            return 'wait'
+        now = time.monotonic()
+        bind, init = self._cloud_sdk_first_bind_ts, self._cloud_sdk_first_init_ts
+        if self._restart_tap_ts:
+            waits, reason = now - self._restart_tap_ts < CLOUD_RESTART_TAP_TIMEOUT, 'tap_unanswered'
+        elif self._restart_repair == 'reconnect':
+            waits, reason = now - self._restart_repair_ts < CLOUD_RESTART_SETTLE, 'no_title_page'
+            if not waits and now - self._restart_repair_ts < CLOUD_RESTART_TITLE_TIMEOUT:
+                return 'tap'
+        elif init or bind:
+            waits = now - (init or bind) < CLOUD_RESTART_ANSWER_TIMEOUT
+            reason = 'init_unanswered' if init else 'bind_no_init'
+        else:
+            waits, reason = now - self._restart_ts < CLOUD_RESTART_BIND_TIMEOUT, 'no_sdk_bind'
+        if waits:
+            return 'wait'
+        logger.info(f'The restarted game does not log in, {self._restart_facts()}, reason={reason}')
+        self._repair_restarted_game(reason)
+        return 'wait'
+
+    def _restart_facts(self) -> str:
+        repair = self._restart_repair or 'none'
+        if self._restart_relaunches:
+            repair += f' {self._restart_relaunches}/{CLOUD_RESTART_RELAUNCHES}'
+        return f'repair={repair}: {self._cloud_sso_facts()}'
+
+    def _repair_restarted_game(self, reason: str) -> None:
+        """
+        Args:
+            reason: Why the last start or repair is given up
+
+        Raises:
+            GameNotRunningError: If there is nothing left to try
+        """
+        if not self._restart_repair:
+            self._reconnect_access_ws()
+            self._restart_repair = 'reconnect'
+        elif self._restart_relaunches < CLOUD_RESTART_RELAUNCHES and self._relaunch_game():
+            self._restart_repair = 'relaunch'
+            self._restart_relaunches += 1
+            self._reset_cloud_channel()
+            self._restart_ts = time.monotonic()
+            self.stuck_record_clear()
+        else:
+            raise GameNotRunningError(f'Bilibili Cloud game does not log in after its restart ({reason})')
+        self._restart_repair_ts, self._restart_tap_ts = time.monotonic(), 0.0
+
+    def channel_start_tapped(self) -> bool:
+        """
+        开始旅程 was tapped
+
+        Returns:
+            bool: If the game still has to log in after channel_restarted()
+        """
+        if not self._restart_ts:
+            return False
+        self._restart_tap_ts = time.monotonic()
+        logger.info('The restarted game is asked to log in again')
+        return True
+
+    def _reconnect_access_ws(self) -> None:
+        """
+        Connect the login channel of the running session again, with the same address as the SDK of the platform does
+        after a lost connection.
+
+        Raises:
+            GameNotRunningError: If it can not be connected
+        """
+        with self._session_lock:
+            if not self._running:
+                raise GameNotRunningError('Bilibili Cloud game is not running')
+            old, last = self._access_ws, self._access_server
+            # Its end is not the end of the session, see _access_ended()
+            self._access_ws = None
+            if old is not None:
+                old.close()
+            self._reset_cloud_channel()
+            for url in self._access_urls:
+                try:
+                    self._access_ws = _HaimaWS(url, timeout=15.0)
+                    break
+                except Exception as e:
+                    logger.warning(f'Haima Access WS connect failed: {type(e).__name__}')
+            if self._access_ws is None:
+                raise GameNotRunningError('Bilibili Cloud login channel can not be connected again')
+            self._access_server = self._access_ws.peer
+            self._access_thread = threading.Thread(target=self._access_ws_loop, name='BiliAccessWS', daemon=True)
+            self._access_thread.start()
+        logger.info(f'Bilibili Cloud login channel connected again: server={last or "-"}, now {self._access_server}')
+
+    def _relaunch_game(self) -> bool:
+        """
+        Returns:
+            bool: If the platform starts the game again in its machine
+        """
+        haima = self._haima
+        if haima is None:
+            return False
+        try:
+            answer = haima.relaunch_game()
+        except Exception as e:
+            logger.warning(f'Bilibili Cloud relaunch of the game failed: {type(e).__name__}')
+            return False
+        code = answer.get('code')
+        logger.info(f'Bilibili Cloud relaunch of the game: code={str(code)[:20]}')
+        return code == 0
 
     def app_start(self, verify_sso: bool = True) -> None:
         logger.hr('Bilibili Cloud start', level=2)
@@ -2006,9 +2187,10 @@ class BilibiliCloudDevice(StuckAndClickMixin, DeviceBase):
             )
             access_ws = None
             last_ws_err = None
-            for base in ws_urls:
+            self._access_urls = [f'{base}/websocket?{qs}' for base in ws_urls]
+            for base, url in zip(ws_urls, self._access_urls):
                 try:
-                    access_ws = _HaimaWS(f'{base}/websocket?{qs}', timeout=15.0)
+                    access_ws = _HaimaWS(url, timeout=15.0)
                     break
                 except Exception as e:
                     last_ws_err = e
@@ -2165,7 +2347,6 @@ class BilibiliCloudDevice(StuckAndClickMixin, DeviceBase):
             return
         last_ping = time.monotonic()
         last_log_q = -1
-        seen_app_mids: set[tuple[str, str]] = set()
         seen_status: set[str] = set()
         while not self._stop_event.is_set() and ws.is_open:
             now = time.monotonic()
@@ -2181,6 +2362,9 @@ class BilibiliCloudDevice(StuckAndClickMixin, DeviceBase):
             msg = ws.recv_text(timeout=0.5 if self._pending_cloud_login else 2.0)
             if msg is None:
                 self._access_ended(ws, 'Access WebSocket closed by server')
+                break
+            if ws is not self._access_ws:
+                # Connected again meanwhile, see _reconnect_access_ws()
                 break
             if not msg:
                 self._flush_cloud_sdk_timers()
@@ -2214,19 +2398,27 @@ class BilibiliCloudDevice(StuckAndClickMixin, DeviceBase):
                 if msg_type == HAIMA_MSG_TYPE_PAY:
                     ack_val = int(env.get('ack') or 0)
                     if ack_val == 0:
-                        self._send_access_app_ack(env)
+                        if not self._restart_ts:
+                            # The server acknowledges each message itself and the SDK of the platform sends no ack
+                            # at all. It works with ours at the first start, the restarted game gets what the SDK does
+                            self._send_access_app_ack(env)
                         mid_in = str(env.get('mid') or '')
                         mtype = str(payload.get('type') or '')
                         dedup_key = (mid_in, mtype)
-                        if mid_in and dedup_key in seen_app_mids:
+                        if mid_in and dedup_key in self._seen_app_mids:
+                            if self._restart_ts:
+                                logger.info(f'Bilibili Cloud SDK {mtype[:20]} came twice, answered once')
                             continue
                         if mid_in:
-                            seen_app_mids.add(dedup_key)
+                            self._seen_app_mids.add(dedup_key)
                         self._handle_cloud_app_message(payload, wait_rsa_ack=True)
                     elif ack_val == 1:
                         if self._rsa_key_mid and env.get('mid') == self._rsa_key_mid:
                             self._rsa_key_acked = True
                             self._rsa_ack_from = self._rsa_ack_from or self._side_of(env.get('from'))
+                            if self._restart_ts:
+                                logger.info(f'Bilibili Cloud SDK rsa_key ack from {self._side_of(env.get("from"))} '
+                                            f'after {time.monotonic() - self._rsa_key_sent_ts:.2f}s')
                             if self._pending_cloud_login:
                                 self._pending_cloud_login = False
                                 self._send_cloud_login_token()
@@ -2315,9 +2507,9 @@ class BilibiliCloudDevice(StuckAndClickMixin, DeviceBase):
                 'bilibili_gamecenter_yyx_enable_pay': '0',
             }
         )
-        if not self._cloud_login_sent:
+        if not self._cloud_login_sent or self._restart_ts:
+            self._cloud_login_ts = self._cloud_login_ts or time.monotonic()
             self._cloud_login_sent = True
-            self._cloud_login_ts = time.monotonic()
             logger.info('Bilibili Cloud SDK initLogin -> SSO login token sent')
 
     def _handle_cloud_app_message(self, payload: dict, wait_rsa_ack: bool = False) -> None:

@@ -17,8 +17,8 @@ from module.base.button import ClickButton
 from module.base.frames import save_frame
 from module.config.server import is_system_question_package
 from module.exception import (
-    NOTICE_LENGTH, GameMaintenanceError, GameNotRunningError, GameStuckError, GameUpdateError, NeedPlayerError,
-    OtherDeviceError, TaskStop, server_notice)
+    NOTICE_LENGTH, CloudUpdateError, GameMaintenanceError, GameNotRunningError, GameStuckError, GameUpdateError,
+    NeedPlayerError, OtherDeviceError, TaskStop, server_notice)
 from module.ocr.ocr import Ocr
 from module.pause import PauseRecord
 from tasks.base.rescue import find_client_check, is_dialog
@@ -49,6 +49,9 @@ UPDATE_RESTART_CLICKS = 2
 UPDATE_RESTART_SECONDS = 10
 # After the last one, its picture may stay for a while before the game or the cloud session is gone
 UPDATE_RESTART_LAST_SECONDS = 60
+# Bilibili cloud: sessions of one app_login() in which the restarted game did not log in. It takes many machines to find
+# one that logs in, and the next one has the old game again (issue #96, 12-29)
+UPDATE_RESTART_SESSIONS = 2
 # Where the lower edge of 退出 shows below the panel, left of 确定
 UPDATE_SECOND_BUTTON = (640, 475, 760, 483)
 
@@ -114,8 +117,10 @@ class Login(UI):
 
         Raises:
             GameUpdateError: If it asks for that restart once more
+            CloudUpdateError: If it did not log in after the restart in UPDATE_RESTART_SESSIONS sessions
         """
         self._update_restarts = 0
+        sessions = 0
         while True:
             try:
                 self.app_login_once()
@@ -125,8 +130,12 @@ class Login(UI):
                 if type(e) not in (GameNotRunningError, GameStuckError) or not self._update_restarting:
                     raise
                 logger.info(f'The game closed for its update, start it again ({e})')
+                error = e
             self._update_restarting = False
             self.device.app_stop()
+            sessions += 1
+            if hasattr(self.device, 'channel_restarted') and sessions >= UPDATE_RESTART_SESSIONS:
+                raise CloudUpdateError(f'No login after the update in {sessions} cloud sessions') from error
             self.device.app_start()
 
     def app_login_once(self):
@@ -191,7 +200,34 @@ class Login(UI):
         self._update_restart_timer.reset()
         # It starts from the beginning
         self.device.stuck_record_clear()
+        if hasattr(self.device, 'channel_restarted'):
+            self.device.channel_restarted()
         return True
+
+    def handle_restarted_channel(self):
+        """
+        Bilibili cloud: the restarted game logs in once more. 开始旅程 before that only leads to 网络异常,请重试.
+
+        Returns:
+            bool: If nothing may be pressed now
+
+        Raises:
+            GameNotRunningError: If it does not log in
+        """
+        if not self._update_restarting or not hasattr(self.device, 'channel_restart_state'):
+            return False
+        return self.device.channel_restart_state() == 'wait'
+
+    def start_tapped(self):
+        """
+        开始旅程 was tapped: the update is done, unless the tap was to make the game log in
+        """
+        if self._update_restarting and hasattr(self.device, 'channel_start_tapped') \
+                and self.device.channel_start_tapped():
+            self._login_start_clicked = False
+            return
+        self._login_start_clicked = True
+        self._update_restarting = False
 
     def update_progress(self):
         """
@@ -320,8 +356,7 @@ class Login(UI):
             if txt in TITLE_START_WORDS or (any(w in txt for w in TITLE_START_WORDS) and len(txt) <= 8):
                 logger.info('Clicking title-screen 开始旅程 via OCR')
                 self.device.click(LOGIN_START)
-                self._login_start_clicked = True
-                self._update_restarting = False
+                self.start_tapped()
                 return True
 
         return False
@@ -626,13 +661,14 @@ class Login(UI):
                         self.check_login_notice(text)
                     middle_text = text
 
+            if self.handle_restarted_channel():
+                continue
             # Title page. A question that came up since the last look must not take the tap
             if self.appear(LOGIN_START, interval=5):
                 if self.handle_system_question(question):
                     continue
                 self.device.click(LOGIN_START)
-                self._login_start_clicked = True
-                self._update_restarting = False
+                self.start_tapped()
                 title_timer.clear()
                 continue
             # B服 (Bilibili SDK / Bilibili Cloud) & pre-login User Agreement modal
@@ -662,8 +698,7 @@ class Login(UI):
                         continue
                     logger.info('Title page without start label, click start anyway')
                     self.device.click(LOGIN_START)
-                    self._login_start_clicked = True
-                    self._update_restarting = False
+                    self.start_tapped()
                     title_timer.reset()
                     continue
             else:

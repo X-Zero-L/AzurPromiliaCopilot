@@ -405,6 +405,21 @@ EXPLAIN = _table({
          '対応は不要です。APC がしばらくしてから再試行します。スマホでクラウドゲームに入れるか試す場合は、'
          '先に APC を停止してください。停止しないと、スマホ側がログアウトされます。' + FEEDBACK[2]),
     ),
+    'cloud_update': (
+        ('B 站云游戏的游戏更新后登录不了', 'Bilibili cloud: the game does not log in after its update',
+         'B站クラウド：更新後のゲームがログインできません'),
+        ('云端机器上的游戏还是旧版本，每次进去都要更新并重启；APC 试了两次，游戏重启后都连不上登录',
+         'The game on the cloud machines is still the old version, each session has to update and restart it; APC '
+         'tried twice, and the restarted game could not log in',
+         'クラウド機のゲームがまだ旧バージョンで、毎回更新と再起動が必要です。APC が2回試しましたが、再起動後の'
+         'ゲームはログインできませんでした'),
+        ('不用处理，APC 过一两个小时再试，等 B 站更新云端机器上的游戏。急着玩可以先停止 APC，用手机或模拟器进游戏。'
+         + FEEDBACK[0],
+         'Nothing to do, APC tries again in an hour or two; Bilibili has to update the game on its machines. To play '
+         'now, stop APC first and use your phone or an emulator. ' + FEEDBACK[1],
+         '対応は不要です。B站がクラウド機のゲームを更新するまで、APC が1〜2時間おきに再試行します。すぐに遊ぶ場合は、'
+         '先に APC を停止してから、スマホかエミュレーターを使ってください。' + FEEDBACK[2]),
+    ),
     'cloud_channel_stop': (
         ('B 站云游戏一直登录不了', 'Bilibili cloud gaming still can not log in',
          'B站クラウドにログインできないままです'),

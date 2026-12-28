@@ -883,7 +883,7 @@ class Scheduler(TaskEntryGenerated):
                 # The compensation comes by mail, and new stocks with the new version
                 self.config.task_call('Freebies', force_call=False)
                 self.config.task_call('DataUpdate', force_call=False)
-            if 'maintenance' in entry.tries or 'game_update' in entry.tries:
+            if {'maintenance', 'game_update', 'cloud_update'} & set(entry.tries):
                 # A new client may have new lessons: Training reads its page again
                 self.config.cross_set('Training', 'Training', 'Done', '')
         else:

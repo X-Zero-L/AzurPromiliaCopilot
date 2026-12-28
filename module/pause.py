@@ -28,7 +28,7 @@ from alasio.logger import logger
 
 from module.config.config_file import ConfigFile
 from module.exception import (
-    BrowserInUseError, CloudChannelError, EmulatorNotRunningError, EmulatorStartError, GameBugError,
+    BrowserInUseError, CloudChannelError, CloudUpdateError, EmulatorNotRunningError, EmulatorStartError, GameBugError,
     GameMaintenanceError, GameNotRunningError, GamePageUnknownError, GameStuckError, GameTooManyClickError,
     GameUpdateError, GuideWaitsError, OtherDeviceError)
 
@@ -52,10 +52,11 @@ RESTART_MINUTES = (0, 1, 5, 10, 20, 30)
 # The maintenance of 12-17 took 5 h. To look if another APC still uses the cloud browser launches nothing. An update of
 # the client is there after a restart, unless the player has to install a new version. The player on another device has
 # the minutes of ErrorHandling.OtherDeviceMinutes. A guide over the main screen takes the player a minute: the game is
-# looked at after these minutes and only restarted if the guide is gone, see Scheduler._guide_wait_over()
+# looked at after these minutes and only restarted if the guide is gone, see Scheduler._guide_wait_over(). The platform
+# has to put the new game on its cloud machines, each try takes two sessions of up to a quarter of an hour
 WAIT_MINUTES = {
     'maintenance': (5, 10, 20, 30), 'browser_in_use': (1, 2, 5), 'game_update': (0, 5, 10, 30), 'other_device': (30,),
-    'guide_waits': (10, 30, 60)}
+    'guide_waits': (10, 30, 60), 'cloud_update': (60, 120, 240)}
 # Outages with steps of their own that count towards RESTART_GIVE_UP. A start of the Bilibili cloud game without one
 # working machine tried 25 of them in a quarter of an hour. By chance that is 1 start in 140 at most, so a second one
 # in a row means that something is broken: fewer tries, and an end
@@ -75,6 +76,7 @@ REASONS = (
     (GameMaintenanceError, 'maintenance'),
     (BrowserInUseError, 'browser_in_use'),
     (CloudChannelError, 'cloud_channel'),
+    (CloudUpdateError, 'cloud_update'),
     (GameUpdateError, 'game_update'),
     (OtherDeviceError, 'other_device'),
     (GameNotRunningError, 'game_not_running'),
