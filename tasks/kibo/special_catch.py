@@ -41,8 +41,8 @@ from tasks.combat.field import FIGHT_LOCKON, SEARCH_RUN, SEARCH_STOP
 from tasks.explore.minigames.camp_labels import read_labels
 from tasks.kibo.box_full import kibo_box_free, kibo_box_is_full
 from tasks.kibo.catch import (
-    AIM_GAIN, AIM_GAIN_Y, AIM_ON, AIM_UP, AIM_UP_MOST, CROSSHAIR, KNOCK_OUTS, REFUNDS_IN_ROW, VIEW_PITCH,
-    AimStopped, wild_fly_sweep)
+    AIM_CANCEL_X, AIM_GAIN, AIM_GAIN_Y, AIM_ON, AIM_UP, AIM_UP_LEAST, AIM_UP_MOST, CROSSHAIR, KNOCK_OUTS,
+    REFUNDS_IN_ROW, VIEW_PITCH, AimStopped, wild_fly_sweep)
 from tasks.kibo.elite_weaken import EliteWeaken
 from tasks.kibo.keywords import KiboSpecies
 from tasks.kibo.keywords.rare_spot import RARE_SPOTS
@@ -2536,10 +2536,15 @@ class SpecialKiboCatch(EliteWeaken):
                 # (12-28). And the view stops at its lowest while the finger goes on: back up there each aim ended
                 # higher than it began, in the sky after ten. After the X it is at its highest, catch() levels it
                 self.aim_x(hold)
-                self.aim_up = min(self.aim_up - hold.offset[1] * AIM_UP, AIM_UP_MOST)
-                self._rare_swung = True
             else:
                 self.aim_cancel(hold)
+            # aim_stop() and aim_cancel() may end on the red X as well
+            on_x = hold.point == AIM_CANCEL_X
+            if on_x or self.aim_up > AIM_UP_LEAST:
+                # catch() levels the view by that. An aim that ended anywhere else leaves it where it is, but counts if
+                # the one before it ended on the X
+                self.aim_up = min(self.aim_up - hold.offset[1] * AIM_UP, AIM_UP_MOST)
+            self._rare_swung = self._rare and on_x
             if zero_shot is not None:
                 # Not before the finger is off the button
                 self.special_frame('hp_high', image=zero_shot)
@@ -2558,10 +2563,15 @@ class SpecialKiboCatch(EliteWeaken):
 
     def _level_camera_pitch(self):
         # A fixed drag down: after an aim that went up a little, she looked at the ground and the kibo was out of the
-        # picture (live JP 12-23). Only if a bright sky hides the HUD
+        # picture (live JP 12-23). Only if a bright sky hides the HUD, or by as much as the aim went up. Never in
+        # star-link mode
         if self._special_only:
             for _ in self.loop(timeout=HUD_SECONDS, skip_first=False):
-                if self.is_in_main() or self.is_in_starlink():
+                if self.is_in_starlink():
+                    return
+                if self.is_in_main():
+                    if self.aim_up > AIM_UP_LEAST:
+                        break
                     return
         super()._level_camera_pitch()
 

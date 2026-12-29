@@ -170,6 +170,14 @@ class TestClosed:
         assert moves[-1] == ('m', *catch.AIM_CANCEL_X)
         assert main.device.touches[-1] == ('u',) and main.device.touches.count(('u',)) == 1
         assert main.device.log[-1] == ('u',)
+        # catch() levels the view by that
+        assert 60 < main.aim_up <= catch.AIM_UP_MOST
+
+    def test_unsure_at_the_first_picture(self, cls, before, unsure):
+        main = player(cls, [before, unsure])
+        assert main.aim_hold() is None
+        assert main.device.touches[-2:] == [('m', *catch.AIM_CANCEL_X), ('u',)]
+        assert 60 < main.aim_up <= catch.AIM_UP_MOST
 
     def test_unsure_while_cancelling(self, cls, before, unsure):
         main = player(cls, [before, before, unsure])

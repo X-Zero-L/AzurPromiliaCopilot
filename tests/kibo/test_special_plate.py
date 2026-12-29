@@ -5,6 +5,7 @@ crosshair under the rate of a lock, and that a card flies only at one of them.
 import time
 from dataclasses import replace
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import cv2
 import numpy as np
@@ -14,7 +15,7 @@ from module.config.config import Config
 from tasks.base.ui import UI
 from tasks.combat.enemy import enemy_bars
 from tasks.kibo import catch, shiny, special_catch
-from tasks.kibo.catch import KiboCatchUI
+from tasks.kibo.catch import AIM_CANCEL_X, AIM_UP_MOST, THROW_POINT, AimStopped, KiboCatchUI
 from tasks.kibo.keywords import KiboSpecies
 from tasks.kibo.marker import SpecialMarker, marker_over_crosshair, special_markers
 from tasks.kibo.plate import KiboPlate
@@ -24,6 +25,7 @@ from tasks.kibo.special_plate import (
     STAR_AREA, SpecialPlate, glow_candidates, is_special_word, name_row, read_special,
     special_fight_plates, special_plate_read, special_plates, track_special)
 from tasks.map.control.joystick import Turned
+from tests.kibo.test_catch import _StubCatchUI, _StubTimer
 
 
 def load(name):
@@ -113,6 +115,7 @@ class TestMarkerOverCrosshair:
 class Hold:
     def __init__(self):
         self.offset, self.log = (0, 0), []
+        self.point = THROW_POINT
 
     def move(self, offset, wait=0):
         self.offset = offset
@@ -162,6 +165,8 @@ class Aimer(SpecialKiboCatch):
     def aim_x(self, hold, **kwargs):
         self.aim_cancelled_x = True
         hold.log.append('x')
+        hold.point = AIM_CANCEL_X
+        hold.offset = AIM_CANCEL_X[0] - THROW_POINT[0], AIM_CANCEL_X[1] - THROW_POINT[1]
 
     def aim_rate_read(self, looks=4):
         return 100.
@@ -319,6 +324,119 @@ class TestAim:
         main._special_only = False
         main._level_camera_pitch()
         assert len(drags) == 2
+
+    def level(self, main, monkeypatch, hud='world', down=1):
+        """
+        catch() levels the view: its own code down to the touch. The world HUD can be read, and drag number `down`
+        turns the view
+
+        Returns:
+            list[list]: The points of each drag
+        """
+        drags = []
+
+        class Builder:
+            def __init__(self, device, contact):
+                drags.append([])
+
+            def down(self, x, y):
+                drags[-1].append((x, y))
+                return self
+
+            move = down
+
+            def commit(self):
+                return self
+
+            def wait(self, ms):
+                return self
+
+            up = send = commit
+        monkeypatch.setattr(catch, 'TouchBuilder', Builder)
+        main.device.touch = None
+        main.is_in_main, main.is_in_starlink = (lambda: hud == 'world'), lambda: hud == 'starlink'
+        main.is_drag_lost = lambda before: len(drags) < down
+        main.aim_view_level()
+        return drags
+
+    # A 异色, 闪光 or 星彩 one is no 珍迹, its aim ends on the red X where no place without a lock is found
+    @pytest.mark.parametrize('rare', [True, False])
+    @pytest.mark.parametrize('way', ['empty', 'cancel', 'late', 'over'])
+    def test_the_view_comes_down_after_the_x(self, monkeypatch, rare, way):
+        # From 12-28 on she looked into the sky after the first aim without a throw, as long as the HUD could be read
+        main = Aimer([(None, False)])
+        main._rare, main.special_word_ahead = rare, lambda: False
+        main.aim_cancel = main.aim_x
+        if way in ('late', 'over'):
+            main.aim_check = Mock(side_effect=AimStopped('', hud='' if way == 'late' else 'over'))
+        elif way == 'cancel':
+            main.looks = [(HERE, True)]
+            main.special_target = lambda near=None: (HERE, 'plate')
+            main.aim_rate_read = lambda: 0.
+        assert not main.starlink_aim() and main.hold.log[-1] == 'x' and 'throw' not in main.hold.log
+        assert main.aim_zero_rate is (way == 'cancel') and main._rare_swung is rare
+        up = main.aim_up
+        assert 60 < up <= AIM_UP_MOST
+        (drag,) = self.level(main, monkeypatch)
+        # Down as far as it went up, from the middle of the picture where no button is, over none
+        assert drag[-1][1] - drag[0][1] == round(up * catch.PITCH_PX)
+        assert all(540 <= x <= 740 and 200 <= y <= 520 for x, y in drag)
+        assert main.aim_up == 0. and not main.kibo_view_lost
+        # Once: the next aim begins level
+        main.aim_cancelled_x = False
+        assert self.level(main, monkeypatch, down=0) == []
+
+    def test_a_lost_drag_comes_once_more(self, monkeypatch):
+        main = Aimer([(None, False)])
+        main._rare = True
+        assert not main.starlink_aim()
+        first, second = self.level(main, monkeypatch, down=2)
+        assert first == second and main.aim_up == 0. and not main.kibo_view_lost
+
+    def test_no_drag_in_starlink_mode(self, monkeypatch):
+        # With the finger on a card or a kibo locked she is in there
+        main = Aimer([(None, False)])
+        main._rare = True
+        assert not main.starlink_aim()
+        up = main.aim_up
+        assert self.level(main, monkeypatch, hud='starlink') == [] and main.aim_up == up
+
+    @pytest.mark.parametrize('rare', [True, False])
+    @pytest.mark.parametrize('thrown', [True, False])
+    def test_no_drag_after_an_aim_that_ended_elsewhere(self, monkeypatch, rare, thrown):
+        main = Aimer([(ASIDE, False), (HERE, True)])
+        main._rare, main.special_word_ahead = rare, lambda: True
+        main.special_target = lambda near=None: (main.looks[0][0], 'plate')
+        main.hold.offset = 0, -110
+        if not thrown:
+            main.aim_rate_read = lambda: 0.
+        assert main.starlink_aim() is thrown and main.hold.log[-1] == ('throw' if thrown else 'cancel')
+        assert main.hold.offset[1] < -90 and main.aim_up == 0. and not main._rare_swung
+        assert self.level(main, monkeypatch, down=0) == []
+
+    @pytest.mark.parametrize('rare', [True, False])
+    def test_catch_leaves_a_level_view(self, monkeypatch, rare):
+        class Whole(_StubCatchUI, SpecialKiboCatch):
+            def loop(self, **kwargs):
+                return _StubCatchUI.loop(self)
+
+            def starlink_aim(self, **kwargs):
+                return SpecialKiboCatch.starlink_aim(self, **kwargs)
+
+            def special_aim(self, min_rate=0.):
+                aimer = Aimer([(None, False)])
+                aimer._rare, aimer.aim_cancel = rare, aimer.aim_x
+                aimer.aim_up = self.aim_up
+                thrown = aimer.special_aim(min_rate)
+                self.aim_up, self.aim_cancelled_x = aimer.aim_up, aimer.aim_cancelled_x
+                return thrown
+        monkeypatch.setattr(catch, 'Timer', _StubTimer)
+        main = Whole()
+        main._special_only, main._rare = True, rare
+        drags, main.device.touch = [], None
+        main.camera_pitch, main.is_drag_lost = drags.append, lambda before: False
+        assert main.catch(card='blue', reserve=5, use_plates=False) == 'none'
+        assert len(drags) == 1 and -AIM_UP_MOST <= drags[0] < -60 and main.aim_up == 0.
 
     def test_waits_on_the_lock(self):
         # Leaves hide the sign in turns: the finger stays where it is

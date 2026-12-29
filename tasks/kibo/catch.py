@@ -1551,6 +1551,8 @@ class KiboCatchUI(UI):
             self.aim_screenshot()
         except AimStopped as e:
             self.aim_stop(hold, e)
+            # On the red X after a late picture
+            self.aim_up = min(self.aim_up - hold.offset[1] * AIM_UP, AIM_UP_MOST)
             return None
         if not self._aim_quick or not self.is_target_locked():
             hold.settle()

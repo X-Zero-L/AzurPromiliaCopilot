@@ -1287,7 +1287,8 @@ def test_in_front_before_star_link(on_the_minimap, off, seen, turns):
 def test_no_aim_at_a_marker_out_of_reach(monkeypatch):
     main = Place(around(0, 34))
     ended = []
-    main.aim_hold = lambda: SimpleNamespace(offset=(0, 0), move=lambda *args, **kwargs: pytest.fail('looked around'))
+    main.aim_hold = lambda: SimpleNamespace(
+        offset=(0, 0), point=(1057, 527), move=lambda *args, **kwargs: pytest.fail('looked around'))
     main.aim_check = lambda: None
     main.aim_cancel = ended.append
     main.special_target = lambda near=None: None
@@ -1330,7 +1331,7 @@ def test_front_does_not_swing():
 def test_the_nearest_marker_at_the_edge_counts(metres, looks):
     main = Place(around(0, 12))
     moved = []
-    hold = SimpleNamespace(offset=(0, 0), move=lambda *args, **kwargs: moved.append(args))
+    hold = SimpleNamespace(offset=(0, 0), point=(1057, 527), move=lambda *args, **kwargs: moved.append(args))
     main.aim_hold, main.aim_check, main.aim_cancel = lambda: hold, lambda: None, lambda hold: None
     main.special_target, main.is_target_locked = lambda near=None: None, lambda: False
     main.sign_markers = lambda: [SpecialMarker((1056, 388), m, 'right') for m in metres]
