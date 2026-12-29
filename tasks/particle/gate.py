@@ -1,16 +1,21 @@
 """
 What the plates at a particle camp say before its fight
 """
+import numpy as np
 from alasio.logger import logger
 
+from module.base.lang import game_lang
 from tasks.explore.minigames.challenge_plates import PlateGate
 from tasks.kibo.plate import plate_scale
 from tasks.kibo.plate_tracks import PlateTracks
-from tasks.kibo.shiny import WORD_SECONDS
+from tasks.kibo.shiny import WORD_COLOUR, WORD_COLOURS_PROVEN, WORD_SECONDS, word_colours
 
 # What hides a name: a leaf or a lamp before it, the edge of the picture. Not a sign of a special kibo ('special',
 # 'colour'), nor what may be the word above its plate ('word') or a tag before its name ('place')
 HIDDEN = ('size', 'edge', 'icon', 'no name', 'text')
+# Looks, each at another picture, that have to find nothing of the word above a plate before it counts as proven, and
+# WORD_SECONDS from the first to the last of them
+EMPTY_LOOKS = 3
 
 
 class CampGate(PlateGate):
@@ -21,7 +26,9 @@ class CampGate(PlateGate):
 
     Only an ordinary name stays. What tells a special kibo counts on the look that shows it, and nothing read before
     or after it counts for longer than its own look in this visit. What may be the word above a plate, the only sign of
-    a 闪光 kibo, takes away what was read of that plate.
+    a 闪光 kibo, takes away what was read of that plate. If only the background looks like it, with nothing to read
+    there and none of the colours behind that word (word_colours()), the name counts, and the plate is proven after
+    EMPTY_LOOKS. A look that shows them ends that for this plate.
     """
 
     def __init__(self, species, label):
@@ -35,6 +42,9 @@ class CampGate(PlateGate):
         self.doubt = ''
         # Plates of the last look() that count as read by a look before
         self.carried = 0
+        # (screenshot, {icon of a plate: (species, name)}) whose word was taken back on the last look()
+        self._empty = (None, {})
+        self._pixels = None
 
     def look(self, image, shown, plates):
         """
@@ -48,23 +58,90 @@ class CampGate(PlateGate):
         tracks = self.tracks.look(
             shown, [(plate.icon, plate_scale(image, plate) or plate.scale) for plate in plates])
         self._tracked = image, {plate.icon: track for plate, track in zip(plates, tracks)}
+        self._empty = image, {}
+        pixels = image[::8, ::8].copy()
+        fresh, self._pixels = self._pixels is None or not np.array_equal(pixels, self._pixels), pixels
         self.carried = 0
         for plate, track in zip(plates, tracks):
             species, name, why = super().reading(image, plate)
+            if why == 'word' and self._is_word_empty(image, plate, plates, track, name):
+                species, why = self.known[name], ''
+                self._empty[1][plate.icon] = species, name
+                if not track.empty_at:
+                    track.empty_at, track.proven = shown, False
+            elif track.empty_at and why != 'word':
+                self._word_seen(image, plate, plates, track)
+                if track.coloured:
+                    track.proven, track.first, track.empty, track.empty_at = False, shown, 0, 0.
+            if species and track.empty_at:
+                track.empty += fresh
             if why in ('special', 'colour'):
                 self.particle_doubt(f'{why} at {plate}')
             elif species and track.species and track.species != species:
                 self.particle_doubt(f'{track.name} is read as {name} now')
             elif species:
                 track.species, track.name = species, name
-                track.proven |= shown - track.first >= WORD_SECONDS
+                track.proven |= shown - track.first >= WORD_SECONDS and self._is_empty_long(track, shown)
             elif why == 'word':
-                track.proven, track.first = False, shown
+                track.proven, track.first, track.empty, track.empty_at = False, shown, 0, 0.
             elif track.proven and why in HIDDEN and not self.doubt:
                 self.carried += 1
                 logger.info(f'{self.label}: {track.name} at {plate.icon} is not read ({why}), it was a look before')
         if self.doubt:
             self.carried = 0
+
+    def _is_word_empty(self, image, plate, plates, track, name):
+        """
+        Args:
+            track (PlateTrack): Of the plate. Remembers if the colours of the word were seen once
+            name (str): Read on it
+
+        Returns:
+            bool: If what may be the word SPECIAL above a plate is surely something else on this picture
+        """
+        colours = self._word_seen(image, plate, plates, track)
+        empty = (colours is not None and not track.coloured and not self.doubt and name in self.known
+                 and game_lang() in WORD_COLOURS_PROVEN)
+        shares = 'not in the open' if colours is None else 'teal {:.2f}, purple {:.2f}'.format(*colours)
+        logger.info(f'{self.label}: above {name} at {plate.icon}: {shares}, '
+                    f'{"nothing" if empty else "may be the word"}')
+        return empty
+
+    @staticmethod
+    def _word_seen(image, plate, plates, track):
+        """
+        Returns:
+            tuple[float, float] | None: word_colours(), its track remembers if they were enough for the word
+        """
+        colours = word_colours(image, plate, plates)
+        track.coloured |= colours is not None and max(colours) >= WORD_COLOUR
+        return colours
+
+    @staticmethod
+    def _is_empty_long(track, shown):
+        return not track.empty_at or track.empty >= EMPTY_LOOKS and shown - track.empty_at >= WORD_SECONDS
+
+    def is_empty_early(self, image, plates):
+        """
+        Returns:
+            bool: If the word above one of them was taken back on this look or before, on too few looks for a hit
+        """
+        return any((track := self._track(image, plate)) is not None and track.empty_at and not track.proven
+                   for plate in plates)
+
+    def is_word_empty(self, image, plate):
+        """
+        For a screenshot that was no look()
+
+        Returns:
+            bool: If the plate is one of the last looks whose word was taken back, and nothing is there on this one
+                either. Every plate it can be was proven
+        """
+        near = self.tracks.near(plate.icon, plate_scale(image, plate) or plate.scale)
+        if self.doubt or not any(track.empty_at for track in near) or not all(track.proven for track in near):
+            return False
+        colours = word_colours(image, plate)
+        return colours is not None and max(colours) < WORD_COLOUR
 
     def particle_doubt(self, why):
         if not self.doubt:
@@ -73,6 +150,8 @@ class CampGate(PlateGate):
 
     def reading(self, image, plate):
         read = super().reading(image, plate)
+        if read[2] == 'word' and not self.doubt and self._empty[0] is image and plate.icon in self._empty[1]:
+            return *self._empty[1][plate.icon], ''
         track = self._track(image, plate)
         if read[2] in HIDDEN and track is not None and track.proven:
             return track.species, track.name, ''

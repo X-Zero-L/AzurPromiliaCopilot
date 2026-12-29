@@ -139,6 +139,19 @@ WORD_REACH = (55, 22)
 # The picture before those shows no plate yet, so it took 1.2 and 1.4 s at most. Every plate is looked at that long
 # before the first hit
 WORD_SECONDS = 1.5
+# The two ends of its glow in a range that takes in pale ones, through leaves, in haze or far off: word_colours(). With
+# PURPLE and TEAL a word that is read has .14 only. In this range the stronger end has .5 and more on some 300 words of
+# CN and JP pictures, also on those in the open that are not read. Of the 14 places in the open that were taken for a
+# word on 12-29 without being one 8 have .06 at most, the others show sky or flowers of these colours and stay doubtful
+WORD_TEAL = ((68, 38, 80), (106, 255, 255))
+WORD_PURPLE = ((115, 28, 80), (162, 255, 255))
+WORD_COLOUR = .1
+# Middle and size of an end, and how far off it may be
+WORD_END = (16.5, 11, 7, 5)
+# What another plate covers: to each side of its middle, above and below the row of its icon
+WORD_PLATE = (45, 9, 22)
+# Client languages where that takes a doubtful word back. JP has two kibo with the word on its pictures, no 闪光 one
+WORD_COLOURS_PROVEN = ('cn',)
 # Buttons and pictures of the world HUD, what stands behind them is not seen: map, scan, menu, team, card, fight
 WORD_HUD = ((0, 0, 245, 205), (275, 22, 332, 78), (680, 22, 1255, 78), (1090, 120, 1255, 312), (1170, 350, 1240, 412),
             (800, 350, 1240, 690))
@@ -390,16 +403,81 @@ def plate_word(image, plate):
         str: 'special' if the word is read there. 'word' if it is not sure: its place is not in the picture or behind a
             button, or something light is there that is not read. '' if surely nothing is written there
     """
+    x, y, scale = _word_plate(image, plate)
+    if _is_word_open(image, x, y, scale) and not _is_word_like(image, x, y, scale):
+        return ''
+    word = read_special(image, (x, y + sum(WORD_ROWS) / 2 * scale), reach=[int(size * scale) for size in WORD_REACH])
+    return 'word' if word is None else 'special'
+
+
+def word_colours(image, plate, plates=()):
+    """
+    How much of the glow behind the word SPECIAL is above a plate: teal at its left end, purple at its right end. For a
+    plate_word() of 'word', where nothing is read. Little of both on one picture is no proof, the word comes a moment
+    after its plate (WORD_SECONDS).
+
+    Args:
+        image: Screenshot of the world HUD, RGB
+        plate (KiboPlate):
+        plates (list[KiboPlate]): Every plate of the screenshot
+
+    Returns:
+        tuple[float, float] | None: Shares of the two ends. None if that is not known: a part of its place is outside
+            the picture, behind a button or behind another plate
+    """
+    x, y, scale = _word_plate(image, plate)
+    if not _is_word_open(image, x, y, scale):
+        return None
+    left, right, up, down = _word_box(x, y, scale)
+    for other in plates:
+        if other.icon == plate.icon:
+            continue
+        middle, row, size = _word_plate(image, other)
+        wide, above, below = WORD_PLATE
+        if (left < middle + wide * size and right > middle - wide * size
+                and up < row + below * size and down > row - above * size):
+            return None
+    middle, end, wide, high = WORD_END
+    half, top = middle + end / 2 + wide, WORD_ROWS[0] - high
+    size = int(2 * half * NAME_ZOOM), int((WORD_ROWS[1] + high - top) * NAME_ZOOM)
+    step = scale / NAME_ZOOM
+    area = cv2.warpAffine(image, np.float32([[step, 0, x - half * scale], [0, step, y + top * scale]]), size,
+                          flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+    hsv, box = cv2.cvtColor(area, cv2.COLOR_RGB2HSV), end * NAME_ZOOM
+    shares = []
+    for colour, side in ((WORD_TEAL, np.s_[:, :size[0] // 2]), (WORD_PURPLE, np.s_[:, size[0] // 2:])):
+        share = cv2.boxFilter(cv2.inRange(hsv, *colour)[side].astype(np.float32) / 255, -1, (box, box),
+                              borderType=cv2.BORDER_CONSTANT)
+        shares.append(float(share.max()))
+    return shares[0], shares[1]
+
+
+def _word_plate(image, plate):
+    """
+    Returns:
+        tuple[float, float, float]: Middle of a plate and y of its icon on the screen, and its scale
+    """
     scale = plate_scale(image, plate) or plate.scale
     x, y = plate.icon
-    x += NAME_MIDDLE[plate_icon(image, replace(plate, scale=scale))] * scale
-    left, right, up, down = x - WORD_HALF * scale, x + WORD_HALF * scale, *(y + row * scale for row in WORD_ROWS)
-    if (left >= 0 and up >= 0 and right <= image.shape[1] and down <= image.shape[0]
-            and not any(left < x2 and right > x1 and up < y2 and down > y1 for x1, y1, x2, y2 in WORD_HUD)
-            and not _is_word_like(image, x, y, scale)):
-        return ''
-    word = read_special(image, (x, (up + down) / 2), reach=[int(size * scale) for size in WORD_REACH])
-    return 'word' if word is None else 'special'
+    return x + NAME_MIDDLE[plate_icon(image, replace(plate, scale=scale))] * scale, y, scale
+
+
+def _word_box(x, y, scale):
+    """
+    Returns:
+        tuple[float, float, float, float]: left, right, top and bottom of the word above a plate
+    """
+    return x - WORD_HALF * scale, x + WORD_HALF * scale, y + WORD_ROWS[0] * scale, y + WORD_ROWS[1] * scale
+
+
+def _is_word_open(image, x, y, scale):
+    """
+    Returns:
+        bool: If the whole place of the word is in the picture and not behind a button (WORD_HUD)
+    """
+    left, right, up, down = _word_box(x, y, scale)
+    return (left >= 0 and up >= 0 and right <= image.shape[1] and down <= image.shape[0]
+            and not any(left < x2 and right > x1 and up < y2 and down > y1 for x1, y1, x2, y2 in WORD_HUD))
 
 
 def _is_word_like(image, x, y, scale):

@@ -1229,6 +1229,10 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
             return True
         return False
 
+    def field_word(self, plate):
+        gate, word = self._particle_gate, super().field_word(plate)
+        return '' if word == 'word' and gate is not None and gate.is_word_empty(self.device.image, plate) else word
+
     def is_field_start_seen(self, plates):
         return self._particle_gate is not None and self._particle_gate.is_proven(self.device.image, plates)
 
@@ -1279,6 +1283,9 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
             return 'a plate not read'
         if gone:
             return 'a plate is gone'
+        if gate.is_empty_early(image, seen):
+            # Nothing of the word there, on too few looks: she looks on, the wait does not begin
+            return 'the word not surely away'
         return '' if seen and gate.own else 'its own not locked on'
 
     def field_attack(self, taps=3):
