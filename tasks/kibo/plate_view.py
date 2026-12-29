@@ -1,9 +1,10 @@
 """
 Where the kibo of a plate stands around her, and the turn of the view that shows it (view_turn())
 """
+import math
 
 from tasks.kibo.shiny import NAME_AREA, WORD_HUD, WORD_ROWS
-from tasks.map.resource.resource import view_shown, view_spot, view_turn
+from tasks.map.resource.resource import CAMERA_FOCAL, view_shown, view_spot, view_turn
 
 # How far a kibo stands is told by the size of its plate: 1 at so many metres from the camera and further, nearer it
 # grows. The camera is some metres behind her, so what stands beside her is not where the screen has it. Both from one
@@ -72,6 +73,24 @@ def plate_after(x, y, size, degree):
     if y is not None:
         y = int(round(360 - (360 - y) * view_shown(spot)[1] / shown[1]))
     return int(round(shown[0])), y
+
+
+def plate_size_after(x, size, degree):
+    """
+    Args:
+        x (float): Of the plate on the screen
+        size (float): Of the plate
+        degree (float): The view was turned by. She did not walk
+
+    Returns:
+        float: Its size then: the camera goes round her, so what stands beside her is nearer to it or farther away. 0 if
+            it is beside or behind the camera
+    """
+    shown = view_shown(view_spot(x, plate_metres(size)), degree)
+    if shown is None:
+        return 0.
+    metres = shown[1] / math.cos(math.atan2(shown[0] - 640, CAMERA_FOCAL))
+    return max(PLATE_METRES / metres, 1.)
 
 
 def is_plate_topped(icon, size):
