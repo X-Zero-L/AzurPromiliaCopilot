@@ -34,6 +34,7 @@ from tasks.kibo.plate import KiboPlate
 from tasks.kibo.special import LEFT_SECONDS
 from tasks.kibo.stock import CardStockRecord
 from tasks.kibo.target import BOSS_EXCLUSION_METRES
+from tasks.map.control.joystick import Turned
 from tasks.map.keywords import Teleport
 from tasks.map.route.planner import RouteStop
 from module.base.server_day import SERVER_TZ, server_day
@@ -1386,6 +1387,8 @@ def test_a_plain_kibo_is_struck_until_it_is_gone(monkeypatch):
 
 def test_a_plate_at_the_very_top_bars_the_strike_and_the_next_visit(monkeypatch):
     hunt = Hunt(monkeypatch, [([Hunt.PLATE, Hunt.TOP], [])])
+    # test_hunt_uncover.py is about the turn to it
+    hunt.kibo.__dict__['joystick'] = SimpleNamespace(look=None, camera_turn_rest=lambda degree: Turned(degree, False))
     assert hunt.kill() == 'unsure' and hunt.done == []
     # Out of the picture now, and she does not wait for it: a card is right there
     hunt.plates, at = [Hunt.PLATE], hunt.now
