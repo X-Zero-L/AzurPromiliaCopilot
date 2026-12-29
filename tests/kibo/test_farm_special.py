@@ -11,6 +11,7 @@ from tasks.kibo.farm import FarmSpot
 from tasks.kibo.keywords import KiboSpecies
 from tasks.kibo.kibo import KiboCatch
 from tasks.kibo.keywords.rare_spot import RARE_SPOTS
+from tasks.kibo.marker import SpecialMarker
 from tasks.kibo.plate import KiboPlate
 from tasks.kibo.rare_record import CATCH_TRIES, RareRecord
 from tasks.kibo.special import LEFT_SECONDS, special_left_add
@@ -31,12 +32,14 @@ def main(monkeypatch):
     ui.kibo_sighted_plate = KiboPlate((640, 300), 0.8)
     ui.kibo_approach = Mock(return_value=0)
     ui._kibo_spot_has_aggro_bar = lambda: False
+    ui.is_special_hidden = lambda: False
     ui.catch = Mock(return_value='missed')
     ui.special_look = Mock(return_value=None)
     ui.joystick.camera_rest = lambda: None
     ui.camera_set = Mock(return_value=True)
     monkeypatch.setattr('tasks.kibo.special._LEFT', [])
     monkeypatch.setattr('tasks.kibo.special._RARE_LEFT', [], raising=False)
+    monkeypatch.setattr('tasks.kibo.special._PLATE_GONE', [])
     monkeypatch.setattr('tasks.kibo.plate.plate_level', lambda image, plate: 45)
     return ui
 
@@ -369,3 +372,49 @@ def test_the_farm_leaves_the_spot_alone_for_a_while(tmp_path, monkeypatch):
     assert first != second
     assert now[0].ready[first] >= 1000. + LEFT_SECONDS
     assert first not in now[0].learned
+
+
+@pytest.mark.parametrize('word, searched', [(False, 0), (True, 1)])
+def test_the_word_that_was_read_is_no_bar_without_a_name(rare, word, searched):
+    # With a 珍迹 one known here and no marker: a fight hides it
+    x, _, z = RARE_SPOTS[100000][3][1]
+    rare.minimap.position = (x, z)
+    rare.rare_seen_add()
+    rare._special_react, rare.is_special_once = Mock(return_value='left'), lambda: False
+    assert rare.farm_special_spot('SPECIAL', None, word=word) == 'special'
+    assert rare._special_react.call_count == searched
+
+
+@pytest.mark.parametrize('ended, result', [('caught', 'caught'), ('gone', 'gone'), ('left', 'left')])
+def test_every_button_is_let_go_before_the_view_turns(main, ended, result):
+    done = []
+    main.control_release = lambda: done.append('release')
+    main.camera_set = lambda bearing, threshold: done.append(bearing)
+    main.handle_special_marker = lambda: setattr(main, '_special_ended', ended) or ended != 'left'
+    assert main.special_plate_spot('异色普隆', 20.) == result and done == ['release', 20., 'release']
+
+
+def test_one_left_here_is_not_searched_for_again(main):
+    main.minimap.plane, main.minimap.position = 100000, (0., 0.)
+    special_left_add(100000, (20., 0.), rows=special._LEFT)
+    main.handle_special_marker = Mock()
+    assert main.special_plate_spot('SPECIAL', None, word=True) == 'left'
+    main.handle_special_marker.assert_not_called()
+
+
+def test_a_marker_where_one_was_gone_is_gone_to(main, monkeypatch):
+    monkeypatch.setattr(special, 'special_markers', lambda image: [])
+    monkeypatch.setattr(special, 'minimap_special', lambda image, near=False: None)
+    monkeypatch.setattr(special, 'special_plates', lambda image: [])
+    main.minimap.plane, main.minimap.position = 100000, (0., 0.)
+    assert not main.is_special_here(census=False)
+    main.special_plate_gone(100000, (20., 0.))
+    # Nothing is struck there, and its plate starts no second search
+    assert main.is_special_here(census=False)
+    main.handle_special_marker = Mock(return_value=True)
+    assert main.special_plate_spot('SPECIAL', None, word=True) == 'left'
+    main.handle_special_marker.assert_not_called()
+    marker = SpecialMarker((640, 200), 20)
+    assert not main.special_sight_of(marker).left
+    special_left_add(100000, (0., 0.))
+    assert main.special_sight_of(marker).left

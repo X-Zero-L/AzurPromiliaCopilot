@@ -518,10 +518,10 @@ def test_a_name_with_a_special_word_ends_the_camp(monkeypatch):
     with ui.particle_gate(CAMP), pytest.raises(farm.ParticleSpecialStop) as stop:
         ui.field_kibo_plates()
     assert stop.value.args[0] == ('name', '星彩火花雀')
-    # In a fight and in a challenge it pauses as every other kibo does
+    # In a fight too
     ui._field_starting = False
-    with ui.particle_gate(CAMP):
-        assert ui.field_kibo_plates() == ui.raw
+    with ui.particle_gate(CAMP), pytest.raises(farm.ParticleSpecialStop):
+        ui.field_kibo_plates()
 
 
 def _fight(monkeypatch, looks, clear=True, own=True, sign=0., ago=0., walked=0., name='', **kw):
@@ -571,7 +571,7 @@ BAR = (0, '', 'colour')
     ((0, '', 'text'), False), ((0, '一', 'text'), False), ((0, '10', 'text'), False), ((0, '一二', 'text'), False),
     # A name, something before the name, a special one, and one that ends at the edge of the picture
     ((0, '小白', 'text'), True), ((0, '来', 'text'), True), ((0, 'ウル', 'text'), True),
-    ((0, '小黑小白', 'place'), True), ((0, '星彩火花雀', 'special'), True), ((0, '', 'special'), True),
+    ((0, '小黑小白', 'place'), True),
     ((0, '', 'edge'), True),
     # Surely ordinary ones, of the camp and of another species
     ((OWN_ID, '火花雀', ''), False), ((OTHER_ID, '森浮浮', ''), False)])
@@ -592,17 +592,19 @@ def test_the_name_of_a_rare_one_ends_a_fight(monkeypatch, read, name, kw):
 
 
 @pytest.mark.parametrize('name, over, done', [
-    # What the player set for 珍迹 kibo, then away if it stays
-    ('星云伊欧', True, ['星云伊欧']), ('星云伊欧', False, ['星云伊欧', 'away']), ('星彩火花雀', True, ['away'])])
+    # What the player set for 珍迹 kibo, then away if it stays. The others: test_special_hand.py
+    ('星云伊欧', True, ['星云伊欧']), ('星云伊欧', False, ['星云伊欧', 'away'])])
 def test_what_is_done_with_a_name_that_ends_the_camp(monkeypatch, name, over, done):
     ui, log = _ui(monkeypatch), []
 
     def fight(provoke):
-        raise farm.ParticleSpecialStop(('name', name))
+        raise farm.ParticleSpecialStop(('name', name), field.SpecialNamed(name, False))
 
     ui.field_fight, ui.control_release = fight, lambda: None
     ui.device.screenshot_interval_set = lambda *args: None
     ui.handle_rare_plate = lambda read: log.append(read) or over
+    ui.is_special_hidden, ui.special_look = lambda: False, lambda **kwargs: None
+    ui.__dict__['joystick'] = SimpleNamespace(camera_rest=lambda: None)
     ui.field_kibo_away = lambda: log.append('away')
     assert ui.particle_camp_fight(CAMP, provoke=True) == 'special' and log == done
 
@@ -741,7 +743,8 @@ def test_nothing_is_scanned_for_what_attacks_her_on_the_way(monkeypatch):
 
 
 def test_a_special_name_ends_the_calm_of_a_fight(monkeypatch):
-    _, results = _fight(monkeypatch, [(BAR, 1.), ((0, '', 'special'), 1.), (BAR, 1.), (BAR, 30.)])
+    # By the second reading, a sure one ends the fight (test_special_hand.py)
+    _, results = _fight(monkeypatch, [(BAR, 1.), ((0, '', 'size'), 1.), (BAR, 1.), (BAR, 30.)], name='星彩火花雀')
     assert results == [False, True, True, True]
 
 

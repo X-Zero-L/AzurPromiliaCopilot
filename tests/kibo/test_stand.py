@@ -152,6 +152,8 @@ def plates(monkeypatch):
     monkeypatch.setattr(kibo_module, 'catch_plates', catch_plates)
     monkeypatch.setattr(kibo_module, 'plate_scale', lambda image, plate: .98)
     monkeypatch.setattr(KiboCatch, 'kibo_plates_new', lambda self, plates: plates)
+    monkeypatch.setattr(kibo_module, 'plate_name', lambda image, plate: '')
+    monkeypatch.setattr(kibo_module, 'plate_word', lambda image, plate: '')
     return now
 
 
@@ -234,6 +236,7 @@ class TestLook:
     def test_of_several_plates(self, monkeypatch):
         main = There()
         monkeypatch.setattr(kibo_module, 'catch_plates', lambda image, **kwargs: ['?', '嘻哈蝠', '笑面蝠'])
+        monkeypatch.setattr(main, 'kibo_is_special', lambda plate: False)
         ranks = {'?': 1, '嘻哈蝠': 0, '笑面蝠': 2}
         assert main._kibo_plates_wanted(ranks.get) == ['笑面蝠']
         ranks['笑面蝠'] = 0

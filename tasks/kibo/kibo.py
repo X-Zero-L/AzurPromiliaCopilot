@@ -51,7 +51,7 @@ from tasks.kibo.keywords import KiboSpecies
 from tasks.kibo.lost_cards import LostCards
 from tasks.kibo.plate import PLATE_BODY, guard_plates, has_label, kibo_plates_fast, plate_level, plate_scale
 from tasks.kibo.plate_view import PLATE_FAR_METRES, PLATE_NEAR, plate_metres
-from tasks.kibo.shiny import catch_plates, is_rare_name, is_shiny_name, plate_name
+from tasks.kibo.shiny import catch_plates, is_rare_name, is_shiny_name, plate_name, plate_word
 from tasks.kibo.shut import FIGHT
 from tasks.kibo.special import RARE_SPECIES
 from tasks.kibo.stand import CAMERA_BOOM
@@ -206,8 +206,9 @@ class KiboCatch(
     # And those `wanted` refused; of a whole look round: (name, world bearing, metres or None if far) of each
     _kibo_refused = ()
     kibo_passed = ()
-    # The plate kibo_look() turned to, None if none
+    # The plate kibo_look() turned to, None if none, and if the word SPECIAL is above it
     kibo_sighted_plate = None
+    kibo_sighted_word = False
     # If the look round at the last spot of the farm or the collection found one
     kibo_spot_sighted = False
     # Of the last look round: (bearing, screenshot) of each view
@@ -628,10 +629,21 @@ class KiboCatch(
         """
         if len(plates) < 2:
             return plates
-        # One with the icon was found without its name, and nothing but the name tells a 珍迹 kibo
-        names = [plate_name(self.device.image, p) for p in plates]
-        special = [p for p, name in zip(plates, names) if is_shiny_name(name) or is_rare_name(name)]
+        special = [p for p in plates if self.kibo_is_special(p)]
         return special or [p for p in plates if self.kibo_is_new(p)] or plates
+
+    def kibo_is_special(self, plate):
+        """
+        Args:
+            plate (KiboPlate): On this screenshot
+
+        Returns:
+            bool: If it tells a special kibo, 珍迹 too: by its name, or by the word SPECIAL above it, the only sign of a
+                闪光 one, whose name is that of an ordinary kibo
+        """
+        # One with the icon was found without its name, and nothing but the name tells a 珍迹 kibo
+        name = plate.name or plate_name(self.device.image, plate)
+        return is_shiny_name(name) or is_rare_name(name) or plate_word(self.device.image, plate) == 'special'
 
     def kibo_is_new(self, plate):
         """
@@ -760,12 +772,15 @@ class KiboCatch(
                 taken
 
         Returns:
-            list[KiboPlate]: On this screenshot
+            list[KiboPlate]: On this screenshot. Those of special kibo alone if there are any, whatever is wanted
         """
         self._kibo_unread, self._kibo_refused = [], []
         plates = catch_plates(self.device.image, unread=self._kibo_unread)
         if self._kibo_unread:
             self.kibo_unread_at = time.time()
+        # The word may be read above a name that is not
+        if special := [plate for plate in plates + self._kibo_unread if self.kibo_is_special(plate)]:
+            return special
         if wanted is None:
             return plates
         ranks = [int(wanted(plate)) for plate in plates]
@@ -804,6 +819,7 @@ class KiboCatch(
             # For the aim, and nothing is looked for on the level view
             self.kibo_sighted['up'] = round(up)
         self.kibo_sighted_plate = plate
+        self.kibo_sighted_word = plate_word(self.device.image, plate) == 'special'
         self.kibo_bar_bearing = None
         return bearing
 
@@ -1130,14 +1146,14 @@ class KiboCatch(
         extra = {'card_min_index': min_idx} if min_idx > 0 else {}
         if self.kibo_first_only:
             extra['goal'] = 1
-        res = self.catch(card=card, reserve=reserve, sweep=wild_fly_sweep, use_plates=False, **extra)
+        res = self.farm_plain_catch(card=card, reserve=reserve, sweep=wild_fly_sweep, use_plates=False, **extra)
         if card == 'cheapest':
             min_idx = max(min_idx, int(getattr(self, 'last_card_min_index', 0) or 0))
         if res == 'none' and hasattr(self, 'joystick'):
             self.joystick.camera_turn_rest(180)
             if min_idx > 0:
                 extra['card_min_index'] = min_idx
-            res = self.catch(card=card, reserve=reserve, sweep=wild_fly_sweep, use_plates=False, **extra)
+            res = self.farm_plain_catch(card=card, reserve=reserve, sweep=wild_fly_sweep, use_plates=False, **extra)
         return res
 
     def kibo_stop(self, stop):
@@ -1311,10 +1327,11 @@ class KiboCatch(
                 name = plate_name(self.device.image, plate) if plate is not None else ''
                 if name:
                     logger.attr('KiboPlateName', name)
-                if is_shiny_name(name) or is_rare_name(name):
+                word = plate is not None and self.kibo_sighted_word
+                if word or is_shiny_name(name) or is_rare_name(name):
                     # Not the cards of the hunt: its own settings
                     sighted = defended = True
-                    if self.farm_special_spot(name, bearing) == 'special':
+                    if self.farm_special_spot('SPECIAL' if word else name, bearing, word=word) == 'special':
                         break
                     continue
                 if not self.kibo_beatable(spot, plate):
@@ -1362,10 +1379,14 @@ class KiboCatch(
                             self.field_tap(FIGHT_LOCKON)
                         extra['sweep'] = wild_fly_sweep
                         extra['use_plates'] = False
-                    result = self.catch(card=self.config.KiboCatch.Card, reserve=self.config.KiboCatch.CardReserve,
-                                        level=self.kibo_level, **extra)
+                    result = self.farm_plain_catch(
+                        card=self.config.KiboCatch.Card, reserve=self.config.KiboCatch.CardReserve,
+                        level=self.kibo_level, **extra)
                     _remember_card()
                 self.kibo_held(result)
+                if result == 'special':
+                    sighted = True
+                    break
                 if result == 'caught':
                     caught += self.caught_times
                     self.kibo_caught_add(spot, self.caught_times)

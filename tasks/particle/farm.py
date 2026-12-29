@@ -47,7 +47,7 @@ from module.turns import TurnLimit, turn_delay, turn_stopped
 from tasks.chest.indicator import SCREEN_CENTRE_X
 from tasks.combat.boss_count import BossCountMixin, BossUsedUp
 from tasks.combat.enemy import enemy_bars
-from tasks.combat.field import FIELD_RETREAT_HP, KIBO_QUIET, FieldCombat, FieldWorldGuard
+from tasks.combat.field import FIELD_RETREAT_HP, KIBO_QUIET, FieldCombat, FieldWorldGuard, SpecialNamed
 from tasks.combat.keywords import CharacterKit
 from tasks.combat.state import JOYSTICK_RADIUS
 from tasks.combat.world_fight import elite_boss, elite_options
@@ -347,8 +347,10 @@ def particle_leg_elites(leg):
 
 
 class ParticleSpecialStop(Exception):
-    """A special kibo near during a camp fight: no further input, the camp is left"""
-    pass
+    """
+    A special kibo near during a camp fight: no further input, the camp is left. The first argument is what
+    field_special_kibo() gives, or ('name', name) and a SpecialNamed as the second
+    """
 
 
 class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, World, ParticleUI):
@@ -888,7 +890,10 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
             next((name or 'SPECIAL' for name, why in names if why == 'special'), None)
         if special is not None:
             self._particle_why['a special name'] += 1
-            raise ParticleSpecialStop(('name', special))
+            plate = next((plate for plate, (_, why) in zip(seen, names) if why == 'special'), None)
+            # The word may stand above a plate that is not found
+            named = SpecialNamed('SPECIAL', True) if plate is None else self.field_special_named(plate, special)
+            raise ParticleSpecialStop(('name', special), named)
         return names
 
     def particle_fell_look(self, image):
@@ -935,7 +940,7 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
             list[KiboPlate]: Those that are to stop it
 
         Raises:
-            ParticleSpecialStop: With the name of a 珍迹 kibo, nothing but that tells one
+            ParticleSpecialStop: If one names a special kibo
         """
         gate, image = self._particle_gate, self.device.image
         self._field_own = False
@@ -948,11 +953,9 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
         unsure = gate.filter(self, seen, tags=not calm)
         self._field_own = gate.own
         readings = [gate.reading(image, plate) for plate in seen]
-        rare = next((text for _, text, why in readings if why == 'special' and is_rare_name(text)), '')
-        if rare:
-            raise ParticleSpecialStop(('name', rare))
-        if any(why == 'special' for _, _, why in readings):
-            self._particle_named, calm = True, False
+        for plate, (_, text, why) in zip(seen, readings):
+            if why == 'special':
+                raise ParticleSpecialStop(('name', text or 'SPECIAL'), self.field_special_named(plate, text))
         if any(species in gate.names.values() for species, _, _ in readings):
             self._particle_own_read = time.time(), max(self._particle_looks, 1)
         named = [plate for plate, (species, text, why) in zip(seen, readings)
@@ -981,7 +984,7 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
         """
         name = plate_name(self.device.image, plate)
         if is_rare_name(name):
-            raise ParticleSpecialStop(('name', name))
+            raise ParticleSpecialStop(('name', name), self.field_special_named(plate, name))
         if is_shiny_name(name):
             self._particle_named = True
         return is_plate_named(name, 'text')
@@ -1223,6 +1226,9 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
             held = self.particle_last_look() or held
         # Last, and only where a hit would follow: it takes longer than a look
         held = held or self.field_missed_look(self.field_plates_shown())
+        if self._field_missed_special is not None and held == 'special':
+            plate, text = self._field_missed_special
+            raise ParticleSpecialStop(('name', text or 'SPECIAL'), self.field_special_named(plate, text))
         self._particle_held[held or 'hit'] += 1
         self._particle_held_seconds += time.time() - began
         return held
@@ -1467,8 +1473,8 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
         left += self.particle_plate_gone(seen)
         if waited and not left:
             logger.info('The plates that were not read are read now')
-            # Not that of a special kibo, nor one from before this camp
-            self._field_kibo_at = max(self._field_special_at, self._particle_quiet_before)
+            # Not that of a special kibo or of a plate that was overlooked, nor one from before this camp
+            self._field_kibo_at = max(self._field_special_at, self._field_missed_at, self._particle_quiet_before)
         if self._particle_side and gate.sure and not left:
             # What the turn showed has its names
             self._field_turned = self._particle_side = False
@@ -1824,12 +1830,37 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
             if e.args[0][0] == 'marker' and self.field_special_marker():
                 logger.info('The special kibo is gone, the camp is fought at its next turn')
                 return 'special'
-            if e.args[0][0] == 'name' and is_rare_name(e.args[0][1]) and self.handle_rare_plate(e.args[0][1]):
+            if e.args[0][0] == 'name' and self.particle_special_plate(*e.args[1:]):
                 return 'special'
             self.field_kibo_away()
             return 'special'
         finally:
             self.combat_enemies = ()
+
+    def particle_special_plate(self, named):
+        """
+        Hand a special kibo that its plate told to the catch, as its marker does (field_special_marker())
+
+        Args:
+            named (SpecialNamed):
+
+        Returns:
+            bool: If it is caught or gone
+        """
+        plane, place = self.minimap.plane, self.minimap.position
+        named = self.field_special_sure(named)
+        if named is None:
+            # On the way she walks on, maybe to a camp close by: nothing is struck there for a while
+            self._field_kibo_at = self._field_special_at = time.time()
+            return False
+        # A lock-on that is still on holds the view
+        self.particle_let_go()
+        end = self.special_plate_spot(named.name, named.bearing, word=named.word)
+        logger.attr('ParticleSpecial', f'{named.name}, word read: {named.word}, {end}')
+        if end == 'gone' and (named.word or is_shiny_name(named.name)):
+            # It may still be there: nothing is struck here for a while, and it is not searched for again
+            self.special_plate_gone(plane, place)
+        return end != 'left'
 
     def particle_next_place(self, target):
         """

@@ -47,7 +47,7 @@ class Attacked(KiboCatch):
         self.kibo_bar_bearing = 20. if look and kwargs['pack'] else None
         return None
 
-    def farm_special_spot(self, name, bearing):
+    def farm_special_spot(self, name, bearing, word=False):
         assert (name, bearing) in (('异色普隆', 10.), ('星云伊欧', 10.), ('SPECIAL', 20.))
         self.log.append('special')
         return self.special

@@ -682,6 +682,9 @@ class KiboCatchUI(UI):
     _catching = False
     # Frames of the star-link going on as (what, time, image), see AIM_FRAMES; None if it is not at a boss
     aim_frames = None
+    # If catch() is for ordinary kibo only and ends for a special one in sight, see farm_plain_catch(); if it did
+    catch_plain = False
+    catch_special = False
     # The plate icon and the offset of the last plate aim, None if the throw was not aimed by a plate
     aim_last = None
     # px from the crosshair to the aimed point at the last look, the way the finger moves at the release
@@ -2199,6 +2202,27 @@ class KiboCatchUI(UI):
         logger.info('No elite in sight')
         return False
 
+    def aim_special_seen(self):
+        """
+        The look before each aim at an ordinary kibo (`catch_plain`): the word SPECIAL or the marker, on two pictures.
+        Neither needs the kibo to be the one under the crosshair.
+
+        Returns:
+            bool: If a special kibo is in sight
+
+        Pages:
+            in: star-link mode
+        """
+        from tasks.kibo.marker import special_markers
+        from tasks.kibo.special_plate import special_plates
+        for look in range(2):
+            if look:
+                self.device.screenshot()
+            image = self.device.image
+            if not special_plates(image, star=True) and not special_markers(image):
+                return False
+        return True
+
     def aim_plate_named(self, species):
         """
         Args:
@@ -3087,7 +3111,9 @@ class KiboCatchUI(UI):
                     star-link mode, no card is used and that throw is not in `throws_log`; at once and without
                     star-link mode while the house is known to be full, see KiboBoxFull, or while its last place is
                     kept from this kibo. Without a `goal` also if the last places are kept for others than it;
-                'refused' if star-link mode does not open, e.g. in a fight
+                'refused' if star-link mode does not open, e.g. in a fight;
+                'special' if `catch_plain` is set and a special kibo came in sight before an aim. `catch_special`
+                    tells it too, also where a throw before that was a catch
 
         Pages:
             in: page_main, a wild kibo or weakened boss in front of the player within ~25 m
@@ -3433,6 +3459,12 @@ class KiboCatchUI(UI):
                 thrown_card = (self._last_slot_cards or {}).get(slot.index)
                 card_checked = True
                 self.card_slip_check(selected)
+            if self.catch_plain and self.aim_special_seen():
+                logger.warning('旁边有特殊奇波，不再对普通奇波扔卡 / '
+                               'A special kibo is in sight, no more cards for the ordinary one')
+                self.catch_special = True
+                result = 'special'
+                continue
             aim_use_plates = (not boss) if use_plates is None else bool(use_plates)
             pattern = AIM_PATTERN if (aim_use_plates or boss) else AIM_PATTERN_FLY
             offset = pattern[thrown % len(pattern)]

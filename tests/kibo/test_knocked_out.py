@@ -156,6 +156,10 @@ def test_the_hunt_goes_on():
         def kibo_follower_away(self):
             pass
 
+        def aim_special_seen(self):
+            # No pictures here
+            return False
+
     main = Hunter()
     main.minimap = SimpleNamespace(plane=1, position=(0., 0.))
     main.knocked_out = 2

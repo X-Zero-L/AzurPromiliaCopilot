@@ -30,7 +30,7 @@ from tasks.kibo.lost_cards import LostCards
 from tasks.kibo.marker import (
     MARKER_FAR, MARKER_RANGE, MARKER_RANGE_RIDE, MinimapSpecial, SpecialMarker, is_minimap_plain, marker_bearing,
     marker_turn, minimap_special, rare_markers, special_markers)
-from tasks.kibo.shiny import RARE_SPECIES, is_rare_name  # noqa: F401 (for the modules that take both from here)
+from tasks.kibo.shiny import RARE_SPECIES, is_rare_name, is_shiny_name  # noqa: F401 (some take it from here)
 from tasks.kibo.special_plate import PlateSearch, SpecialPlate, special_fight_plates, special_plates
 from tasks.kibo.special_record import ELITE_NEAR, SpecialPlaces, elite_at
 from tasks.kibo.special_ride import SpecialRideLog
@@ -157,6 +157,9 @@ _LEFT = []
 _RARE_LEFT = []
 # The same of the signs seen for one look only
 _ONCE = []
+# The same of the ones that a plate told and that were gone in the catch: without their marker that is no proof. Nothing
+# is struck there and no plate starts another search for a while, a marker that shows is one to go to
+_PLATE_GONE = []
 # When a look from the mount for one of these found nothing, time.time()
 _ONCE_EMPTY = []
 
@@ -633,7 +636,8 @@ class SpecialWatch(SpecialRideLog):
 
         Returns:
             bool: If a special kibo is near: its marker, its figure on the minimap or its plate on this screenshot, one
-                that was left near here, one seen for one look and not looked at again, or one the big map showed
+                that was left near here or gone in the catch, one seen for one look and not looked at again, or one the
+                big map showed
         """
         from tasks.combat.field import SPECIAL_KIBO_AGE, SPECIAL_KIBO_METRES
         from tasks.stroll.census import special_kibo_near
@@ -647,7 +651,9 @@ class SpecialWatch(SpecialRideLog):
             return False
         if census:
             self.rare_look()
-        return is_special_left(plane, here) or census and (self.rare_near() or special_kibo_near(
+        if is_special_left(plane, here) or is_special_left(plane, here, rows=_PLATE_GONE):
+            return True
+        return census and (self.rare_near() or special_kibo_near(
             self.config, plane, here, metres=SPECIAL_KIBO_METRES, since=time.time() - SPECIAL_KIBO_AGE)) is not None
 
     # Place of the 珍迹 kibo this run saw, (plane, x, z)
@@ -1286,6 +1292,73 @@ class SpecialWatch(SpecialRideLog):
         if again:
             logger.info(f'Special kibo: tried before, but {again:.0f} m off where it shows now, once more')
         return self._special_react(lambda catcher: catcher.special_all(sight)) in ('caught', 'gone')
+
+    def special_plate_spot(self, name, bearing, word=False):
+        """
+        React to a special kibo that is known by its plate, as the player set it: looked at for its marker first, that
+        leads to it. Without one it is searched for around here. In a fight too, like a marker seen in one. For tasks
+        with FieldCombat, it lets go of every button first.
+
+        Args:
+            name (str): On the plate. 'SPECIAL' for a bar, which has no name, and with `word`
+            bearing (float | None): World bearing of the plate, None if it is not known
+            word (bool): If the word SPECIAL was read, whatever the name below it is
+
+        Returns:
+            str: 'caught', 'gone' or 'left', now or a while ago. That it is gone is no proof here: without its marker
+                its place is not known, and it may stand behind something
+
+        Pages:
+            in: page_main
+            out: page_main, on foot
+        """
+        self.control_release()
+        rare = not word and is_rare_name(name) and not is_shiny_name(name)
+        plane, here = self.minimap.plane, self.minimap.position
+        if not rare and (is_special_left(plane, here) or is_special_left(plane, here, rows=_PLATE_GONE)):
+            # Its marker need not show for the second visit: CatchCards is for one kibo, not for each visit. A 珍迹 one
+            # has a list of its own
+            logger.info(f'Special kibo on the plate: {name}, left a while ago')
+            return 'left'
+        self._special_ended = ''
+        # A look round turned on while the plate was read
+        self.joystick.camera_rest()
+        if bearing is not None and not self.camera_set(bearing, threshold=10):
+            # A lock-on that is still on may hold the view
+            logger.info(f'Special kibo on the plate: the view did not turn to {bearing:.0f}')
+        self.device.screenshot()
+        # One left on the way here is another one, and nobody took it
+        self.special_sight, since = None, time.time()
+        self.special_look_now()
+        self.control_release()
+        if rare and self.special_sight is None:
+            # A 珍迹 one has no such marker. With one it is a 星彩 one of its species, its tag was misread
+            return self._special_plate_end(self.handle_rare_plate(name))
+        if (self.special_sight is None and self.special_once is None and self._special_sign_at < since
+                and not word and not is_shiny_name(name) and self.is_rare_only()):
+            # A bar has no name, and what is known here is the 珍迹 beside it: no other one to search for
+            logger.info('Only a 珍迹 kibo is known here, no special one to search for')
+            return 'left'
+        if self.special_sight is None:
+            # The plate was the second sign: it is searched for, and rests here if it is not found
+            self.special_once = None
+        return self._special_plate_end(self.handle_special_marker())
+
+    def _special_plate_end(self, over):
+        return 'left' if not over else 'caught' if self._special_ended == 'caught' else 'gone'
+
+    def special_plate_gone(self, plane, position):
+        """
+        One that its plate told was gone in the catch (special_plate_spot())
+        """
+        special_left_add(plane, position, rows=_PLATE_GONE)
+
+    def is_special_plate_gone(self):
+        """
+        Returns:
+            bool: If one that its plate told was gone in the catch near here, a while ago
+        """
+        return is_special_left(self.minimap.plane, self.minimap.position, rows=_PLATE_GONE)
 
     def special_clear_scan(self):
         """

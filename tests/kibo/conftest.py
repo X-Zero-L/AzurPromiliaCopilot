@@ -10,6 +10,13 @@ def kibo_box_of_a_catch(monkeypatch, kibo_box_file):
 
 
 @pytest.fixture(autouse=True)
+def nothing_special_ahead(monkeypatch):
+    """The look before each card, see test_special_seen_first.py. These tests have no pictures for it"""
+    from tasks.kibo.farm import KiboFarmMixin
+    monkeypatch.setattr(KiboFarmMixin, 'farm_special_ahead', lambda self: '')
+
+
+@pytest.fixture(autouse=True)
 def own_kibo_never_read():
     from tasks.kibo.kibo import FOLLOWER_READ
     FOLLOWER_READ.clear()

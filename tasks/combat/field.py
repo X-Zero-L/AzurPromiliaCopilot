@@ -1,5 +1,6 @@
 import math
 import time
+from dataclasses import dataclass, replace
 
 from alasio.base.timer import Timer
 from alasio.logger import logger
@@ -24,9 +25,11 @@ from tasks.combat.enemy import enemy_bars
 from tasks.combat.pauses import FightPauses
 from tasks.combat.state import JOYSTICK_RADIUS, WALK_SPIRAL, CombatState
 from tasks.combat.team import SIDE_PORTRAITS, CombatTeam
-from tasks.kibo.plate import PLATE_READ_MOST, guard_levels, guard_missed, guard_plates
-from tasks.kibo.shiny import PROOF_ORDINARY, WORD_SECONDS, enemy_proof, plate_ordinary, plate_word, unproven_strict
+from tasks.kibo.plate import PLATE_READ_MOST, KiboPlate, guard_levels, guard_missed, guard_plates, plate_scale
+from tasks.kibo.shiny import (
+    PROOF_ORDINARY, WORD_SECONDS, enemy_proof, is_rare_name, is_shiny_name, plate_ordinary, plate_word, unproven_strict)
 from tasks.map.control.lockon import FIGHT_LOCKON, is_lockon_active, lock_star
+from tasks.map.resource.const import CAMERA_FOCAL
 from tasks.map.resource.resource import bearing
 from tasks.map.route.ground import floor_ahead
 from tasks.map.route.navmesh import load_navmesh
@@ -76,6 +79,12 @@ KIBO_PLATE_PERSIST_PX = 160
 # beside her has it (小黑小白, live 12-28 19:17, its icon at y 11). On 6500 pictures of the world of 12-25 to 12-28
 # the rows above 20 bring 37 plates that were overlooked, and nothing that is none but the bar of a boss in its fight
 KIBO_START_AREA = (0, 0, 1280, 680)
+# A name that says 异色 or 星彩 is to be read again within so many seconds and two pictures at least, on a plate of
+# about that size
+NAME_AGAIN_SECONDS = 1.5
+NAME_AGAIN_SIZE = 1.3
+# x of the middle of the screen
+SCREEN_MIDDLE = 640
 # Seconds after a kibo plate was seen in which no fight is started, longer than field_fight() looks for one: a kibo that
 # is out of the picture on one look is still there (live 12-23: 5 looks with 木兜兜, one without, 3 attack presses)
 KIBO_QUIET = 20.
@@ -205,6 +214,10 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
     _field_kibo_at = 0.
     # The same for a special kibo alone
     _field_special_at = 0.
+    # The same for a plate that the looks overlooked, field_missed_look(): that others are read does not end its time
+    _field_missed_at = 0.
+    # (plate, text) of one of those that names a special kibo, None without one on the last look
+    _field_missed_special = None
     # If the first look after a lock-on is still to come
     _field_lock_new = False
     # If the lock-on button looked active before field_start() tapped it: sandy ground does too
@@ -531,16 +544,18 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
         Returns:
             str: What holds the hit back, 'special' or 'overlooked', '' if nothing does
         """
-        image, held = self.device.image, ''
+        image, held, self._field_missed_special = self.device.image, '', None
         for plate in guard_missed(image, area=KIBO_START_AREA, known=known):
             text, why = (reads or plate_ordinary)(image, plate)
             # No picture tells how a special one of that size reads
             why = why or ('size' if plate.scale > PLATE_READ_MOST else '')
             logger.info(f'{plate} of size {plate.scale} was overlooked: {text!r}, {why or "ordinary"}')
-            if why and held != 'special':
-                held = 'special' if why == 'special' else 'overlooked'
+            if why == 'special' and held != 'special':
+                held, self._field_missed_special = 'special', (plate, text)
+            elif why and not held:
+                held = 'overlooked'
         if held:
-            self._field_kibo_at = time.time()
+            self._field_kibo_at = self._field_missed_at = time.time()
             save_frame(image, 'overlooked', held, quick=True)
         if held == 'special':
             self._field_special_at = self._field_kibo_at
@@ -1660,6 +1675,19 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
         return self.field_fight() in ('win', 'none', 'avoid', 'shiny')
 
 
+@dataclass(frozen=True)
+class SpecialNamed:
+    """A special kibo that its plate tells"""
+    # 'SPECIAL' if that word was read, else the name
+    name: str
+    word: bool
+    # World bearing, None if it is not known
+    bearing: float | None = None
+    plate: KiboPlate | None = None
+    # When the picture came from the game, None if the device does not know it
+    shown: float | None = None
+
+
 class FieldWorldGuard:
     """
     Mixin of the open-world tasks that fight (FieldCombat with World, before FieldCombat in the bases): a special kibo
@@ -1854,6 +1882,80 @@ class FieldWorldGuard:
 
     def field_special_marker(self):
         return self.handle_special_marker()
+
+    def field_special_named(self, plate, text):
+        """
+        Args:
+            plate (KiboPlate): On this screenshot, one that is read as that of a special kibo
+            text (str): Its name as read
+
+        Returns:
+            SpecialNamed:
+        """
+        image = self.device.image
+        word = plate_word(image, plate) == 'special'
+        camera = self.minimap.update(image, rotation=False).camera
+        aside = math.degrees(math.atan((plate.icon[0] - SCREEN_MIDDLE) / CAMERA_FOCAL))
+        return SpecialNamed('SPECIAL' if word else text, word, None if camera is None else (camera + aside) % 360,
+                            replace(plate, scale=plate_scale(image, plate) or plate.scale),
+                            getattr(self.device, 'frame_time', None))
+
+    def field_special_sure(self, named):
+        """
+        Before a special kibo that is known by its plate is handed to the catch (special_plate_spot()). Nothing is
+        pressed from here on. The word SPECIAL is a sure sign, and so is the name of a 珍迹 one, no other comes near
+        it. 「异色」 or 「星彩」 before a name may be misread: that has to be read once more, on another picture of the
+        same plate. A name without it there does not make it a plain 珍迹 one, the only kind that may be weakened.
+
+        A fight is left before a 珍迹 one, its try would be spent on being hit; the catch of the others does that by
+        itself. With a marker after the fight it is no plain 珍迹 one.
+
+        Args:
+            named (SpecialNamed):
+
+        Returns:
+            SpecialNamed | None: Its bearing is None after she ran. None if it is not sure, or the fight does not end
+        """
+        self.control_release()
+        if not named.word and (is_shiny_name(named.name) or not is_rare_name(named.name)):
+            named = self._field_special_again(named)
+            if named is None:
+                logger.info('The name of a special kibo was read once and not again, nothing is hit here')
+                return None
+        if not named.word and not is_shiny_name(named.name) and self.is_special_hidden():
+            if not self.field_leave_combat():
+                logger.warning(f'{named.name}: the fight beside it does not end, it is left')
+                return None
+            marker = self.special_after_fight() is not None
+            if not marker and self.is_special_hidden():
+                logger.warning(f'{named.name}: a fight hides whether it has a marker, it is left')
+                return None
+            named = replace(named, name='SPECIAL' if marker else named.name, word=marker, bearing=None)
+        return named
+
+    def _field_special_again(self, named):
+        """
+        Returns:
+            SpecialNamed | None: As read on another picture, of a plate at that place and of that size
+        """
+        self.device.screenshot()
+        for _ in self.loop(timeout=Timer(NAME_AGAIN_SECONDS, count=2)):
+            image, shown = self.device.image, getattr(self.device, 'frame_time', None)
+            if shown is not None and shown == named.shown:
+                continue
+            plates = self.field_plates_shown()
+            for plate in plates + guard_missed(image, area=KIBO_START_AREA, known=plates):
+                size = plate_scale(image, plate) or plate.scale
+                if (math.dist(plate.icon, named.plate.icon) > KIBO_PLATE_PERSIST_PX
+                        or not 1 / NAME_AGAIN_SIZE <= size / named.plate.scale <= NAME_AGAIN_SIZE):
+                    continue
+                text, why = plate_ordinary(image, plate)
+                if why != 'special':
+                    continue
+                again = self.field_special_named(plate, text)
+                if again.word or is_shiny_name(text):
+                    return again
+        return None
 
     def field_boss_named(self):
         self.follower_elite_out()

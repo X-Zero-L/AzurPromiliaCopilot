@@ -18,6 +18,7 @@ class Look(Walker):
     kibo_lock_off = kibo.KiboCatch.kibo_lock_off
     kibo_plates_new = kibo.KiboCatch.kibo_plates_new
     kibo_is_new = kibo.KiboCatch.kibo_is_new
+    kibo_is_special = kibo.KiboCatch.kibo_is_special
     _kibo_bearing = staticmethod(kibo.KiboCatch._kibo_bearing)
     kibo_place = kibo.KiboCatch.kibo_place
     _kibo_look_unread = kibo.KiboCatch._kibo_look_unread
@@ -53,6 +54,9 @@ class Look(Walker):
 @pytest.fixture(autouse=True)
 def far_plates(monkeypatch):
     monkeypatch.setattr(kibo, 'plate_scale', lambda image, plate: .98)
+    # No picture to read
+    monkeypatch.setattr(kibo, 'plate_name', lambda image, plate: '')
+    monkeypatch.setattr(kibo, 'plate_word', lambda image, plate: '')
 
 
 @pytest.fixture
@@ -287,12 +291,31 @@ def test_missing_species_first(monkeypatch):
                           ([middle, new, special], special), ([middle, new, rare], rare), ([middle], middle)):
         read.clear()
         monkeypatch.setattr(kibo, 'catch_plates', lambda image, plates=plates, **kwargs: plates)
-        assert ui.kibo_look() is not None and ui.kibo_sighted_plate is first
-        # Not for a choice between one
-        assert len(read) == (len(plates) if len(plates) > 1 else 0)
+        assert ui.kibo_look() is not None and ui.kibo_sighted_plate is first and not ui.kibo_sighted_word
     monkeypatch.setattr(kibo, 'catch_plates', lambda image, **kwargs: [known_one, new])
     ui.kibo_look(wanted=lambda plate: plate is not new)
     assert ui.kibo_sighted_plate is known_one
+
+
+@pytest.mark.parametrize('unread', [False, True])
+def test_the_word_above_a_plain_name_comes_before_every_wish(monkeypatch, unread):
+    # A 闪光 one has the name of an ordinary kibo, here of one that has all of its catches. Or that is not read
+    view = View(monkeypatch, bearing=30., seed=1, noise=1., held=False, per_px=.35)
+    view.joystick.camera_drag = known()
+    view.screenshot = lambda: view.cone()
+    ui, plain, flash = Look(view), KiboPlate((640, 200), .9), KiboPlate((900, 210), .9)
+    monkeypatch.setattr(kibo, 'plate_name', lambda image, plate: '蒜鸟')
+    monkeypatch.setattr(kibo, 'plate_word', lambda image, plate: 'special' if plate is flash else '')
+    hidden = unread
+
+    def plates(image, unread=None, **kwargs):
+        if hidden:
+            unread.append(flash)
+        return [plain] if hidden else [plain, flash]
+
+    monkeypatch.setattr(kibo, 'catch_plates', plates)
+    assert ui.kibo_look(wanted=lambda plate: 2 if plate is plain else 0) is not None
+    assert ui.kibo_sighted_plate is flash and ui.kibo_sighted_word
 
 
 class Locked:
