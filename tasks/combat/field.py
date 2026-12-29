@@ -205,6 +205,8 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
     _field_kibo_at = 0.
     # The same for a special kibo alone
     _field_special_at = 0.
+    # The same for a plate that the looks overlooked, field_missed_look(): that others are read does not end its time
+    _field_missed_at = 0.
     # If the first look after a lock-on is still to come
     _field_lock_new = False
     # If the lock-on button looked active before field_start() tapped it: sandy ground does too
@@ -540,7 +542,7 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
             if why and held != 'special':
                 held = 'special' if why == 'special' else 'overlooked'
         if held:
-            self._field_kibo_at = time.time()
+            self._field_kibo_at = self._field_missed_at = time.time()
             save_frame(image, 'overlooked', held, quick=True)
         if held == 'special':
             self._field_special_at = self._field_kibo_at

@@ -253,6 +253,18 @@ def test_a_plate_that_every_look_overlooked(camp, monkeypatch, size, why, struck
     assert camp.ui._particle_held == {'special' if why == 'special' else 'overlooked': 1, 'hit': sum(done)}
 
 
+def test_others_that_are_read_do_not_end_the_time_of_one_that_was_overlooked(camp, monkeypatch):
+    first = [True]
+    monkeypatch.setattr(field, 'guard_missed',
+                        lambda *args, **kwargs: [overlooked(3.5)] if first and first.pop() else [])
+    monkeypatch.setattr(field, 'plate_ordinary', lambda image, plate: ('', 'text'))
+    monkeypatch.setattr(field, 'save_frame', lambda *args, **kwargs: '')
+    monkeypatch.setattr(camp.ui, 'field_plates_shown', camp.plates)
+    # One beside it is not read on the second look and is on those after it
+    done = attacks(camp, {OVER: OWN}, {OVER: OWN, BESIDE: UNREAD}, *[{OVER: OWN, BESIDE: OWN}] * 18)
+    assert done[:14] == [0] * 14 and sum(done[17:]) == 3
+
+
 def picture(size, icon):
     """The template of 「Lv.」 at a size"""
     text = cv2.resize(get_button(KIBO_PLATE_LEVEL).templates[0].image_luma, None,

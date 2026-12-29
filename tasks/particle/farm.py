@@ -1467,8 +1467,8 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
         left += self.particle_plate_gone(seen)
         if waited and not left:
             logger.info('The plates that were not read are read now')
-            # Not that of a special kibo, nor one from before this camp
-            self._field_kibo_at = max(self._field_special_at, self._particle_quiet_before)
+            # Not that of a special kibo or of a plate that was overlooked, nor one from before this camp
+            self._field_kibo_at = max(self._field_special_at, self._field_missed_at, self._particle_quiet_before)
         if self._particle_side and gate.sure and not left:
             # What the turn showed has its names
             self._field_turned = self._particle_side = False
