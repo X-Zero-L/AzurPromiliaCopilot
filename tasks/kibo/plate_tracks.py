@@ -35,6 +35,11 @@ class PlateTrack:
     # If such a look came late enough, the word SPECIAL shows a moment after its plate (shiny.WORD_SECONDS): it counts
     # as read on looks that do not read it then
     proven: bool = False
+    # Looks at another picture than before since the first one that found nothing of the word SPECIAL where it was
+    # doubtful (gate.CampGate), when that one was, 0 if none did, and if one look showed its colours
+    empty: int = 0
+    empty_at: float = 0.
+    coloured: bool = False
 
 
 class PlateTracks:
@@ -71,6 +76,14 @@ class PlateTracks:
         self.tracks = [track for track in live if not any(track is other for other in seen)] + seen
         self.most = max(self.most, len(plates))
         return seen
+
+    def near(self, icon, scale):
+        """
+        Returns:
+            list[PlateTrack]: Those of the last looks that may be a plate there
+        """
+        return [track for track in self.tracks if _is_like(track.scale, scale)
+                and math.dist(track.icon, icon) <= LINK_PX]
 
     def moved(self):
         """She walked, or the view turned: what is seen next may be any of them"""

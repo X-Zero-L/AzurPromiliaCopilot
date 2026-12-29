@@ -386,6 +386,7 @@ FAR = OVER[0] + farm.CROWD_PX + 10, OVER[1]
 def test_one_look_is_not_enough_after_the_view_moved(monkeypatch, moved):
     ui, _ = _start(monkeypatch, [({OVER: 0, FAR: OWN_ID}, STAR, 1.)], clock=1., corridor=False)
     gate = SimpleNamespace(species=lambda image, plate: OWN_ID, reading=lambda image, plate: (OWN_ID, '', ''),
+                           is_word_taken=lambda image, icon: False, is_word_coloured=lambda image, plate: False,
                            bystanders=True, doubt='', tracks=SimpleNamespace(most=1, moved=lambda: None))
     ui._particle_gate, ui.device.frame_time = gate, farm.time.time() + 1
     monkeypatch.setattr(FieldCombat, 'field_tap', lambda self, button: None)
@@ -479,6 +480,7 @@ def test_a_plate_whose_place_is_lost_holds_the_fight_back_for_its_time(monkeypat
     ui, _ = _start(monkeypatch, [({OVER: 0}, STAR, 1.)], clock=1., corridor=False)
     ui.particle_moved()
     gate = SimpleNamespace(species=lambda image, plate: OWN_ID, reading=lambda image, plate: (OWN_ID, '', ''),
+                           is_word_taken=lambda image, icon: False, is_word_coloured=lambda image, plate: False,
                            bystanders=True, doubt='', tracks=SimpleNamespace(most=1))
     ui._particle_gate, plate = gate, KiboPlate(OVER, 1., level=True)
     for _ in range(4):

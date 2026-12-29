@@ -15,7 +15,7 @@ from tasks.combat.field import FieldCombat
 from tasks.explore.minigames import challenge_plates
 from tasks.explore.minigames.challenge_plates import CLEAR, PAUSE, PlateGate
 from tasks.kibo.plate import KiboPlate, guard_plates
-from tasks.kibo.shiny import RARE_SPECIES, WORD_SECONDS, plate_reading, plate_word
+from tasks.kibo.shiny import RARE_SPECIES, WORD_COLOUR, WORD_SECONDS, plate_reading, plate_word, word_colours
 
 WIDTH, HEIGHT, ICON, ROW = 180, 104, (130, 64), 10
 KUKUER, YINGYING, FIRE_SHEEP, PINE_DEER, STARRY_IO, TREE_BUD, CLOUD = (
@@ -188,6 +188,25 @@ def test_what_is_above_a_plate_is_read_once_a_picture(sheet, monkeypatch):
     assert len(asked) == 1
     gate.filter(ui_of(image.copy(), plate), [plate])
     assert len(asked) == 2
+
+
+def test_the_colours_of_the_word(sheet):
+    """Both ends of the glow, also where the word is not read: a button or a leaf leaves one of them"""
+    shares = [word_colours(*screen(sheet, index)) for index in range(len(FLASH))]
+    weakest = min(max(share) for share in shares if share is not None)
+    assert sum(share is not None for share in shares) >= 45 and weakest > 5 * WORD_COLOUR
+
+
+def test_the_colours_are_not_known_behind_something(sheet):
+    image, plate = screen(sheet, 6)
+    assert min(word_colours(image, plate, [plate])) > .5
+    x, y = plate.icon
+    above = KiboPlate((x, y - int(20 * plate.scale)), 1., plate.scale, level=True)
+    assert word_colours(image, plate, [plate, above]) is None
+    beside = KiboPlate((x + int(90 * plate.scale), y), 1., plate.scale, level=True)
+    assert word_colours(image, plate, [plate, beside]) is not None
+    for at in ((653, 10), (5, 266), (820, 60), (1200, 260)):
+        assert word_colours(*screen(sheet, 6, at)) is None
 
 
 def held(monkeypatch, before, after, passed=0., special=False):
