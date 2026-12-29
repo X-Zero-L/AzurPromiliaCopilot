@@ -1226,13 +1226,13 @@ def test_closer_once_before_the_first_attack(monkeypatch, size, star, walks):
     assert camp.done == [*walks, *['attack'] * (1 if walks else 2), *closer]
 
 
-def test_the_longer_way_to_its_own_kibo_is_off(monkeypatch):
-    """Two slots of 12-28 showed no gain (farm.KEEP_WALKS): the 25 s hold on the way as well, and no lock is kept"""
+def test_no_lock_is_kept_and_a_camp_whose_kibo_was_read_has_longer(monkeypatch):
+    """Two slots of 12-28 showed no gain of the walks (farm.KEEP_WALKS). The longer time is back since 12-29"""
     ui, _ = _look_on(monkeypatch)
     ui._particle_looks, ui._particle_step, ui._particle_own_read = 20, (99., 19), (99., 19)
     ui._particle_kept = 99., STAR, OVER[0], 1.
-    for seconds, over in ((24, False), (25, True)):
-        ui._particle_since = 100. - seconds
+    for read_at, seconds, over in ((99., 54, False), (99., 55, True), (89., 24, False), (89., 25, True)):
+        ui._particle_own_read, ui._particle_since = (read_at, 19), 100. - seconds
         assert ui.particle_time_over() is over and not ui.is_particle_kept()
 
 

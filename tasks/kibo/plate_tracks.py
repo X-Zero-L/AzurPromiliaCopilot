@@ -19,6 +19,9 @@ ALONE_TIMES = 3
 ALONE_SPEED = 133.
 # How much larger or smaller the same plate may be a look later
 LINK_SCALE = 1.4
+# Looks that surely read a plate with nothing above it once its word would show, and seconds between two of them
+CLEAR_LOOKS = 2
+CLEAR_APART = .5
 
 
 @dataclass
@@ -35,6 +38,19 @@ class PlateTrack:
     # If such a look came late enough, the word SPECIAL shows a moment after its plate (shiny.WORD_SECONDS): it counts
     # as read on looks that do not read it then
     proven: bool = False
+    # Such looks since it was proven, and time.time() of the picture of the last one that counted. From CLEAR_LOOKS on
+    # it is `clear`: nothing is written above it, whatever a later look takes for something
+    clears: int = 0
+    clear_at: float = 0.
+
+    @property
+    def clear(self):
+        return self.proven and self.clears >= CLEAR_LOOKS
+
+    def read_clear(self, shown):
+        """A look surely read it as an ordinary kibo, with the picture of that time"""
+        if self.proven and shown - self.clear_at >= CLEAR_APART:
+            self.clears, self.clear_at = self.clears + 1, shown
 
 
 class PlateTracks:
