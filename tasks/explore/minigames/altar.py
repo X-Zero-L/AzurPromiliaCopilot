@@ -526,6 +526,27 @@ def _walk(ui, spec, position, radius=2.1, fly=True):
             and (height is None or abs(height - position[2]) <= 3.))
 
 
+def _here(ui, position):
+    """Where she stands beside `position`, None if the minimap does not tell"""
+    fix = ui.minimap.update(ui.device.image, rotation=False)
+    if fix.position is None or fix.similarity < .68 or fix.inlier < .42 or math.dist(fix.position, position[:2]) > 2.8:
+        return None
+    return fix.position
+
+
+def _back_to(ui, spec, position, stand):
+    """
+    To the spot beside the pillar where 开启 came, in from outside on that side. PL10194 12-28 13:09: no 获取 from
+    (273.43, -318.67), 2.07 m west, and the stones let her no nearer there; 开启 had come from (274.72, -320.02).
+    """
+    far = 3.5 / max(math.dist(stand, position[:2]), .5)
+    outside = tuple(p + (s - p) * far for s, p in zip(stand, position))
+    logger.info(f'T14 pl={spec.id}: to the spot where 开启 came, {stand}')
+    ui._mg_move_to(spec.plane, (*outside, position[2]), threshold=.8, allow_fly=False, timeout=8.)
+    ui._mg_move_to(spec.plane, (*stand, position[2]), threshold=.5, allow_fly=False, speed='walk', timeout=8.)
+    ui._mg_face_nearby(position)
+
+
 # Ground spots where the main pillar offered 开启 live. PL10194: 12-13 22:04 (274.01, -318.5),
 # 12-14 10:32 (274.01, -318.42), 11:25 (274.1, -317.84), 17:39 (274.08, -318.06), all west of the
 # plinth. On 12-15 05:21 a flight dropped the hero onto the plinth at (274.89, -317.91), 1.06 m
@@ -1123,7 +1144,7 @@ def altar(ui, spec: MinigameSpec):
     if not approach and not _walk(ui, spec, origin, 2.2):
         return FAILED
     entered = not _active(ui)
-    opened_at = None
+    opened_at = stand = None
     if entered:
         opened = _interact_at_pillar(ui, spec, origin, START_ALTAR)
         # 10:42 (wave 7b): the pack circled behind the pillar, the fight saw nothing for 5 s and ended 'win',
@@ -1143,6 +1164,7 @@ def altar(ui, spec: MinigameSpec):
         opened_at = time.monotonic()
         if not ui.is_in_main():
             ui._mg_dismiss_intro(start_drawer=True)
+        stand = _here(ui, origin)
     goals = repair_goals(spec)
     completed = set()
     count = _count(ui, goals=goals, completed=completed)
@@ -1156,12 +1178,13 @@ def altar(ui, spec: MinigameSpec):
         return FAILED
     def reopen():
         """The repairs are kept by the game (12062 and 10145 came back at their counts), only the visit is over."""
-        nonlocal opened_at
+        nonlocal opened_at, stand
         if not _walk(ui, spec, origin, 2.2) or not _interact_at_pillar(ui, spec, origin, START_ALTAR):
             return False
         opened_at = time.monotonic()
         if not ui.is_in_main():
             ui._mg_dismiss_intro(start_drawer=True)
+        stand = _here(ui, origin) or stand
         return True
 
     def repair(child, before, fresh=False):
@@ -1281,7 +1304,11 @@ def altar(ui, spec: MinigameSpec):
         ui._mg_move_to(spec.plane, origin, threshold=1.8, allow_fly=False, speed='walk', timeout=25.)
     if _active(ui):
         ui._mg_face_nearby(origin)
-        if not (_investigate(ui, spec, origin, '获取') or _investigate_round(ui, spec, origin, '获取')):
+        taken = _investigate(ui, spec, origin, '获取')
+        if not taken and stand:
+            _back_to(ui, spec, origin, stand)
+            taken = _investigate(ui, spec, origin, '获取')
+        if not taken and not _investigate_round(ui, spec, origin, '获取'):
             logger.warning(f'T14 pl={spec.id}: all three repaired, no 获取 at the parent pillar')
             return FAILED
         logger.info(f'T14 pl={spec.id}: 获取 at the parent pillar')

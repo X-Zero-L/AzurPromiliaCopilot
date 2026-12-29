@@ -166,6 +166,41 @@ def test_10218_takes_the_twelve_presses_of_the_data(clock, monkeypatch):
     assert clock.now - 1000. < 240.
 
 
+def test_10194_the_finish_is_taken_from_where_the_altar_was_opened(clock, monkeypatch):
+    """
+    12-28 13:09: opened from (274.72, -320.02). Back from 10218 the stones held her at (273.43, -318.67), 2.07 m west of
+    the pillar. No 获取 there, nor on the three tries around it, and the altar with all its pillars repaired was lost
+    """
+    game = Altar(clock, monkeypatch)
+    pillar = game.spec.object_world_pos(game.spec.objects_by_tag('main')[0])
+    west, opened = (273.43, -318.67), (274.72, -320.02)
+    game.ui.minimap.position = opened
+    move, rows = game.move, game.rows
+
+    def held(plane, pos, **kw):
+        here = game.ui.minimap.position
+        if math.dist(pos[:2], pillar[:2]) > 5.:
+            return move(plane, pos, **kw)
+        clock.tick(2.)
+        south = here[1] < -320.
+        if math.dist(pos[:2], pillar[:2]) >= 2. or south and pos[1] < -319.8:
+            game.ui.minimap.position = pos[:2]
+            return True
+        if math.dist(here, pillar[:2]) > 5.:
+            game.ui.minimap.position = west
+        return math.dist(game.ui.minimap.position, pos[:2]) <= kw.get('threshold', 2.)
+
+    def near(_image):
+        found = rows()
+        away = math.dist(game.ui.minimap.position, pillar[:2])
+        return found if away > 2.8 or away < 1.6 else []
+
+    game.ui._mg_move_to = held
+    monkeypatch.setattr(OCR_MG_INTERACT, 'detect_and_ocr', near)
+    assert altar.altar(game.ui, game.spec) == DONE
+    assert game.finished and math.dist(game.ui.minimap.position, opened) < .1
+
+
 def test_10218_the_rings_that_leave_a_second_after_the_last_press_are_no_open_pillar(clock, monkeypatch):
     # 12-27 10:08:59: a reading of 1.2 s ended 1.4 s after the seventh press, on a picture .2 s old, and the solved
     # pillar was called open; the rings of the first one had left 1 s after its last press
