@@ -1106,6 +1106,8 @@ class KiboFarmMixin(WalkLimitMixin):
     kibo_no_stand = False
     # time.time() of the last look at the big map for special kibo markers (shiny hunt)
     _farm_special_at = 0.
+    # The look round of farm_kill_plain(), None after its first strike
+    _farm_round = None
     # The farm mode uses cards only: what is not proven ordinary is never attacked, whatever SpecialKibo.Unproven says.
     # The boss of the route has to be weakened before it can be caught, for it the setting decides
     farm_cards_only = False
@@ -2079,7 +2081,20 @@ class KiboFarmMixin(WalkLimitMixin):
         self.kibo_unread_at = time.time()
         if held != 'special':
             return 'unsure'
-        named = self.field_special_sure(self.field_special_named(*self._field_missed_special))
+        return self.farm_special_named(self.field_special_named(*self._field_missed_special))
+
+    def farm_special_named(self, named):
+        """
+        A special kibo beside the plain one of the hunt, by its plate: it is what the visit is about from here on
+
+        Args:
+            named (SpecialNamed):
+
+        Returns:
+            str: As farm_special_spot(), 'special' too if its name was not read again
+        """
+        from tasks.kibo.shiny import is_shiny_name
+        named = self.field_special_sure(named)
         if named is None:
             return 'special'
         # The lock on the plain one holds the view
@@ -2128,7 +2143,9 @@ class KiboFarmMixin(WalkLimitMixin):
         self.device.screenshot()
         if not self.farm_kill_allowed(names):
             return 'unsure'
-        # She was on the mount meanwhile, and what stands here may have walked
+        if seen := self.farm_kill_round():
+            return seen
+        # She was on the mount and looked round meanwhile, and what stands here may have walked
         self.device.screenshot()
         first = self.farm_plates_plain(names)
         if first is None or self.farm_special_near():
@@ -2191,10 +2208,32 @@ class KiboFarmMixin(WalkLimitMixin):
                     logger.warning('A plate was overlooked in the fight, attacks stop')
                     return held
                 if not self.is_picture_late():
+                    if self._farm_round is not None:
+                        self.look_round_struck(self._farm_round)
+                        self._farm_round = None
                     self.field_attack(taps=1)
                     attack.reset()
         finally:
             self.control_release()
+
+    def farm_kill_round(self):
+        """
+        The look behind her (tasks/combat/look_round.py), before the target is looked at: that is read anew after it
+
+        Returns:
+            str: '' to go on. Else what farm_kill_plain() returns: 'missed' or 'special' with a special kibo there, that
+                is what the visit is about then, 'unsure' if one may be there, something fights her, a turn did not
+                come or the view is not known to look to the front again. One that took too long (a slow computer) goes
+                on: what it did not see is only logged for now, and a card each time is not what the player chose
+        """
+        look = self._farm_round = self.look_round()
+        if look.sign is None:
+            return '' if look.back and look.end in ('', 'time') and not look.wary else 'unsure'
+        kind, named = look.sign
+        if kind == 'marker':
+            self.control_release()
+            return 'missed' if self.handle_special_marker() else 'special'
+        return self.farm_special_named(named)
 
     def farm_kill_allowed(self, names):
         """

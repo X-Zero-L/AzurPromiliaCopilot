@@ -210,6 +210,9 @@ LOCK_FACES = 2
 IDLE_SECONDS = 15
 IDLE_LOOKS = 5
 IDLE_QUIET_SECONDS = 25
+# Looks behind her in one visit before the first strike (tasks/combat/look_round.py). A second one, if the first does
+# not count any more by then, is for the day when it holds a strike back: as long as it is logged it only costs its 10 s
+LOOK_ROUNDS = 1
 # The same in all, whatever is seen, and the seconds after which it is left with fewer looks too. On 12-26 the 19
 # visits without a fight took 40 s each. After an attack it goes on for so many seconds more
 ALL_SECONDS = 25
@@ -468,6 +471,9 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
     _particle_carried = 0
     # What the last looks before a hit said (field_start_held), and how long they took
     _particle_held = None
+    # The last look round of this visit (LookRound), and how many there were
+    _particle_round = None
+    _particle_rounds = 0
     _particle_held_seconds = 0.
     # Species of the kibo of the camps on the last look that read one, those of them she struck at, the products named
     # by the lines so far and when they were looked at, and the camps around of which one fell to her
@@ -713,6 +719,7 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
         self._particle_sheet = self._particle_locked = self._particle_missed = None
         self._particle_since, self._particle_step, self._particle_own_read = 0., (0., 0), (0., 0)
         self._particle_clear = self._particle_blind = False
+        self._particle_round, self._particle_rounds = None, 0
         self._particle_aim = self._particle_unread = None
         self._particle_same = self._particle_star_walks = self._particle_faces = 0
         self._particle_side, self._particle_covered, self._particle_covers = False, None, ()
@@ -1287,6 +1294,8 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
             if self.field_start_held():
                 return
         self._particle_attacks += 1
+        if self._particle_attacks == 1:
+            self.look_round_struck(self._particle_round)
         self._particle_step = time.time(), self._particle_looks
         self._particle_hit_at = time.time()
         self._particle_carried += bool(self._particle_gate is not None and self._particle_gate.carried)
@@ -1512,7 +1521,62 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
         if self._particle_gate is not None and self._particle_covered is not None:
             self.particle_uncover()
             return False
+        if self.is_particle_round(plates):
+            self.particle_round()
+            # Everything in front is read anew after it
+            return False
+        if self._particle_rounds > LOOK_ROUNDS and self._particle_round.wary:
+            # The last look had it too: until the time of the camp is over
+            self._field_kibo_at = self._field_missed_at = time.time()
         return super().field_start(plates, locked)
+
+    def is_particle_round(self, plates):
+        """
+        Args:
+            plates (list[KiboPlate]): Those of this look that hold the fight back
+
+        Returns:
+            bool: If she is to look behind her now: a kibo of the camp is surely read, nothing holds her back, and the
+                last look round of this visit does not count any more, up to LOOK_ROUNDS of them. One more after
+                KIBO_QUIET if there may have been a special kibo
+        """
+        if (self._particle_gate is None or plates or not self._field_own or self._field_elite_place
+                or self._particle_attacks or time.time() - self._field_kibo_at < KIBO_QUIET):
+            return False
+        look = self._particle_round
+        wary = look is not None and look.wary
+        return (self._particle_rounds < LOOK_ROUNDS + wary
+                and (wary or look is None or not look.is_valid(self.minimap.position)))
+
+    def particle_round(self):
+        """
+        The look behind her before the first strike (tasks/combat/look_round.py). Its time is not that of the camp.
+
+        Raises:
+            ParticleSpecialStop: If it shows a sign of a special kibo
+        """
+        start = time.time()
+        self._particle_rounds += 1
+        # A lock-on holds the view
+        self.particle_let_go()
+        look = self._particle_round = self.look_round()
+        self.particle_moved()
+        if not self._field_turned:
+            # What fights now may be one that only a turn showed: not hit before every plate in front is read
+            self._field_turned = self._particle_side = True
+        if look.sign is not None:
+            kind, named = look.sign
+            if kind == 'name':
+                raise ParticleSpecialStop(('name', named.name), named)
+            x, z = self.minimap.position or (0., 0.)
+            raise ParticleSpecialStop(('marker', x, z, time.time()))
+        if look.wary:
+            logger.info('Camp: there may be a special kibo behind her or near, no strike')
+            self._field_kibo_at = self._field_missed_at = time.time()
+        took = time.time() - start
+        since, looks = self._particle_step
+        self._particle_since += took if self._particle_since else 0.
+        self._particle_step = since + took if since else 0., looks
 
     def particle_uncover(self):
         """

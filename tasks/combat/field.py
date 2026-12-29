@@ -22,6 +22,7 @@ from tasks.combat.boss_name import BossNames
 from tasks.combat.controller import CombatController
 from tasks.combat.elite_hold import OUT_SPARE, EliteHold, elite_field
 from tasks.combat.enemy import enemy_bars
+from tasks.combat.look_round import LookRoundMixin
 from tasks.combat.pauses import FightPauses
 from tasks.combat.state import JOYSTICK_RADIUS, WALK_SPIRAL, CombatState
 from tasks.combat.team import SIDE_PORTRAITS, CombatTeam
@@ -1688,7 +1689,7 @@ class SpecialNamed:
     shown: float | None = None
 
 
-class FieldWorldGuard:
+class FieldWorldGuard(LookRoundMixin):
     """
     Mixin of the open-world tasks that fight (FieldCombat with World, before FieldCombat in the bases): a special kibo
     the census of the big map saw near the minimap position counts as near, nothing is pressed there.
