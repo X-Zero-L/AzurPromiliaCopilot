@@ -68,6 +68,9 @@ class Hud:
     def is_target_locked(self):
         return False
 
+    def is_aim_over(self):
+        return False
+
     def handle_get_pet(self):
         return False
 

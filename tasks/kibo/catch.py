@@ -240,6 +240,15 @@ AIM_X_SECONDS = 1.5
 # The last picture with the finger on the red X, to learn how the X looks under it, and how many are kept
 AIM_X_FOLDER = 'aim_x'
 AIM_X_KEEP = 40
+# The small X that closes star-link mode is bright red while nothing is aimed and dark while the finger aims, it fades
+# within 0.6 s. Red minus green of its strokes against the disc around them: 81 to 142 on 36 pictures without an aim, 26
+# at most on 113 with one (JP 12-29 and production 12-26 to 12-28), and 32 at most on 53,700 places of scenery, 946 of
+# them as red as the X
+AIM_EXIT = (1179, 375)
+AIM_EXIT_REACH = 15
+AIM_ON_RED = 35
+AIM_OFF_RED = 50
+AIM_OFF_LOOKS = 2
 # The crosshair is on the body of a kibo when the body point under its plate is this close, px
 AIM_ON = 10
 # A plate farther than this from where the last one was is another kibo, px
@@ -605,10 +614,27 @@ def _is_strongest_first(card):
 _FAMILY_SLOT_CAP = {'white': 1, 'green': 2, 'blue': 2, 'purple': 2, 'gold': 2}
 
 
+def exit_red(image):
+    """
+    Args:
+        image: Screenshot, RGB
+
+    Returns:
+        float: How much redder the strokes of the small X that closes star-link mode are than the disc around them
+    """
+    (x, y), reach = AIM_EXIT, AIM_EXIT_REACH
+    area = image[y - reach:y + reach + 1, x - reach:x + reach + 1].astype(np.int16)
+    dy, dx = np.abs(np.mgrid[-reach:reach + 1, -reach:reach + 1])
+    off, radius = np.abs(dx - dy), np.hypot(dx, dy)
+    red = area[..., 0] - area[..., 1]
+    strokes, disc = red[(off <= 1) & (radius <= 10)], red[(off >= 6) & (radius <= 14)]
+    return float(np.percentile(strokes, 25) - np.percentile(disc, 75))
+
+
 class AimStopped(Exception):
     """
     The aim ends without a throw. `hud`, what the last frame shows: 'world' if star-link mode is closed (she was hit),
-    'starlink' if the finger was down too long, '' if neither is recognised
+    'starlink' if the finger was down too long, 'over' if the game ended the aim, '' if neither is recognised
     """
 
     def __init__(self, reason, hud):
@@ -677,6 +703,10 @@ class KiboCatchUI(UI):
     # Since when the finger is down without a change of the rate, and if the rate showed
     _aim_down_timer = None
     _aim_locked = False
+    # If a picture showed the aim since the finger went down, and pictures in a row after that without it
+    _aim_shown = False
+    _aim_off = 0
+    _aim_off_frame = None
     # If the view did not come down after a catch(): what is looked for next is not in it. Reset by who asks
     kibo_view_lost = False
     # If this aim throws at the first lock it sees, see starlink_aim()
@@ -1546,6 +1576,7 @@ class KiboCatchUI(UI):
             return None
         self._aim_down_timer = Timer(AIM_DOWN_SECONDS).start()
         self._aim_locked = False
+        self._aim_shown, self._aim_off = False, 0
         self.aim_frame('open')
         try:
             self.aim_screenshot()
@@ -1646,19 +1677,39 @@ class KiboCatchUI(UI):
         ]
         return sum(map(bool, files))
 
+    def is_aim_over(self):
+        """
+        Asked on every picture while the finger is down, the same one twice counts once.
+
+        Returns:
+            bool: If star-link mode is open and the game aims no more, though it did since the finger went down: two of
+                20 aims on JP 12-29, why is not known. The view still turns with the finger and a rate shows, so a
+                lock there says nothing about a throw
+        """
+        frame = getattr(self.device, 'frame_time', None)
+        if not frame or frame != self._aim_off_frame:
+            self._aim_off_frame = frame
+            red = exit_red(self.device.image)
+            if red < AIM_ON_RED:
+                self._aim_shown = True
+            self._aim_off = self._aim_off + 1 if self._aim_shown and red >= AIM_OFF_RED else 0
+        return self._aim_off >= AIM_OFF_LOOKS
+
     def aim_check(self):
         """
         For every frame while the finger is down.
 
         Raises:
-            AimStopped: If star-link mode is gone, or the finger was down for AIM_DOWN_SECONDS without a change of
-                the rate
+            AimStopped: If star-link mode is gone, the game ended the aim, or the finger was down for AIM_DOWN_SECONDS
+                without a change of the rate
         """
         hud = self.aim_hud()
         if hud == 'world':
             raise AimStopped('star-link mode is closed', hud=hud)
         if not hud:
             raise AimStopped('neither star-link mode nor the world HUD shows', hud=hud)
+        if self.is_aim_over():
+            raise AimStopped('the game ended the aim, the finger is still down', hud='over')
         timer = self._aim_down_timer
         if timer is None:
             return
@@ -1703,7 +1754,7 @@ class KiboCatchUI(UI):
             self.aim_knocked = True
             hold.release()
         elif stopped.hud == 'starlink':
-            self.aim_cancel(hold)
+            self.aim_cancel(hold, last=last)
         elif isinstance(stopped.__cause__, GameNotRunningError):
             # No picture to look at. It may still be open with a kibo locked
             self.aim_x(hold, look=False)
@@ -1804,8 +1855,8 @@ class KiboCatchUI(UI):
         no lock left. Without one for AIM_X_SECONDS it goes up there all the same, unless a kibo is still locked: then
         in place where none is, that lost the fewest cards. The view is far up and round after the X, catch() levels it.
 
-        That picture does not tell yet if the X itself noticed the finger: nobody has seen it with a finger on it, so
-        the last one of each cancel is kept in log/aim_x.
+        That picture does not tell if the X itself noticed the finger: it looks the same with a finger on it (JP
+        12-29). The last one of each cancel is kept in log/aim_x.
 
         Args:
             hold (AimHold): `offset` is where the finger went up afterwards
@@ -1817,14 +1868,20 @@ class KiboCatchUI(UI):
         """
         self._aim_down_timer = None
         before = self.device.image if look else None
+        # A rate fades out and in again: with one before, a single picture without it says little
+        wanted, free = 2 if look and self.is_target_locked() else 1, 0
         hold.move_x()
         since = time.time()
-        proof, image, stay = 'no picture', None, False
+        proof, image, stay, over = 'no picture', None, False, False
         try:
             limit = Timer(AIM_X_SECONDS).start()
             while look:
                 self.device.screenshot()
                 image = self.device.image
+                if proof != 'turned':
+                    free = 0
+                # Whatever it says, she waits for the picture: if it is wrong, the lift may still throw
+                over = self.is_aim_over()
                 if self.is_picture_late():
                     proof = 'late'
                 elif self.is_in_main():
@@ -1837,9 +1894,12 @@ class KiboCatchUI(UI):
                     proof = 'not turned'
                 else:
                     proof = 'turned'
-                    break
+                    free += 1
+                    if free >= wanted:
+                        break
                 if limit.reached():
-                    stay = proof == 'locked' and not last
+                    # A rate shows without an aim too, and is there wherever she looks
+                    stay = proof == 'locked' and not last and not over
                     break
         finally:
             # Up after an error too
@@ -1854,8 +1914,9 @@ class KiboCatchUI(UI):
             logger.info('Star-link mode closed with the finger on the red X')
         else:
             self.aim_cancelled_x = True
-            self.aim_let_go = 'red X' if proof == 'turned' else 'red X unproven'
-            logger.info(f'Star-link aim cancelled on the red X, {proof} after {took:.0f} ms')
+            self.aim_let_go = 'no aim' if over else 'red X' if proof == 'turned' else 'red X unproven'
+            logger.info(f'Star-link aim cancelled on the red X, {proof} after {took:.0f} ms'
+                        f'{", the game had ended it before" if over else ""}')
         if image is not None:
             # Not before the finger is off the button
             save_frame(image, AIM_X_FOLDER, f'{proof.replace(" ", "_")}_{took:.0f}ms', keep=AIM_X_KEEP, quick=True)
@@ -2437,6 +2498,8 @@ class KiboCatchUI(UI):
         if thrown:
             logger.info(f'Star-link throw ({self.aim_how}) at {hold.offset[0]:+d},{hold.offset[1]:+d}, '
                         f'rate {self.aim_rate}%')
+            if self._aim_off or not self._aim_shown:
+                logger.info('The last picture before it did not show the aim')
         return thrown
 
     def aim_rate_read(self, looks=RATE_LOOKS):

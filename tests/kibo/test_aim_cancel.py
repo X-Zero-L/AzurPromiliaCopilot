@@ -4,6 +4,7 @@ move there without a look, 164 cards before and 163 for good. The pictures were 
 """
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from module.exception import GameNotRunningError
@@ -16,6 +17,12 @@ X, UP = ('m', *AIM_CANCEL_X), ('u',)
 BLUE, RAY = 1000083, KiboSpecies.find('星鳐')
 
 
+def aimed(image):
+    image = image.copy()
+    image[350:400, 1155:1205] //= 4
+    return image
+
+
 @pytest.fixture(scope='module')
 def lock():
     return frame('starlink_never_caught')
@@ -23,8 +30,8 @@ def lock():
 
 @pytest.fixture(scope='module')
 def far():
-    """Another view of star-link mode with nothing locked"""
-    return frame('starlink_day')
+    """Another view of star-link mode with nothing locked, the small X dark as in an aim"""
+    return aimed(frame('starlink_day'))
 
 
 @pytest.fixture(scope='module')
@@ -62,7 +69,7 @@ class TestOnTheX:
         main.device.frames = [far]
         main.aim_x(hold)
         log = main.device.log
-        assert log[-3:] == [X, 'frame', UP] and log.count('frame') == 1
+        assert log[-4:] == [X, 'frame', 'frame', UP] and log.count('frame') == 2
         assert main.aim_cancelled_x and main.aim_let_go == 'red X'
         assert len(kept) == 1 and kept[0][0] == 'aim_x' and kept[0][1].startswith('turned')
 
@@ -73,7 +80,14 @@ class TestOnTheX:
     def test_waits_while_the_game_is_behind(self, lock, far):
         # The lock stands on the pictures still: the lift would come where the kibo is
         main, hold = hold_at([lock])
-        main.device.frames = [lock, lock, lock, far]
+        main.device.frames = [lock, lock, lock, far, far]
+        main.aim_x(hold)
+        assert main.device.log[-7:] == [X, *['frame'] * 5, UP] and main.aim_let_go == 'red X'
+
+    def test_a_lock_that_fades_needs_two(self, lock, far):
+        # Locked before the drag, and again after one picture without it
+        main, hold = hold_at([lock])
+        main.device.frames = [far, lock, far, far]
         main.aim_x(hold)
         assert main.device.log[-6:] == [X, *['frame'] * 4, UP] and main.aim_let_go == 'red X'
 
@@ -91,7 +105,7 @@ class TestOnTheX:
         main, hold = hold_at([lock], late=2)
         main.device.frames = [far]
         main.aim_x(hold)
-        assert main.device.log[-5:] == [X, *['frame'] * 3, UP]
+        assert main.device.log[-6:] == [X, *['frame'] * 4, UP]
 
     def test_not_down_for_ever(self, far, monkeypatch, kept):
         monkeypatch.setattr(catch, 'AIM_X_SECONDS', 0)
@@ -174,7 +188,7 @@ class TestInPlace:
         main, hold = hold_at([lock])
         main.device.frames = [lock] * 4 + [far]
         main.aim_cancel(hold)
-        assert main.device.log[-3:] == [X, 'frame', UP] and main.aim_let_go == 'red X'
+        assert main.device.log[-4:] == [X, 'frame', 'frame', UP] and main.aim_let_go == 'red X'
 
 
 class TestCount:
@@ -223,3 +237,79 @@ class TestCount:
         # Star-link mode closed before the finger was down
         self.let_go(ui, '', 164)
         assert not self.look(ui, 14., 164)
+
+
+class TestAimOver:
+    """JP 12-29 11:42 and 11:52: the finger down, a rate on the screen, and the game aimed no more"""
+
+    def test_told_by_the_small_x(self, lock, far):
+        main, _ = hold_at([lock])
+        assert main._aim_shown
+        for image, over in ((frame('starlink_night'), False), (frame('starlink_night'), True), (lock, False),
+                            (frame('starlink_night'), False), (far, False)):
+            main.device.image = image
+            assert main.is_aim_over() is over
+
+    def test_not_before_the_aim_began(self):
+        # The small X takes half a second to fade
+        main = player(KiboCatchUI, [frame('starlink_night')])
+        for _ in range(5):
+            assert not main.is_aim_over()
+
+    def test_scenery_is_no_x(self, lock, far):
+        # Orange leaves under the dark X
+        main, _ = hold_at([lock])
+        leaves = far.copy()
+        leaves[300:450, 1100:1279] = np.random.default_rng(1).normal((200, 95, 40), 25, (150, 179, 3)).clip(0, 255)
+        main.device.image = leaves
+        for _ in range(4):
+            assert not main.is_aim_over()
+
+    def test_one_picture_counts_once(self, lock):
+        main, _ = hold_at([lock])
+        main.device.image = frame('starlink_night')
+        main.device.frame_time = 7.
+        for _ in range(3):
+            assert not main.is_aim_over()
+        main.device.frame_time = 8.
+        assert main.is_aim_over()
+
+    def test_ends_the_aim_on_the_x(self, lock):
+        main, hold = hold_at([lock])
+        main.device.frames = [frame('starlink_night')]
+        with pytest.raises(AimStopped) as e:
+            for _ in range(3):
+                main.aim_screenshot()
+        assert e.value.hud == 'over'
+        main.device.frames = [frame('starlink_day')]
+        main.aim_stop(hold, e.value)
+        assert main.device.log[-3:] == [X, 'frame', UP] and main.aim_let_go == 'no aim'
+
+    def test_waits_all_the_same(self, lock, far):
+        # Wrong, the game still aims: the finger stays down until the view turned and nothing is locked
+        main, hold = hold_at([lock])
+        main._aim_off = catch.AIM_OFF_LOOKS
+        main.device.image = red = lock.copy()
+        red[350:400, 1155:1205] = frame('starlink_night')[350:400, 1155:1205]
+        main.device.frames = [red, red, far, far]
+        main.aim_stop(hold, AimStopped('over', hud='over'))
+        assert main.device.log[-6:] == [X, *['frame'] * 4, UP] and main.aim_let_go == 'red X'
+
+    def test_no_second_round_without_an_aim(self, lock, monkeypatch):
+        # The rate is there wherever she looks
+        monkeypatch.setattr(catch, 'AIM_X_SECONDS', 0)
+        main, hold = hold_at([lock])
+        main._aim_off = catch.AIM_OFF_LOOKS
+        red = lock.copy()
+        red[350:400, 1155:1205] = frame('starlink_night')[350:400, 1155:1205]
+        main.device.image, main.device.frames = red, [red]
+        main.aim_x(hold)
+        assert main.device.touches.count(X) == 1 and main.device.log[-1] == UP and main.aim_let_go == 'no aim'
+
+    def test_stop_keeps_its_last(self, lock, monkeypatch):
+        main, hold = hold_at([lock])
+        seen = []
+        monkeypatch.setattr(main, 'aim_cancel', lambda hold, last=False: seen.append(last))
+        for last in (True, False):
+            main.aim_stop(hold, AimStopped('too long', hud='starlink'), last=last)
+        assert seen == [True, False]
