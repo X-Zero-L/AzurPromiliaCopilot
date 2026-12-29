@@ -521,7 +521,7 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
             if all(math.dist(plate.icon, other.icon) > KIBO_PLATE_PERSIST_PX for other in before):
                 logger.info(f'{plate} was not there a moment ago, another look before the first hit')
                 return 'new plate'
-            if plate_word(self.device.image, plate):
+            if self.field_word(plate):
                 logger.info(f'Something is written above {plate}, another look before the first hit')
                 return 'word'
         if self.field_special_now():
@@ -560,6 +560,16 @@ class FieldCombat(CombatState, CombatTeam, CombatController):
         if held == 'special':
             self._field_special_at = self._field_kibo_at
         return held
+
+    def field_word(self, plate):
+        """
+        Args:
+            plate (KiboPlate): On the picture right before a hit
+
+        Returns:
+            str: plate_word(), '' if surely nothing is written above it
+        """
+        return plate_word(self.device.image, plate)
 
     def is_field_start_seen(self, plates):
         """

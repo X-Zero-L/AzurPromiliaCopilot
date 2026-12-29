@@ -313,6 +313,8 @@ class UnsurePlate:
     size: float = 0.
     # If something was above it that may be the word SPECIAL
     word: bool = False
+    # If one look showed the colours of that word there: a read with the word taken back (CampGate) tells nothing of it
+    coloured: bool = False
     reads: int = 0
     read_at: float = 0.
     # If it was once so far up that it may have left through the top
@@ -1229,6 +1231,13 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
             return True
         return False
 
+    def field_word(self, plate):
+        gate, word = self._particle_gate, super().field_word(plate)
+        if word == 'word' and gate is not None \
+                and gate.is_word_empty(self.device.image, plate, self.field_plates_shown()):
+            return ''
+        return word
+
     def is_field_start_seen(self, plates):
         return self._particle_gate is not None and self._particle_gate.is_proven(self.device.image, plates)
 
@@ -1273,12 +1282,16 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
                 self._particle_unsure = tuple(other for other in self._particle_unsure if not other.is_at((x, y))) + (
                     UnsurePlate(x, y, sum(abs(other.icon[0] - x) <= CROWD_PX for other in seen), now,
                                 self.particle_shown_at(), plate_scale(image, plate),
-                                word=gate.reading(image, plate)[2] == 'word', high=y <= HIGH_PX),)
+                                word=gate.reading(image, plate)[2] == 'word', high=y <= HIGH_PX,
+                                coloured=gate.is_word_coloured(image, plate)),)
         gone = self.particle_plate_gone(seen)
         if doubt:
             return 'a plate not read'
         if gone:
             return 'a plate is gone'
+        if gate.is_empty_early(image, seen):
+            # Nothing of the word there, on too few looks: she looks on, the wait does not begin
+            return 'the word not surely away'
         return '' if seen and gate.own else 'its own not locked on'
 
     def field_attack(self, taps=3):
@@ -1469,19 +1482,22 @@ class ParticleFarm(ParticleLock, BossCountMixin, FieldWorldGuard, FieldCombat, W
         shown = self.particle_shown_at()
         waited = [plate for plate in self._particle_unsure if now - plate.at <= KIBO_QUIET]
         sizes = {plate.icon: plate_scale(image, plate) for plate in seen if waited or plate.icon in doubt}
+        sure = [icon for icon in read if not gate.is_word_taken(image, icon)]
         left = [plate for plate in waited if not any(plate.is_at(icon) for icon in doubt)
-                and not (seen and self.is_particle_read(plate, read, doubt, sizes))]
+                and not (seen and self.is_particle_read(plate, sure if plate.coloured else read, doubt, sizes))]
         if not doubt and not gate.doubt and len(read) >= gate.tracks.most:
             # As many as ever since she stands here, all of them read: one look is enough soon after it
             left = [plate for plate in left if plate.word or plate.high or shown - plate.shown > SOON_SECONDS
                     or not plate.is_near([icon for icon in read if plate.is_like(sizes[icon])])]
         words = [plate.icon for plate in seen if gate.reading(image, plate)[2] == 'word']
+        coloured = [plate.icon for plate in seen if gate.is_word_coloured(image, plate)]
         for x, y in doubt:
             before = [plate for plate in waited if plate.is_at((x, y))]
             if unsure or before:
                 plate = UnsurePlate(x, y, 0, now if unsure else max(plate.at for plate in before), shown, sizes[x, y])
                 plate.crowd = max([len(plate.crowd_of(read + doubt)), *(other.crowd for other in before)])
                 plate.word = (x, y) in words or any(other.word for other in before)
+                plate.coloured = (x, y) in coloured or any(other.coloured for other in before)
                 plate.high = y <= HIGH_PX or any(other.high for other in before)
                 left.append(plate)
         self._particle_doubted = tuple(plate for plate in left if plate.at == now)
