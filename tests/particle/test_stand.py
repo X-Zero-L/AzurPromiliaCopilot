@@ -49,6 +49,14 @@ def test_what_may_be_a_word_on_a_plate_that_was_plain(read, before, now, flicker
     assert not ui.species(image, plate)
 
 
+def test_after_such_a_look_it_has_to_be_read_again(read):
+    plain = PLAIN + [OWN] * 3
+    # A leaf before a plate that was read stands for nothing, but not after a look that may have shown the word
+    for before, species in ((plain, 500156), (plain + [WORD], 0), (plain + [WORD, OWN], 500156)):
+        ui, image, plate = read(*before, UNREAD)
+        assert ui.species(image, plate) == species and not ui.is_flicker(image, plate)
+
+
 def test_no_plate_is_plain_after_a_walk(read):
     ui, image, plate = read(*PLAIN, OWN, OWN)
     ui.tracks.moved()

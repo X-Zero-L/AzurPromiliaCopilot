@@ -69,12 +69,13 @@ class CampGate(PlateGate):
                 track.proven |= shown - track.first >= WORD_SECONDS
                 track.read_clear(shown)
             elif why in FLICKERS and track.clear and not self.doubt:
+                track.flicker = True
                 self.flickers += plate.icon,
                 logger.info(f'{self.label}: {track.name} at {plate.icon} may have something written on it ({why}), '
                             f'{track.clears} looks before it was plain: no hit on this look')
             elif why == 'word':
                 track.proven, track.first = False, shown
-            elif track.proven and why in HIDDEN and not self.doubt:
+            elif track.proven and not track.flicker and why in HIDDEN and not self.doubt:
                 self.carried += 1
                 logger.info(f'{self.label}: {track.name} at {plate.icon} is not read ({why}), it was a look before')
         if self.doubt:
@@ -88,7 +89,7 @@ class CampGate(PlateGate):
     def reading(self, image, plate):
         read = super().reading(image, plate)
         track = self._track(image, plate)
-        if read[2] in HIDDEN and track is not None and track.proven:
+        if read[2] in HIDDEN and track is not None and track.proven and not track.flicker:
             return track.species, track.name, ''
         return read
 

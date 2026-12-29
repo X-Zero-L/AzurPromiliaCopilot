@@ -42,6 +42,8 @@ class PlateTrack:
     # it is `clear`: nothing is written above it, whatever a later look takes for something
     clears: int = 0
     clear_at: float = 0.
+    # If the last look that could tell showed something above it. Until it is read again nothing stands for it
+    flicker: bool = False
 
     @property
     def clear(self):
@@ -49,6 +51,7 @@ class PlateTrack:
 
     def read_clear(self, shown):
         """A look surely read it as an ordinary kibo, with the picture of that time"""
+        self.flicker = False
         if self.proven and shown - self.clear_at >= CLEAR_APART:
             self.clears, self.clear_at = self.clears + 1, shown
 
