@@ -69,6 +69,24 @@ class TestNumber:
         finally:
             set_game_lang('cn')
 
+    @image('kibo/jp_lock_rows.webp')
+    def test_no_number_in_japanese(self, main: KiboCatchUI):
+        # The two rows alone stand 13 px higher than below a number
+        set_game_lang('jp')
+        try:
+            assert main.is_target_aimed() and main.starlink_progress() is None
+        finally:
+            set_game_lang('cn')
+
+    @image('kibo/jp_lock_5of5_lifted.webp')
+    def test_three_rows_in_japanese(self, main: KiboCatchUI):
+        # Live 12-28 14:33: a lock at 77.3 % that was none, SPECIAL touches the number and the rows were not known there
+        set_game_lang('jp')
+        try:
+            assert main.is_target_aimed() and is_numbered(main.device.image) and main.starlink_progress() == 5
+        finally:
+            set_game_lang('cn')
+
     @image('kibo/starlink_locked_held.webp')
     def test_never_caught(self, main: KiboCatchUI):
         assert main.is_target_aimed() and main.starlink_progress() is None
