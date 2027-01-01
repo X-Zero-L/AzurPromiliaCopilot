@@ -20,7 +20,6 @@ abyss/combat/ABYSS_RESULT_BACK 返回
 abyss/combat/ABYSS_RESULT_NEXT 下一关
 base/popup/PREMIUM_FURNITURE_CHECK 星愿家私
 base/popup/TRADE_ERROR_CHECK 交易站操作错误
-battle_pass/SEASON_START 开启本期游记
 battle_pass/SOUL_CONFIRM 确认领取
 explore/MG_BOWLING_LEAVE 放弃挑战
 explore/MG_BOWLING_LEAVE_CHECK 重新挑战

@@ -120,14 +120,14 @@ MENU_GOTO_TEAM = Asset(
         ),
     )
 )
-# Battle pass season cover, shown on the first visit of a season: the button 开启本期游记
+# Battle pass season cover, shown on the first visit of a season: the left end of the button 开启本期游记 (no text)
 SEASON_START = Asset(
     path=_path_, name='SEASON_START',
     button=(960, 570, 1150, 615),
     match=Template.match_template_luma,
     template=lambda: (
         Template(
-            area=(996, 578, 1118, 602), color=(135, 162, 190)
+            area=(850, 566, 970, 620), color=(137, 161, 187)
             # source='~R2_pass_ready.webp'
         ),
     )
