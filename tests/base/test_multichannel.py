@@ -212,3 +212,28 @@ def test_subscription_letter_is_closed():
     clicked.clear()
     assert login.handle_channel_sdk_login(rows=[_ocr_row('附加服务', (520, 140, 760, 180))]) is False
     assert not clicked
+
+
+@pytest.mark.parametrize('title, close, wait', [
+    ('アズールプロミリア没有响应', '关闭应用', '等待'),
+    ('アズールプロミリアは応答していません', 'アプリを閉じる', '待機'),
+    ("アズールプロミリア isn't responding", 'Close app', 'Wait'),
+])
+def test_game_not_responding(title, close, wait):
+    # JP 01-01: the start label behind the dialog was tapped 12 times
+    clicked = []
+    login = Login.__new__(Login)
+    login.device = SimpleNamespace(click=clicked.append)
+    rows = [
+        _ocr_row('36345832.36345832.36345832.36345832', (200, 75, 420, 90)),
+        _ocr_row(title, (440, 290, 840, 325)),
+        _ocr_row(close, (470, 360, 560, 385)),
+        _ocr_row(wait, (470, 410, 520, 435)),
+        _ocr_row('旅を始める', (560, 560, 720, 600)),
+    ]
+    assert login.handle_channel_sdk_login(rows=rows) is True
+    assert [button.area for button in clicked] == [(470, 410, 520, 435)]
+    # the button not read: no tap on the label behind it
+    clicked.clear()
+    assert login.handle_channel_sdk_login(rows=rows[:3] + rows[4:]) is False
+    assert not clicked

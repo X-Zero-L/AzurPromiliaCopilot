@@ -57,6 +57,10 @@ UPDATE_SECOND_BUTTON = (640, 475, 760, 483)
 
 # The start label of the title page, CN then JP
 TITLE_START_WORDS = ('开始旅程', '旅を始める')
+# Android's own dialog over a busy game, 「…没有响应」 with 关闭应用 / 等待 (JP 01-01: 12 taps on the start label behind
+# it, then a restart into the same dialog). In the language of the device, the spaces are taken out
+NOT_RESPONDING_WORDS = ('没有响应', '无响应', '沒有回應', '応答していません', "isn'tresponding", 'isn’tresponding')
+NOT_RESPONDING_WAIT = ('等待', '待機', 'Wait', 'WAIT')
 SDK_FORBIDDEN_WORDS = ('秘虹晶', '购买', '支付', '充值', '金额', '抽取', '放生', '解散', '注销')
 SDK_REALNAME_WORDS = ('实名认证', '身份证号', '真实姓名')
 # The 飞信订约 (monthly card) 附加服务 letter shown once to subscribers after login: no close text or button,
@@ -259,6 +263,15 @@ class Login(UI):
             return False
         if any(rn in joined for rn in SDK_REALNAME_WORDS):
             raise NeedPlayerError('real_name', 'Channel SDK requested real-name verification')
+
+        # Nothing behind the dialog of a game that does not answer takes a tap. 等待 alone, never 关闭应用
+        if any(word in joined for word in NOT_RESPONDING_WORDS):
+            for r, txt in zip(rows, texts):
+                if txt in NOT_RESPONDING_WAIT:
+                    logger.warning('Android says the game does not respond, wait for it')
+                    self.device.click(ClickButton(r.button.area, name='NOT_RESPONDING_WAIT'))
+                    return True
+            return False
 
         # 1. User Agreement & Privacy Policy modal (authorized by project rules)
         if ('协议' in joined and ('隐私' in joined or '重新阅读' in joined)) or '隐私政策' in joined:
