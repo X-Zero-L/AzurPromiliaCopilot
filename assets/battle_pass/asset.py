@@ -187,33 +187,25 @@ SOUL_GET = Asset(
         ),
     )
 )
-# Battle pass: bottom tab 奖励 selected (white text on the blue pill); click to select it
+# Battle pass: bottom tab 奖励 selected (gold star on the blue pill, no text: its font differs); click to select it
 TAB_REWARD_ON = Asset(
     path=_path_, name='TAB_REWARD_ON',
     button=(440, 676, 590, 712),
     template=lambda: (
         Template(
-            area=(500, 683, 537, 703), color=(158, 181, 205)
+            area=(461, 677, 491, 707), color=(133, 158, 181)
             # source='~menu_battle_pass.webp'
-        ),
-        Template(
-            lang='jp', area=(494, 676, 543, 708), color=(136, 164, 192)
-            # source='~page_battle_pass.webp'
         ),
     )
 )
-# Battle pass: bottom tab 任务 selected (white text on the blue pill); click to select it
+# Battle pass: bottom tab 任务 selected (gold list icon on the blue pill, no text: its font differs); click to select it
 TAB_TASK_ON = Asset(
     path=_path_, name='TAB_TASK_ON',
     button=(720, 676, 870, 712),
     template=lambda: (
         Template(
-            area=(776, 683, 813, 703), color=(149, 174, 200)
+            area=(720, 678, 747, 707), color=(120, 149, 178)
             # source='~R2_pass_open.webp'
-        ),
-        Template(
-            lang='jp', area=(752, 678, 833, 705), color=(121, 151, 183)
-            # source='~059_bp_quest.webp'
         ),
     )
 )

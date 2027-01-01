@@ -6,18 +6,14 @@ from alasio.assets.template import Asset, Template
 
 _path_ = 'assets/home/hub'
 
-# Receipt 收获物品 after collecting, the title
+# Receipt 收获物品 after collecting, the ornament left of the medal (no text: its font differs)
 HARVEST_CHECK = Asset(
     path=_path_, name='HARVEST_CHECK',
     similarity=0.78,
     template=lambda: (
         Template(
-            area=(592, 191, 690, 214), color=(213, 205, 192)
+            area=(396, 98, 545, 142), color=(121, 108, 94)
             # source='~home_collect_1.webp'
-        ),
-        Template(
-            lang='jp', area=(568, 189, 731, 217), color=(225, 218, 206)
-            # source='~058_now7.webp'
         ),
     )
 )
@@ -174,12 +170,8 @@ UPGRADE_CHECK = Asset(
     button=(1100, 620, 1160, 670),
     template=lambda: (
         Template(
-            area=(574, 256, 706, 275), color=(217, 206, 192)
+            area=(296, 204, 352, 254), color=(161, 149, 122)
             # source='~home_upgrade.webp'
-        ),
-        Template(
-            lang='jp', area=(552, 252, 730, 278), color=(228, 219, 208)
-            # source='~jp_home_upgrade.webp'
         ),
     )
 )
