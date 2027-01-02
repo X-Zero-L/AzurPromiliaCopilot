@@ -499,7 +499,9 @@ class Dungeon(EventStageRun, MainQuest, CombatDifficulty, CombatTeam, StaminaPot
         logger.hr(f'Dungeon weekly {stage.cn}', level=1)
         logger.info(f'{stage.cn}: {need} runs of the week left')
         cost = max(stage.stage(d).stamina for d in stage.difficulties)
-        self.potion_run(need=cost + reserve)
+        # No potion for a day that has no fight left
+        if self.dungeon_tiers.fights_left('dungeon'):
+            self.potion_run(need=cost + reserve)
         wanted, claimed = stage, 0
         while self.dungeon_tiers.fights_left('dungeon'):
             if turn_stopped(self.config):

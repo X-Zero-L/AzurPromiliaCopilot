@@ -215,6 +215,19 @@ class TestWeeklyRun:
         assert stub.dungeon_weekly_run(stage, 0, 0) == (0, True)
         assert stub.runs == [] and stub.stamina == 99
 
+    def test_no_potion_for_a_day_without_a_fight_left(self, stub, monkeypatch):
+        """The day is closed after a chest whose price was not read: a potion would be used for nothing"""
+        potions = []
+        stub.potion_run = lambda need: potions.append(need) or 0
+        left = True
+        monkeypatch.setattr(type(stub.dungeon_tiers), 'fights_left', lambda self, group: left)
+        stub.stamina = 0
+        Dungeon.dungeon_weekly_run(stub, DailyDungeon.find(WEAPON), 1, 0)
+        assert len(potions) == 1
+        left = False
+        Dungeon.dungeon_weekly_run(stub, DailyDungeon.find(WEAPON), 1, 0)
+        assert len(potions) == 1
+
     def test_main_quest_off(self, stub):
         stub.config.Dungeon.WeeklyMainQuest = 'none'
         stub.stamina = 6
