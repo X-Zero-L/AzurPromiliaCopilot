@@ -9,7 +9,7 @@ from alasio.base.timer import Timer
 from alasio.logger import logger
 
 from assets.base.page.asset import LOADING_WORLD, MENU_BACK
-from assets.base.popup.asset import GET_REWARD
+from assets.base.popup.asset import GET_REWARD, POPUP_CONFIRM
 from assets.kibo.catch.asset import GET_PET_CHECK, GET_PET_CLOSE
 from assets.training.asset import TRAINING_CHECK
 
@@ -28,11 +28,11 @@ from module.base.lang import game_lang
 from module.base.words import has_any_word, has_word
 from module.device.control import insert_swipe
 from module.ocr.keyword import normalize
-from module.ocr.ocr import Ocr
+from module.ocr.ocr import DigitCounter, Ocr
 from tasks.base.guide import read_guide
 from tasks.base.page import page_duel_center, page_training
 from tasks.base.popup import DUEL_MAP_BLANK
-from tasks.base.rescue import read_dialog
+from tasks.base.rescue import LEAVE_UNSAVED, read_dialog
 from tasks.kibo.box_record import RAISED_LEVEL, BoxRecord, marks_drop
 from tasks.kibo.keywords import KiboSpecies
 from tasks.kibo.name_votes import read_name
@@ -47,6 +47,10 @@ BOX_COLUMNS = (80, 177, 273, 370)
 BOX_ROW_TOP = 118
 BOX_ROW_PITCH = 129
 BOX_ROWS = 4
+# The points of the line-up and their limit, "13/30" under its cards: 保存修改 refuses a line-up above it
+OCR_DUEL_POINTS = DigitCounter((1180, 594, 1238, 621), name='OCR_DUEL_POINTS')
+# What a kibo costs of them, the digit in the white diamond at the upper left of its card
+OCR_BOX_POINTS = Ocr((28, 95, 425, 610), name='OCR_BOX_POINTS')
 
 # What the editor asks on the way out with a change in it: 是否保存和应用当前设置？ / 現在の設定を保存して適用しますか？
 DECK_QUESTION = ('保存和应用', '保存して適用')
@@ -74,6 +78,15 @@ def box_cell(x, y):
 
 def box_card_centre(column, row):
     return BOX_COLUMNS[column], BOX_ROW_TOP + 42 + BOX_ROW_PITCH * row
+
+
+def box_points_area(column, row):
+    """
+    Returns:
+        tuple[int, int, int, int]: Area of the points a card of the box costs
+    """
+    x, y = BOX_COLUMNS[column] - 37, BOX_ROW_TOP + BOX_ROW_PITCH * row
+    return x - 11, y - 13, x + 11, y + 13
 
 
 def box_level_area(column, row):
@@ -331,6 +344,29 @@ HAND_Y = 630
 SUMMON_POINTS = ((520, 390), (450, 430), (590, 360))
 
 
+def affordable_cards(cards, costs, left, slots):
+    """
+    Args:
+        cards (list[tuple[int, ClickButton]]): Level and card of the kibo to choose from, highest level first
+        costs (dict[str, int]): Name of the card to the points it costs, without the ones not read
+        left (int): Points left in the line-up, None if not read
+        slots (int): Empty places
+
+    Returns:
+        list[tuple[int, ClickButton]]: The cards that leave enough points to fill the other places with the cheapest
+            ones. All of them if the points were not read
+    """
+    if left is None or not costs:
+        return cards
+    cards = [card for card in cards if card[1].name in costs]
+    out = []
+    for card in cards:
+        others = sorted(costs[other[1].name] for other in cards if other is not card)
+        if costs[card[1].name] + sum(others[:slots - 1]) <= left:
+            out.append(card)
+    return out
+
+
 def parse_level(text):
     """
     Args:
@@ -559,6 +595,34 @@ class KiboDuelUI(WorldInteract):
         cards.sort(key=lambda card: -card[0])
         return cards
 
+    def duel_box_points(self, cards):
+        """
+        Args:
+            cards (list[tuple[int, ClickButton]]): See duel_box_candidates()
+
+        Returns:
+            dict[str, int]: Name of the card to the points it costs, without the ones not read
+
+        Pages:
+            in: the duel team editor
+        """
+        names = [card.name for _, card in cards]
+        crops = [crop(self.device.image, box_points_area(*map(int, name.split('_')[-2:])), copy=False)
+                 for name in names]
+        reads = [text.strip() for text, _ in OCR_BOX_POINTS.ocr_multi_lines(crops)] if crops else []
+        return {name: int(text) for name, text in zip(names, reads) if re.fullmatch('[1-9]', text)}
+
+    def duel_points_left(self):
+        """
+        Returns:
+            int: Points the line-up in the editor has left, below 0 above the limit, None if not read
+
+        Pages:
+            in: the duel team editor
+        """
+        _, left, total = OCR_DUEL_POINTS.ocr_single_line(self.device.image)
+        return left if total else None
+
     def duel_drag(self, source, target):
         """
         Long press a card of the box and drop it on a slot of the team, a plain swipe scrolls the box
@@ -578,15 +642,15 @@ class KiboDuelUI(WorldInteract):
 
     def duel_team_fill(self):
         """
-        Fill the empty slots of the duel team with the kibo of the box, highest level first,
-        then save. Only the duel team changes.
+        Fill the empty slots of the duel team with the kibo of the box, highest level first as far as the points of
+        the line-up reach, then save. Only the duel team changes.
 
         Returns:
-            bool: If the team is full in the editor
+            bool: If the team is full and saved
 
         Pages:
             in: the duel team editor
-            out: the duel prep page, still the editor if the game did not take the save
+            out: the duel prep page, still the editor if False
         """
         logger.hr('Duel team', level=2)
         tried = set()
@@ -599,24 +663,32 @@ class KiboDuelUI(WorldInteract):
             slots = self.match_multi(DUEL_SLOT_EMPTY, search=None)
             if not slots:
                 break
-            cards = [card for card in self.duel_box_candidates() if card[1].name not in tried]
+            box = [card for card in self.duel_box_candidates() if card[1].name not in tried]
+            costs = self.duel_box_points(box)
+            left = self.duel_points_left()
+            cards = affordable_cards(box, costs, left, len(slots))
             if not cards:
                 empty.start()
                 if empty.reached():
-                    logger.warning('No kibo left in the box for the duel team')
+                    if box:
+                        logger.warning(f'No kibo on the first page of the box fits the points of the duel team: '
+                                       f'{left} left for {len(slots)} places')
+                    else:
+                        logger.warning('No kibo left in the box for the duel team')
                     return False
                 continue
             empty.clear()
             level, card = cards[0]
             tried.add(card.name)
-            logger.info(f'Duel team add a Lv.{level} kibo')
+            logger.info(f'Duel team add a Lv.{level} kibo, {costs.get(card.name)} of {left} points')
             # A raised one is no partner of 潜能训练 anyway, and the deck gets such ones every other day
             if level < RAISED_LEVEL:
                 marks_drop(self.config)
             self.duel_drag(card, slots[0])
-            # The card settles into the slot: one empty slot less
+            # The card settles into the slot: one empty slot less, and its points are counted
             for _ in self.loop(timeout=3):
-                if len(self.match_multi(DUEL_SLOT_EMPTY, search=None)) < len(slots):
+                if len(self.match_multi(DUEL_SLOT_EMPTY, search=None)) < len(slots) \
+                        and (left is None or self.duel_points_left() != left):
                     break
         else:
             logger.warning('The duel team was not filled in time')
@@ -624,7 +696,7 @@ class KiboDuelUI(WorldInteract):
         taps = 0
         for _ in self.loop(timeout=30):
             if self.appear(DUEL_EDIT):
-                break
+                return True
             if self.appear(DUEL_EDITOR_SAVE, interval=3):
                 if taps >= SAVE_TAPS:
                     logger.warning(f'The duel team was not saved after {taps} taps')
@@ -632,14 +704,15 @@ class KiboDuelUI(WorldInteract):
                 self.device.click(DUEL_EDITOR_SAVE)
                 taps += 1
                 continue
-        return True
+        return False
 
     def duel_editor_leave(self):
         """
         Leave the deck editor without saving, whatever was changed in it. A tap on an own card of the prep page opens
         it, and 保存修改 is where 阵容编辑 was: a deck with a kibo less was saved that way in a test (12-24).
         A changed deck asks 是否保存和应用当前设置？: 放弃 left, 保存修改 right (JP 12-24, 諦める kept the deck as it
-        was). One without a change closes at once.
+        was). One without a change closes at once. One above the points asks 阵容点数超过上限，是否不保存阵容就退出,
+        where 取消 left stays in the editor and 确认 right leaves it.
 
         Returns:
             bool: If the prep page shows
@@ -656,6 +729,9 @@ class KiboDuelUI(WorldInteract):
                 if any(word in text for word in DECK_QUESTION):  # cn-only: both listed
                     unknown.clear()
                     self.appear_then_click(DUEL_EDITOR_GIVE_UP, interval=3)
+                elif any(word in text for word in LEAVE_UNSAVED):  # cn-only: both listed
+                    unknown.clear()
+                    self.appear_then_click(POPUP_CONFIRM, interval=3)
                 elif unknown.start().reached():
                     logger.warning(f'Unknown question of the deck editor: {text}, '
                                    f"{save_frame(self.device.image, 'duel', 'editor_question')}")

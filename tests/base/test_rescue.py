@@ -54,6 +54,20 @@ class TestStep:
         x, y = spot(clicks[0])
         assert 1000 < x < 1060 and 240 < y < 290
 
+    @image('base/popup_confirm.webp')
+    @pytest.mark.parametrize('text, name', [
+        ('阵容点数超过上限,是否不保存阵容就退出', 'POPUP_CONFIRM'),
+        ('編成コストが上限を超えています。編成を保存せずに退出しますか?', 'POPUP_CONFIRM'),
+        ('是否保存和应用当前设置?', 'POPUP_CLOSE'),
+        ('', 'POPUP_CLOSE'),
+    ])
+    def test_line_up_above_its_points(self, main: UI, monkeypatch, text, name):
+        # Issue #105: its X leads back to the editor, whose arrow asks again, until the game is restarted
+        clicks = record(main, monkeypatch)
+        monkeypatch.setattr(rescue, 'read_dialog', lambda image: text)
+        assert step(main)
+        assert [b.name for b in clicks] == [name]
+
     @image('kibo_grow/tip_uni.webp')
     def test_info_card_of_an_item(self, main: UI, monkeypatch):
         # BACK does not close it

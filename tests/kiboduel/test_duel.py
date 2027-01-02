@@ -14,6 +14,7 @@ from module.base.button import ClickButton, get_button
 from module.device.control import TouchBuilder
 from module.exception import GameStuckError
 from tasks.base.page import page_duel_editor, page_duel_prep, page_duel_result, page_main
+from tasks.kiboduel.duel import affordable_cards
 from tasks.kiboduel.keywords import DuelStage
 from tasks.kiboduel.record import DuelDeck
 from tasks.kiboduel.kiboduel import KiboDuel
@@ -133,13 +134,39 @@ class TestDuelEditor:
         assert sorted(card.name for _, card in cards[:2]) == ['DUEL_BOX_2_1', 'DUEL_BOX_3_3']
         assert all(not card.name.startswith(('DUEL_BOX_0_0', 'DUEL_BOX_1_0')) for _, card in cards)
 
+        # Another card starts with the points it costs, the two in the team are among them on the other picture
+        costs = main.duel_box_points(cards)
+        assert costs == {
+            'DUEL_BOX_2_1': 2, 'DUEL_BOX_3_1': 2, 'DUEL_BOX_0_2': 2, 'DUEL_BOX_1_2': 2, 'DUEL_BOX_2_2': 2,
+            'DUEL_BOX_3_2': 4, 'DUEL_BOX_0_3': 3, 'DUEL_BOX_1_3': 3, 'DUEL_BOX_2_3': 3, 'DUEL_BOX_3_3': 4}
+        assert main.duel_points_left() == 17
+
+    @image('kiboduel/prep_ready.webp')
+    def test_points_elsewhere(self, main: KiboDuel):
+        assert main.duel_points_left() is None
+
     @image('kiboduel/editor_full.webp')
     def test_full(self, main: KiboDuel):
+        assert main.duel_points_left() == 11
         assert main.appear(DUEL_EDITOR_SAVE)
         assert main.match_multi(DUEL_SLOT_EMPTY, search=None) == []
 
 
+@pytest.mark.parametrize('left, slots, names', [
+    # A first 4 needs 4 + 2 + 2, a first 3 or 2 needs 3 + 2 + 2
+    (8, 3, 'abcde'), (7, 3, 'cde'), (6, 3, ''), (4, 1, 'abcde'), (3, 1, 'cde'), (0, 1, ''), (-2, 1, ''),
+    (None, 3, 'abcdef')])
+def test_affordable_cards(left, slots, names):
+    cards = [(90 - i, ClickButton((0, 0, 9, 9), name=name)) for i, name in enumerate('abcdef')]
+    costs = {'a': 4, 'b': 4, 'c': 3, 'd': 2, 'e': 2}
+    assert ''.join(card.name for _, card in affordable_cards(cards, costs, left, slots)) == names
+    # No card read: as before
+    assert affordable_cards(cards, {}, left, slots) == cards
+
+
 CN_QUESTION, JP_QUESTION = '是否保存和应用当前设置?', '現在の設定を保存して適用しますか?'
+CN_OVER, JP_OVER = (
+    '阵容点数超过上限,是否不保存阵容就退出', '編成コストが上限を超えています。編成を保存せずに退出しますか?')
 
 
 class Editor(KiboDuel):
@@ -147,11 +174,12 @@ class Editor(KiboDuel):
     The prep page and the deck editor, a look every half second: `short` kibo are missing in the saved deck, `changed`
     is an unsaved change, `reads` what is read of the question about it, look by look, the last one stays. 放弃 keeps
     the saved deck, 保存修改 beside it is never tapped (petDuelEditCore; live on JP 12-24, CN by the data).
+    The question about a line-up above its points is the other way round: 取消 stays in the editor, 确认 leaves it.
     After the save the editor shows once more with `again`, the hint of the short deck stays `late` seconds, and for
     good with `refused`
     """
     SHOWN = {'prep': {DUEL_EDIT, DUEL_START}, 'editor': {DUEL_EDITOR_SAVE, MENU_BACK},
-             'question': {DUEL_EDITOR_GIVE_UP}, 'duel': {DUEL_FIRST}}
+             'question': {DUEL_EDITOR_GIVE_UP, POPUP_CONFIRM}, 'duel': {DUEL_FIRST}}
 
     def __init__(self, page, short=0, changed=False, reads=(CN_QUESTION,), box=9, again=False,
                  late=0., refused=False):
@@ -178,8 +206,11 @@ class Editor(KiboDuel):
         self.taps.append(button.name)
         if button is MENU_BACK:
             self.page = 'question' if self.changed else 'prep'
-        elif button is DUEL_EDITOR_GIVE_UP:
-            self.page, self.changed = 'prep', False
+        elif button in (DUEL_EDITOR_GIVE_UP, POPUP_CONFIRM):
+            if (self.reads[-1] in (CN_OVER, JP_OVER)) == (button is POPUP_CONFIRM):
+                self.page, self.changed = 'prep', False
+            else:
+                self.page = 'editor'
         else:
             self.page = {DUEL_EDIT: 'editor', DUEL_START: 'duel'}[button]
         return True
@@ -204,6 +235,7 @@ class Editor(KiboDuel):
         self.page, self.hint = 'editor' if self.again else 'prep', self.now + self.late
         if self.refused:
             self.changed = self.again
+            return not self.again
         else:
             self.short, self.saved = 0, self.saved + 1
         return True
@@ -212,9 +244,11 @@ class Editor(KiboDuel):
 class Filling(KiboDuel):
     """
     The deck editor with `empty` places under the real loops, drags and stuck timer, a look every `look` seconds. A
-    drag fills one, or none if the game takes no kibo. The box shows 16 cards, tap number `saves` saves the deck
+    drag fills one, or none if the game takes no kibo. The box shows 16 cards, tap number `saves` saves the deck,
+    `costs` are the points of the cards, the last one is that of all others, `left` those of the line-up
     """
-    def __init__(self, empty, look, takes=True, saves=1):
+    def __init__(self, empty, look, takes=True, saves=1, costs=(1,), left=None):
+        self.costs, self.left, self.taken = [*costs, *[costs[-1]] * 16][:16], left, []
         self.empty, self.look, self.takes, self.saves = empty, look, takes, saves
         self.interval_timer = {}
         # As in Device
@@ -249,7 +283,21 @@ class Filling(KiboDuel):
         return [ClickButton((600, 600, 640, 640), name='slot')] * self.empty
 
     def duel_box_candidates(self):
-        return [(80 - i, ClickButton((60, 200, 100, 240), name=f'card {i}')) for i in range(16)]
+        return [(80 - i, ClickButton((60, 200, 100, 240), name=f'card {i}')) for i in range(16)
+                if i not in self.taken]
+
+    def duel_box_points(self, cards):
+        return {card.name: self.costs[int(card.name[5:])] for _, card in cards}
+
+    def duel_points_left(self):
+        return self.left
+
+    def duel_drag(self, source, target):
+        super().duel_drag(source, target)
+        if self.takes:
+            self.taken.append(int(source.name[5:]))
+            if self.left is not None:
+                self.left -= self.costs[self.taken[-1]]
 
     def dropped(self, builder):
         builder.clear()
@@ -350,8 +398,21 @@ class TestEditorLeft:
         # A save the game refuses is not tapped to the click limit (12), duel_start() leaves the editor
         main = Filling(empty=1, look=look, saves=saves)
         self.mains.append(main)
-        assert main.duel_team_fill() and main.taps == taps
+        assert main.duel_team_fill() == (saves <= taps) and main.taps == taps
         assert main.appear(DUEL_EDITOR_SAVE) == (saves > taps)
+
+    def test_fill_points(self):
+        # Issue #105: 2 trial kibo of 5 points, the six highest ones cost 6 each and 25 points are left
+        main = Filling(empty=6, look=0.5, costs=(6, 6, 6, 6, 6, 6, 5, 4, 3, 2), left=25)
+        self.mains.append(main)
+        assert main.duel_team_fill() and main.taps == 1
+        assert main.left == 0 and main.taken == [0, 1, 2, 8, 9, 10]
+
+    def test_fill_points_short(self):
+        # No way to fill it: nothing is dragged, nothing is saved
+        main = Filling(empty=6, look=0.5, costs=(6, 5), left=25)
+        self.mains.append(main)
+        assert not main.duel_team_fill() and not main.taps and not main.drags and main.now < 1010
 
     def test_box_empty(self):
         main = self.editor('prep', short=3, box=1)
@@ -364,6 +425,15 @@ class TestEditorLeft:
         # The text fades in
         main = self.editor('editor', changed=True, reads=reads)
         assert main.duel_editor_leave() and main.taps == ['MENU_BACK', 'DUEL_EDITOR_GIVE_UP']
+
+    @pytest.mark.parametrize('reads', [(CN_OVER,), (JP_OVER,), ('', '阵容点数', CN_OVER)])
+    def test_over_the_points(self, reads):
+        # Issue #105: 取消 is where 放弃 was and stays in the editor, its arrow asks again
+        main = self.editor('editor', changed=True, reads=reads)
+        assert main.duel_editor_leave() and main.taps == ['MENU_BACK', 'POPUP_CONFIRM']
+        main = self.editor('prep', short=1, refused=True, again=True, reads=reads)
+        assert not main.duel_start() and not main.saved and main.page == 'prep'
+        assert main.taps == ['DUEL_EDIT', 'MENU_BACK', 'POPUP_CONFIRM']
 
     def test_other_question(self):
         # Its left button may do anything

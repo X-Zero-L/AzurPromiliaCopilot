@@ -35,6 +35,10 @@ OCR_RESCUE_BLANK = Ocr((440, 560, 840, 715), name='OCR_RESCUE_BLANK')
 # (tap, where or what happens) of 点击空白处关闭 / 点击任意处继续, JP タップして閉じる / 続ける / 空白部分をタップ
 BLANK_TAP = ('点击', 'タップ')
 BLANK_LEAVE = ('空白', '关闭', '继续', '返回', '閉', '続')
+# Question of the duel line-up, 阵容点数超过上限，… / 編成コストが上限を超えています。…:
+# its X and 取消 stay in the editor, whose arrow asks again. The only question 确认 answers here, it drops a line-up
+# the game does not save anyway
+LEAVE_UNSAVED = ('不保存阵容就退出', '編成を保存せずに退出')
 
 
 def is_blank_hint(text):
@@ -115,8 +119,8 @@ def find_client_check(images, last_image=None, limit=5):
 class RescueHandler(GuideHandler):
     """
     The way out of a screen no page and no handler knows: what every screen of the game offers to leave it. Nothing is
-    ever confirmed and no button with a price or an effect is pressed, only the X, 取消, the return arrow, the line
-    点击空白处关闭 and BACK.
+    ever confirmed but LEAVE_UNSAVED, and no button with a price or an effect is pressed, only the X, 取消, the return
+    arrow, the line 点击空白处关闭 and BACK.
     """
     _rescue_off = False
 
@@ -184,6 +188,9 @@ class RescueHandler(GuideHandler):
         """
         A dialog that ends the game is not closed but told to the scheduler, which restarts the game or waits
 
+        Returns:
+            str: What the dialog says, '' if none shows
+
         Raises:
             GameNotRunningError: If a dialog says that the connection is gone, the account logged in elsewhere, the
                 servers are down or an update is due
@@ -197,6 +204,8 @@ class RescueHandler(GuideHandler):
                 if not isinstance(error, NeedPlayerError):
                     save_frame(self.device.image, 'rescue', 'server_notice', keep=100)
                 raise error
+            return text
+        return ''
 
     def _rescue_blank(self):
         """
@@ -217,7 +226,10 @@ class RescueHandler(GuideHandler):
         Raises:
             GameNotRunningError: See _rescue_notice()
         """
-        self._rescue_notice()
+        text = self._rescue_notice()
+        if any(word in text for word in LEAVE_UNSAVED) \
+                and self.appear_then_click(POPUP_CONFIRM, interval=0):  # cn-only: both listed
+            return 'left without saving'
         # A message or a question: its X answers nothing
         if self.appear_then_click(POPUP_CLOSE, interval=0):
             return 'X of the dialog'
